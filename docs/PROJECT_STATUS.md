@@ -64,6 +64,14 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 - **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; uses public simulation API without owning physics.
 - **Owned files:** client network/input, server network/protocol/runtime, server dependency manifests/notices.
 
+### NETWORK-002 — Combat Networking
+
+- **Status:** Implementation complete, committed on `work/network-002-combat`, not yet integrated. Server: `server/src/network/combat.rs` (CREATE), `server/src/network/mod.rs` (EXTEND), `server/src/protocol.rs` (EXTEND), `server/tests/combat_network_protocol.rs` (CREATE). Client: `client/src/network/combat.ts` (CREATE), `client/src/network/index.ts` (EXTEND), `client/src/network/socket.ts` (EXTEND), `client/src/network/protocol.ts` (EXTEND). Routes combat intentions (weaponSelect, fireCommand) from clients to the world, rejects duplicate/stale fire commands, and serializes authoritative server combat events (shotResult, damageEvent, deathEvent, respawnEvent, pickupEvent).
+- **Owner:** Networking subagent.
+- **Base/dependencies:** Branch base `9f9cf00`; relies on Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`. COMBAT-001/WEAPON-001/WEAPON-002 (simulation-side hit resolution and damage application) are not yet complete, so fire commands are accepted and deduplicated but damage effects are not yet applied to the simulation; server->client combat events are defined and serializable but not yet emitted by the sim.
+- **Owned files:** client network/combat + input, server network/combat + protocol/routing, server dependency manifests/notices.
+- **Verification:** `cargo test`, `cargo clippy --all-targets -D warnings`, `cargo fmt --check`, `cargo build --release`, `npm --prefix client run test/typecheck/lint/format:check/build`, and `./scripts/check.sh` (all 11 stages) PASS.
+
 ## Integration status
 
 - Shared protocol contract: `shared/protocol/PHASE1.md`.

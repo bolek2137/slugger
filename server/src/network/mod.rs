@@ -9,6 +9,8 @@ mod origin;
 mod session;
 mod world;
 
+pub mod combat;
+
 pub use origin::is_origin_allowed;
 pub use session::SessionConfig;
 use world::WorldConfig;
