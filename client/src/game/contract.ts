@@ -1,0 +1,183 @@
+/** Shared browser-side contracts for SLUGGER Phase 1. Lead-owned. */
+
+export const PROTOCOL_VERSION = 1;
+export const DEFAULT_SERVER_URL = 'ws://127.0.0.1:7777';
+export const DEFAULT_INTERPOLATION_DELAY_MS = 100;
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface ArenaConfig {
+  halfExtent: number;
+  height: number;
+  playerRadius: number;
+}
+
+export type LifecycleState = 'active';
+
+export interface PlayerSnapshot {
+  playerId: number;
+  position: Vec3;
+  velocity: Vec3;
+  lifecycle: LifecycleState;
+  lastInputSequence: number | null;
+}
+
+export interface WorldSnapshot {
+  serverTick: number;
+  snapshotSequence: number;
+  players: readonly PlayerSnapshot[];
+}
+
+export interface SessionInfo {
+  productVersion: string;
+  protocolVersion: number;
+  playerId: number;
+  tickRate: number;
+  snapshotRate: number;
+  arena: ArenaConfig;
+  serverTick: number;
+}
+
+export interface SampledPlayer {
+  playerId: number;
+  position: Vec3;
+  velocity: Vec3;
+  lifecycle: LifecycleState;
+}
+
+export interface SnapshotInterpolator {
+  push(snapshot: WorldSnapshot, receivedAtMs: number): void;
+  sample(nowMs: number): readonly SampledPlayer[];
+  clear(): void;
+  readonly size: number;
+}
+
+export interface InputState {
+  /** World-space XZ intention. Each axis is in [-1, 1], magnitude <= 1. */
+  moveX: number;
+  moveZ: number;
+}
+
+export interface MovementKeys {
+  forward: boolean;
+  backward: boolean;
+  left: boolean;
+  right: boolean;
+}
+
+export type ConnectionState =
+  'disconnected' | 'connecting' | 'connected' | 'closed';
+
+export interface ClientDiagnostics {
+  connectionState: ConnectionState;
+  localPlayerId: number | null;
+  serverTick: number;
+  snapshotSequence: number;
+  bufferedSnapshots: number;
+  lastError: string | null;
+}
+
+export interface MultiplayerClient {
+  readonly localPlayerId: number | null;
+  readonly session: SessionInfo | null;
+  readonly state: ConnectionState;
+  readonly diagnostics: ClientDiagnostics;
+  connect(url: string): Promise<SessionInfo>;
+  setMovementInput(state: InputState): void;
+  sample(nowMs: number): readonly SampledPlayer[];
+  close(): void;
+}
+
+export interface CameraState {
+  position: Vec3;
+  /** Yaw 0 looks toward -Z; positive yaw turns toward +X. Radians. */
+  yaw: number;
+  /** Positive pitch looks upward. Radians. */
+  pitch: number;
+  fovYRadians: number;
+}
+
+export interface RenderPlayer {
+  playerId: number;
+  position: Vec3;
+  velocity: Vec3;
+  color: readonly [number, number, number];
+  isLocal: boolean;
+}
+
+export interface RenderFrame {
+  serverTick: number;
+  camera: CameraState;
+  players: readonly RenderPlayer[];
+}
+
+export interface RendererDiagnostics {
+  drawCalls: number;
+  playerInstances: number;
+  frameCpuMs: number;
+}
+
+export interface GameRenderer {
+  render(frame: RenderFrame): void;
+  resize(): void;
+  diagnostics(): RendererDiagnostics;
+  destroy(): void;
+}
+
+export interface CameraController {
+  update(target: Vec3 | null, deltaSeconds: number): CameraState;
+  state(): CameraState;
+  destroy(): void;
+}
+
+export const PLAYER_COLORS: readonly (readonly [number, number, number])[] = [
+  [0.15, 0.8, 1.0],
+  [1.0, 0.42, 0.18],
+  [0.45, 1.0, 0.35],
+  [1.0, 0.3, 0.65],
+  [0.7, 0.45, 1.0],
+  [1.0, 0.85, 0.2],
+  [0.2, 1.0, 0.75],
+  [1.0, 0.55, 0.55],
+];
+
+/** Stable distinct color per identity, independent of join order on a client. */
+export function playerColor(
+  playerId: number,
+): readonly [number, number, number] {
+  const index = Math.abs(Math.trunc(playerId) - 1) % PLAYER_COLORS.length;
+  return PLAYER_COLORS[index];
+}
+
+/** Normalizes diagonal keyboard input without changing analog direction. */
+export function normalizeInput(moveX: number, moveZ: number): InputState {
+  if (!Number.isFinite(moveX) || !Number.isFinite(moveZ)) {
+    return { moveX: 0, moveZ: 0 };
+  }
+  const magnitude = Math.hypot(moveX, moveZ);
+  if (magnitude > 1) {
+    return { moveX: moveX / magnitude, moveZ: moveZ / magnitude };
+  }
+  return { moveX, moveZ };
+}
+
+/**
+ * Maps camera-relative WASD to world XZ. W at yaw 0 points toward -Z.
+ * The result is suitable for the validated input protocol.
+ */
+export function inputForCameraYaw(keys: MovementKeys, yaw: number): InputState {
+  const forwardAmount = Number(keys.forward) - Number(keys.backward);
+  const strafeAmount = Number(keys.right) - Number(keys.left);
+  const forwardX = Math.sin(yaw);
+  const forwardZ = -Math.cos(yaw);
+  const rightX = Math.cos(yaw);
+  const rightZ = Math.sin(yaw);
+  return normalizeInput(
+    rightX * strafeAmount + forwardX * forwardAmount,
+    rightZ * strafeAmount + forwardZ * forwardAmount,
+  );
+}

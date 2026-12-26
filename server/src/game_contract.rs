@@ -1,0 +1,245 @@
+//! Shared Phase 1 gameplay contracts.
+//!
+//! This module is owned by the Lead. Simulation and networking code depend on
+//! these types; transport serialization stays outside the simulation boundary.
+
+/// Compatibility identifier for the Phase 1 client/server protocol.
+pub const PROTOCOL_VERSION: u16 = 1;
+pub const DEFAULT_TICK_RATE_HZ: u32 = 60;
+pub const DEFAULT_SNAPSHOT_RATE_HZ: u32 = 30;
+pub const DEFAULT_LISTEN_ADDR: &str = "127.0.0.1:7777";
+pub const MAX_CLIENT_MESSAGE_BYTES: usize = 4096;
+
+pub const ARENA_HALF_EXTENT: f32 = 24.0;
+pub const ARENA_HEIGHT: f32 = 10.0;
+pub const PLAYER_RADIUS: f32 = 0.75;
+
+/// Right-handed world space: +Y up, one unit = one metre.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Vec3 {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+}
+
+impl Vec3 {
+    pub const ZERO: Self = Self {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+
+    pub const fn new(x: f32, y: f32, z: f32) -> Self {
+        Self { x, y, z }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct PlayerId(pub u64);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LifecycleState {
+    Active,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlayerState {
+    pub id: PlayerId,
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub lifecycle: LifecycleState,
+    pub last_input_sequence: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InputValidationError {
+    NonFiniteAxis,
+    AxisOutOfRange,
+    MagnitudeOutOfRange,
+}
+
+impl core::fmt::Display for InputValidationError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::NonFiniteAxis => f.write_str("input axis must be finite"),
+            Self::AxisOutOfRange => f.write_str("input axis must be in [-1, 1]"),
+            Self::MagnitudeOutOfRange => f.write_str("combined input magnitude must not exceed 1"),
+        }
+    }
+}
+
+impl std::error::Error for InputValidationError {}
+
+/// Validated world-space XZ movement intention. Y is never client-controlled.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct InputState {
+    move_x: f32,
+    move_z: f32,
+}
+
+impl InputState {
+    pub const NEUTRAL: Self = Self {
+        move_x: 0.0,
+        move_z: 0.0,
+    };
+
+    pub fn try_new(move_x: f32, move_z: f32) -> Result<Self, InputValidationError> {
+        if !move_x.is_finite() || !move_z.is_finite() {
+            return Err(InputValidationError::NonFiniteAxis);
+        }
+        if !(-1.0..=1.0).contains(&move_x) || !(-1.0..=1.0).contains(&move_z) {
+            return Err(InputValidationError::AxisOutOfRange);
+        }
+        if (move_x * move_x + move_z * move_z).sqrt() > 1.0 + 1.0e-4 {
+            return Err(InputValidationError::MagnitudeOutOfRange);
+        }
+        Ok(Self { move_x, move_z })
+    }
+
+    pub const fn move_x(self) -> f32 {
+        self.move_x
+    }
+
+    pub const fn move_z(self) -> f32 {
+        self.move_z
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InputCommand {
+    pub player_id: PlayerId,
+    pub sequence: u64,
+    pub state: InputState,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ArenaConfig {
+    pub half_extent: f32,
+    pub height: f32,
+    pub player_radius: f32,
+}
+
+impl Default for ArenaConfig {
+    fn default() -> Self {
+        Self {
+            half_extent: ARENA_HALF_EXTENT,
+            height: ARENA_HEIGHT,
+            player_radius: PLAYER_RADIUS,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MovementConfig {
+    pub gravity: f32,
+    pub steering_acceleration: f32,
+    pub min_horizontal_speed: f32,
+    pub max_horizontal_speed: f32,
+    pub spawn_horizontal_speed: f32,
+    pub spawn_vertical_speed: f32,
+    pub wall_restitution: f32,
+    pub floor_restitution: f32,
+}
+
+impl Default for MovementConfig {
+    fn default() -> Self {
+        Self {
+            gravity: 18.0,
+            steering_acceleration: 5.0,
+            min_horizontal_speed: 2.0,
+            max_horizontal_speed: 7.0,
+            spawn_horizontal_speed: 4.0,
+            spawn_vertical_speed: 4.5,
+            wall_restitution: 1.0,
+            floor_restitution: 1.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SimulationConfig {
+    pub timestep_seconds: f32,
+    pub arena: ArenaConfig,
+    pub movement: MovementConfig,
+}
+
+impl Default for SimulationConfig {
+    fn default() -> Self {
+        Self {
+            timestep_seconds: 1.0 / DEFAULT_TICK_RATE_HZ as f32,
+            arena: ArenaConfig::default(),
+            movement: MovementConfig::default(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SimulationSnapshot {
+    pub tick: u64,
+    pub players: Vec<PlayerState>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SimulationError {
+    PlayerAlreadyExists(PlayerId),
+    PlayerNotFound(PlayerId),
+    InvalidInput(InputValidationError),
+    StaleInput { last: Option<u64>, received: u64 },
+}
+
+impl core::fmt::Display for SimulationError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::PlayerAlreadyExists(id) => write!(f, "player {} already exists", id.0),
+            Self::PlayerNotFound(id) => write!(f, "player {} does not exist", id.0),
+            Self::InvalidInput(error) => write!(f, "invalid input: {error}"),
+            Self::StaleInput { last, received } => {
+                write!(f, "stale input sequence {received}; last accepted {last:?}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for SimulationError {}
+
+impl From<InputValidationError> for SimulationError {
+    fn from(value: InputValidationError) -> Self {
+        Self::InvalidInput(value)
+    }
+}
+
+/// Public simulation API implemented by `sim::Simulation`.
+pub trait SimulationApi {
+    fn new(config: SimulationConfig) -> Self;
+    fn add_player(&mut self, id: PlayerId) -> Result<(), SimulationError>;
+    fn remove_player(&mut self, id: PlayerId) -> Result<(), SimulationError>;
+    fn set_input(&mut self, command: InputCommand) -> Result<(), SimulationError>;
+    fn step(&mut self);
+    fn tick(&self) -> u64;
+    fn player(&self, id: PlayerId) -> Option<&PlayerState>;
+    fn snapshot(&self) -> SimulationSnapshot;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn input_validation_rejects_malformed_ranges() {
+        assert!(InputState::try_new(0.0, 0.0).is_ok());
+        assert!(InputState::try_new(1.0, 0.0).is_ok());
+        assert!(InputState::try_new(0.6, 0.8).is_ok());
+        assert_eq!(
+            InputState::try_new(f32::NAN, 0.0),
+            Err(InputValidationError::NonFiniteAxis)
+        );
+        assert_eq!(
+            InputState::try_new(1.1, 0.0),
+            Err(InputValidationError::AxisOutOfRange)
+        );
+        assert_eq!(
+            InputState::try_new(1.0, 1.0),
+            Err(InputValidationError::MagnitudeOutOfRange)
+        );
+    }
+}

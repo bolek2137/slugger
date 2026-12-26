@@ -5,6 +5,7 @@
 //! listener or transport is implemented yet: final transport selection is an
 //! explicit non-goal of BOOTSTRAP-001.
 
+pub mod game_contract;
 pub mod sim;
 pub mod version;
 

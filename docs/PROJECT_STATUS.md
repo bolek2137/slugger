@@ -1,84 +1,86 @@
 # Project Status (Execution Ledger)
 
-This is the authoritative execution ledger for SLUGGER. The Lead maintains it. Update it whenever a task starts, a subagent is assigned or completes, a branch is integrated, acceptance criteria are verified, a blocker appears or is resolved, a milestone changes status, or a task is completed/deferred. Do not silently drop unfinished tasks.
+This is the authoritative execution ledger for SLUGGER. The Lead maintains it from actual Git state and command evidence.
 
-**Last verified:** 2026-12-26 (Lead, from actual Git/files/command results in this workspace)
+**Last verified:** 2026-12-26
 
 ## Current phase / milestone
 
-- **Phase:** Bootstrap (development environment + testing/validation framework).
-- **Milestone target (next):** Milestone 001 — two bouncing players in one shared arena (Phase 1: RENDERER-001 + SIMULATION-001 + NETWORK-001 integrated). Not started.
-- **Current focus:** Complete/bootstrap stabilization and project operating rules (PROJECT-001). Phase 1 implementation must not start until bootstrap acceptance is confirmed and recorded.
+- **Phase:** Phase 1 — Core Engine and Multiplayer Foundations.
+- **Milestone:** MILESTONE-001 — Two-Player Arena.
+- **Status:** Implementation in progress on `work/phase-1-integration`; no milestone acceptance claimed.
+- **Integration worktree:** `/home/aiagent/slugger-phase1`.
 
-## Repository / worktree state (verified)
+## Bootstrap acceptance baseline
 
-| Path | Branch | HEAD | Status |
-| --- | --- | --- | --- |
-| `/home/aiagent/slugger` | `main` | `94fc6fc` Add landing page for blaze.pl/slugger | Clean, untouched during bootstrap task work |
-| `/home/aiagent/slugger-bootstrap` | `work/bootstrap-001-environment` | `8748b2c` (+ this status-record commit) | Lead integration worktree |
-| `/home/aiagent/slugger-client` | `work/client-001-bootstrap` | `4db311d` client: bootstrap Vite TypeScript WebGL2 regl scaffold | Client bootstrap committed; merged into lead |
-| `/home/aiagent/slugger-server` | `work/server-001-bootstrap` | `b694b83` server: bootstrap Tokio server skeleton with root VERSION contract | Server bootstrap committed; merged into lead |
+- BOOTSTRAP-001 implementation is integrated on `work/bootstrap-001-environment` (final recorded commit `05bcf0c`).
+- BOOTSTRAP-002 canonical validation framework is implemented and locally verified.
+- `cd /home/aiagent/slugger-bootstrap && ./scripts/check.sh` PASS on 2026-12-26: client format/lint/12 tests/build; server fmt/clippy/6 tests/release build; version parity PASS.
+- `python3 scripts/verify_browser.py --report-only`: Chromium 159 PASS (WebGL2/regl non-blank render); Firefox 159 error-path PASS; positive Firefox WebGL2 rendering remains unverified because this headless environment cannot create a Firefox WebGL2 context (`FEATURE_FAILURE_WEBGL_EXHAUSTED_DRIVERS`).
+- This Firefox limitation is carried as an explicit bootstrap verification gap and a MILESTONE-001 acceptance blocker. No positive Firefox result is claimed.
+- Lead accepted the bootstrap as the local Phase 1 engineering baseline only on that documented, reversible basis; production/public acceptance is not implied.
 
-Notes:
-- Root public landing page `index.html` is unchanged (same SHA-256 as `main`) and `https://blaze.pl/slugger` hosting integration is already deployed (preserve).
-- No task commits were made directly to `main`.
+## Repository / worktree state
+
+| Path | Branch | Purpose |
+| --- | --- | --- |
+| `/home/aiagent/slugger` | `main` | Public landing page; no Phase 1 task commits |
+| `/home/aiagent/slugger-bootstrap` | `work/bootstrap-001-environment` | Accepted bootstrap baseline source |
+| `/home/aiagent/slugger-phase1` | `work/phase-1-integration` | Lead contracts and Phase 1 integration |
+| `/home/aiagent/slugger-renderer` | `work/renderer-001-arena` | RENDERER-001 (created at contract base) |
+| `/home/aiagent/slugger-simulation` | `work/simulation-001-movement` | SIMULATION-001 (created at contract base) |
+| `/home/aiagent/slugger-network` | `work/network-001-multiplayer` | NETWORK-001 (created at contract base) |
+
+## Phase 1 plan and dependencies
+
+1. Lead establishes shared coordinate/timing/protocol/renderer/simulation contracts and task ownership.
+2. RENDERER-001, SIMULATION-001 and NETWORK-001 proceed independently from the same integration contract commit in isolated worktrees.
+3. Lead reviews and integrates each branch into `work/phase-1-integration`, running canonical checks after integration.
+4. Lead connects client input, camera, interpolated snapshots and renderer; starts real server and at least two browser clients.
+5. Verify MILESTONE-001 functional/technical acceptance criteria, record browser/multiplayer evidence and performance observations.
+6. Merge to `main` only after required local checks and review. Positive Firefox rendering remains required for full milestone acceptance.
 
 ## Task ledger
 
-### BOOTSTRAP-001 — Development Environment
-- **Owner:** Lead (Big Pickle) with client/server subagent delegation.
-- **Status:** Implemented and locally verified on lead branch; pending final Lead acceptance record / merge decision to `main`.
-- **Branches/worktrees:** `work/client-001-bootstrap` (`/home/aiagent/slugger-client`), `work/server-001-bootstrap` (`/home/aiagent/slugger-server`), integrated into `work/bootstrap-001-environment` (`/home/aiagent/slugger-bootstrap`).
-- **Evidence (verified):**
-  - Server bootstrap `b694b83` integrated (`b012299` merge). `cargo test --manifest-path server/Cargo.toml` PASS (5 unit + 1 integration + 0 doc-tests). `slugger-server --version` => `slugger-server 0.1.0`.
-  - Client bootstrap `4db311d` integrated (`1d1e679` merge). Client checks PASS: typecheck, lint, format:check, vitest (4 files, 12 tests), build.
-  - Unified `./scripts/check.sh` PASS on lead branch (includes VERSION validation, client checks/build, server fmt/clippy/tests/release build, version parity).
-  - Version parity PASS: root `VERSION` `0.1.0`, client build contains `0.1.0`, server reports `slugger-server 0.1.0`.
-- **Acceptance gaps / blockers:**
-  - Chromium WebGL2/regl render: PASS (Playwright Chromium 159.0.8154.6, SwiftShader, canvas 31230 distinct colors).
-  - Firefox positive WebGL2 render: NOT VERIFIED in this headless sandbox (Playwright Firefox 159.0, `canvas.getContext("webgl2")` returned null / `FEATURE_FAILURE_WEBGL_EXHAUSTED_DRIVERS`); graceful error UI path PASS. Needs real desktop Firefox confirmation.
-  - Browser smoke test is local/manual (`scripts/verify_browser.py --report-only`), not a CI gate.
-  - Changes are not merged to `main`.
+### RENDERER-001 — Arena Rendering
 
-### BOOTSTRAP-002 — Testing and Validation Framework
-- **Owner:** Lead (Big Pickle).
-- **Status:** Implemented on lead branch; locally verified.
-- **Evidence (verified):** `8b962fc` added canonical `scripts/check.sh`, updated `scripts/check_version.py`, CI workflow uses `./scripts/check.sh`, `docs/TESTING.md` is canonical testing reference, `docs/tasks/TEMPLATE.md` and `docs/AGENT_WORKFLOW.md` include mandatory testing/documentation rules. `./scripts/check.sh` PASS. `python3 scripts/verify_browser.py --report-only` run (Chromium PASS, Firefox env-limited, error-ui PASS).
-- **Gaps / blockers:** same Firefox/WebGL2 environment limitation; no CI GitHub Actions run recorded in this session (local equivalent passed).
+- **Status:** Assigned; implementation not yet integrated.
+- **Owner:** Renderer subagent.
+- **Base/dependencies:** Phase 1 contract commit; no runtime dependency on other task branches.
+- **Owned files:** `client/src/renderer/**`.
 
-### PROJECT-001 — Permanent Agent Operating Rules
-- **Owner:** Lead (Big Pickle).
-- **Status:** Complete on lead branch (docs-only). Not merged to `main`.
-- **Branch/worktree:** `work/bootstrap-001-environment` / `/home/aiagent/slugger-bootstrap`.
-- **Base commit:** `8b962fc`. **Final commits:** `8748b2c` (rules/ledger/template), follow-up status-record commit.
-- **Evidence:** `AGENTS.md` rewritten as mandatory entry point (startup, context recovery, task lifecycle, autonomy/escalation, Git worktree discipline, mandatory testing, docs discipline, subagent coordination, milestones, completion/handover, instruction priority). `docs/PROJECT_STATUS.md` created with verified repo/worktree/task state. `docs/tasks/TEMPLATE.md` updated with mandatory testing + expected completion report requirements. Cross-references added (`docs/TESTING.md`, `docs/AGENT_WORKFLOW.md`). `./scripts/check.sh` PASS after changes.
-- **Acceptance gaps:** none identified for this docs task; lead-branch merge to `main` still pending separately.
+### SIMULATION-001 — Movement Physics
 
-## Pending tasks (planned)
+- **Status:** Assigned; implementation not yet integrated.
+- **Owner:** Simulation subagent.
+- **Base/dependencies:** Phase 1 contract commit; standalone against `game_contract.rs`.
+- **Owned files:** `server/src/sim/**`, `server/tests/simulation_*.rs`.
 
-| Task | Objective | Dependencies | Status |
-| --- | --- | --- | --- |
-| RENDERER-001 | Renderer foundation / arena & ball visuals foundation per task spec | BOOTSTRAP-001 accepted baseline | Pending (spec exists: `docs/tasks/RENDERER-001.md`) |
-| SIMULATION-001 | Simulation foundation / movement/bounce rules per task spec | BOOTSTRAP-001 accepted baseline | Pending (spec exists: `docs/tasks/SIMULATION-001.md`) |
-| NETWORK-001 | Networking foundation per task spec | BOOTSTRAP-001 accepted baseline | Pending (spec exists: `docs/tasks/NETWORK-001.md`) |
+### NETWORK-001 — Multiplayer Foundation
 
-Phase 2/3 (not started): railgun, nailgun, health, respawn, HUD, audio, playtesting, performance validation. Do not start before Phase 1 milestone acceptance.
+- **Status:** Assigned; implementation not yet integrated.
+- **Owner:** Networking subagent.
+- **Base/dependencies:** Phase 1 contract commit; uses public simulation API without owning physics.
+- **Owned files:** client network/input, server network/protocol/runtime, server dependency manifests/notices.
 
-## Active owners / integration status
+## Integration status
 
-- **Lead (Big Pickle):** owns integration, project continuity, this ledger. No active subagents at time of verification.
-- **Integration:** server and client bootstrap branches merged into `work/bootstrap-001-environment`; lead branch not merged to `main`.
+- Shared protocol contract: `shared/protocol/PHASE1.md`.
+- Browser contract: `client/src/game/contract.ts`.
+- Server contract: `server/src/game_contract.rs`.
+- Transport: WebSocket + JSON for Phase 1 (ADR-0006).
+- Task integrations: none yet.
+- Multiplayer evidence: none yet.
 
 ## Known blockers / risks
 
-- Firefox positive WebGL2 rendering not verified in this headless sandbox (error path verified). Requires real desktop Firefox/manual confirmation.
-- CI workflow not executed on GitHub Actions in this session (local canonical check passed).
-- `main` does not yet contain bootstrap implementation commits (they are on `work/bootstrap-001-environment`).
-- `scripts/check.sh` step 10 builds server in release mode (additional build time/cost) to satisfy production-build validation.
+- Positive Firefox WebGL2 rendering cannot be verified in the current headless sandbox; this blocks unconditional BOOTSTRAP-001 and final browser acceptance until a WebGL2-capable Firefox is available.
+- No Phase 1 implementation has been integrated or milestone-tested yet.
+- GitHub Actions execution is not recorded; local canonical validation is the current evidence.
 
-## Next actionable steps (verified priority)
+## Next actionable steps
 
-1. Complete PROJECT-001: commit AGENTS/status/template cross-reference updates on lead branch.
-2. Confirm bootstrap acceptance evidence (including Firefox manual/WebGL2-capable verification when available) and record outcome.
-3. Merge `work/bootstrap-001-environment` to `main` only after review + `./scripts/check.sh` passes and acceptance is recorded.
-4. Prepare Phase 1 task contracts/interfaces, then start RENDERER-001 / SIMULATION-001 / NETWORK-001 in isolated worktrees with explicit ownership.
+1. Commit Phase 1 contracts/task specs and record the contract base SHA.
+2. Launch isolated renderer, simulation and network subagents.
+3. Review/integrate completed task branches and run `./scripts/check.sh`.
+4. Perform real two-client browser verification and record actual results.
