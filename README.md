@@ -24,4 +24,31 @@ A lean, browser-based multiplayer arena shooter built around momentum, bouncing 
 3. Read [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 4. Read the relevant task file and subsystem documentation before implementation.
 
-The repository is intentionally a documentation-first scaffold. Toolchain-specific commands must be added when the implementation stack is bootstrapped; do not invent commands and report them as working.
+## Repository structure
+
+- `index.html` — public `https://blaze.pl/slugger` landing page (already deployed; preserve it).
+- `VERSION` — single source of truth for the unified client/server product version.
+- `client/` — TypeScript + Vite + WebGL 2 (`regl`) browser client.
+- `server/` — Rust + Tokio authoritative server foundation (library + `slugger-server` binary).
+- `shared/` — reserved for shared definitions and future protocol schemas.
+- `scripts/` — version validation (`check_version.py`), local validation suite (`check.sh`), browser smoke test (`verify_browser.py`).
+- `.github/workflows/ci.yml` — CI checks for version, client, and server.
+- `docs/` — product, architecture, workflow, testing, deployment and task documentation.
+
+## Quickstart
+
+Prerequisites: Node.js 22, Rust with `rustfmt` and `clippy`, Python 3.12 (for validation scripts).
+
+```bash
+npm --prefix client ci
+npm --prefix client run dev
+cargo run --manifest-path server/Cargo.toml
+```
+
+Run all local checks:
+
+```bash
+./scripts/check.sh
+```
+
+See [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) for exact commands, version injection, and browser verification.
