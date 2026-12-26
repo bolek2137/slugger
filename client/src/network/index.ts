@@ -1,69 +1,142 @@
 /** Client-side multiplayer boundary for SLUGGER Phase 1.
  *
- * This is a minimal disconnected stub. The server-side WebSocket runtime
- * (server/src/network/) is implemented, but the client transport adapter
- * that connects to it is not yet implemented. This stub satisfies the
- * `MultiplayerClient` interface from `../game/contract` so that the client
- * shell (main.ts) can be built and tested without a live connection.
+ * Implements `MultiplayerClient` from `../game/contract` over a real
+ * WebSocket connection to the authoritative server. Sends validated input
+ * and receives authoritative snapshots, events, and version handshake.
  *
- * Once the client transport is implemented, replace this stub with a real
- * WebSocket adapter that sends validated input and receives authoritative
- * snapshots per `shared/protocol/PHASE1.md`.
+ * The server-side WebSocket runtime (server/src/network/) is the
+ * authoritative endpoint; this client never decides gameplay outcomes.
  */
 
 import type {
   ClientDiagnostics,
   ConnectionState,
+  InputState,
   MultiplayerClient,
   SampledPlayer,
   SessionInfo,
-  SnapshotInterpolator,
 } from '../game/contract';
+import { DEFAULT_SERVER_URL } from './protocol';
+import { GameSocket } from './socket';
+import { createSnapshotInterpolator } from './snapshotInterpolator';
 
-export const DEFAULT_SERVER_URL = 'ws://127.0.0.1:7777';
+const INPUT_SEND_INTERVAL_MS = 1000 / 60; // 60 Hz
 
-/** Minimal snapshot interpolator stub. No interpolation logic yet. */
-export function createSnapshotInterpolator(): SnapshotInterpolator {
-  return {
-    push: () => {},
-    sample: () => [],
-    clear: () => {},
-    size: 0,
-  };
-}
+export { createSnapshotInterpolator, DEFAULT_SERVER_URL };
 
-/** Creates a disconnected multiplayer client stub. */
+/** Creates a connected multiplayer client over WebSocket. */
 export function createMultiplayerClient(): MultiplayerClient {
+  let session: SessionInfo | null = null;
+  const interpolator = createSnapshotInterpolator();
+  let latestInput: InputState = { moveX: 0, moveZ: 0 };
+  let sendTimer: ReturnType<typeof setInterval> | null = null;
+
+  const socket = new GameSocket({
+    onHello: (hello) => {
+      session = {
+        productVersion: hello.productVersion,
+        protocolVersion: hello.protocolVersion,
+        playerId: hello.playerId,
+        tickRate: hello.tickRate,
+        snapshotRate: hello.snapshotRate,
+        arena: hello.arena,
+        serverTick: hello.serverTick,
+      };
+      interpolator.clear();
+    },
+    onSnapshot: (snapshot) => {
+      interpolator.push(snapshot, performance.now());
+    },
+    onPlayerJoined: () => {
+      // Lifecycle handled by snapshots; event is for prompt cleanup.
+    },
+    onPlayerLeft: () => {
+      // Lifecycle handled by snapshots; event is for prompt cleanup.
+    },
+    onPong: () => {
+      // Ping/pong is for latency diagnostics; not needed for MVP.
+    },
+    onError: (code, message) => {
+      lastError = message;
+      if (
+        code === 'product_version_mismatch' ||
+        code === 'protocol_version_mismatch'
+      ) {
+        state = 'closed';
+      }
+    },
+    onClose: () => {
+      state = 'closed';
+      if (sendTimer) {
+        clearInterval(sendTimer);
+        sendTimer = null;
+      }
+    },
+  });
+
   let state: ConnectionState = 'disconnected';
   let lastError: string | null = null;
+  let localPlayerId: number | null = null;
 
   return {
-    localPlayerId: null,
-    session: null,
-    state,
+    get localPlayerId(): number | null {
+      return localPlayerId;
+    },
+    get session(): SessionInfo | null {
+      return session;
+    },
+    get state(): ConnectionState {
+      return state;
+    },
     get diagnostics(): ClientDiagnostics {
       return {
         connectionState: state,
-        localPlayerId: null,
-        serverTick: 0,
+        localPlayerId,
+        serverTick: socket.tick,
         snapshotSequence: 0,
-        bufferedSnapshots: 0,
+        bufferedSnapshots: interpolator.size,
         lastError,
       };
     },
-    async connect(): Promise<SessionInfo> {
-      state = 'closed';
-      lastError =
-        'client transport not implemented; server-side WebSocket runtime exists but client adapter is missing';
-      throw new Error(lastError);
+    async connect(url: string = DEFAULT_SERVER_URL): Promise<SessionInfo> {
+      if (state !== 'disconnected' && state !== 'closed') {
+        throw new Error(`already ${state}`);
+      }
+      state = 'connecting';
+      lastError = null;
+
+      await socket.connect(url);
+
+      state = 'connected';
+      localPlayerId = socket.playerId;
+
+      // Start the 60 Hz input send loop.
+      let lastSend = performance.now();
+      sendTimer = setInterval(() => {
+        const now = performance.now();
+        if (now - lastSend >= INPUT_SEND_INTERVAL_MS) {
+          lastSend = now;
+          socket.sendInput(latestInput);
+        }
+      }, INPUT_SEND_INTERVAL_MS);
+
+      if (!session) {
+        throw new Error('server did not send a valid ServerHello');
+      }
+      return session;
     },
-    setMovementInput(): void {
-      // No transport to send input through yet.
+    setMovementInput(state: InputState): void {
+      latestInput = state;
     },
-    sample(): readonly SampledPlayer[] {
-      return [];
+    sample(nowMs: number): readonly SampledPlayer[] {
+      return interpolator.sample(nowMs);
     },
     close(): void {
+      if (sendTimer) {
+        clearInterval(sendTimer);
+        sendTimer = null;
+      }
+      socket.close();
       state = 'closed';
     },
   };
