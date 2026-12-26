@@ -71,8 +71,9 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 - Server contract: `server/src/game_contract.rs` (includes health i32, Dead/Sleeping lifecycle, WakeCommand, SleepingEvent, combat constants).
 - Timing: ADR-0006 120 Hz fixed simulation, 30 Hz snapshots, 60 Hz input, 100 ms interpolation, max 8 catch-up.
 - Transport: WebSocket + JSON for Phase 1 (ADR-0007).
-- Task integrations: Phase 1 task branches committed and merged (SIMULATION-001, NETWORK-001, RENDERER-001). Phase 2 task branches in progress (COMBAT-001, WEAPON-001, WEAPON-002, NETWORK-002, CLIENT-002).
-- Phase 2 ADRs: ADR-0008 (cumulative health), ADR-0009 (nailgun 5 dmg), ADR-0010 (railgun firing semantics - proposed), ADR-0011 (nailgun balance - proposed), ADR-0012 (tactical sleeping respawn).
+- Phase 2 ADRs: ADR-0008 (cumulative health), ADR-0009 (nailgun 5 dmg), ADR-0010 (railgun firing semantics - proposed), ADR-0011 (nailgun balance - proposed), ADR-0012 (tactical sleeping respawn), ADR-0013 (top-center scoreboard with server-assigned names).
+- Completed task branches (committed to work/phase-1-integration): COMBAT-001 (513daaf), WEAPON-001 (00c2eb0), WEAPON-002 (25a2267).
+- In progress: NETWORK-002, CLIENT-002.
 - `./scripts/check.sh` all 11 stages PASS with Phase 2 combat contracts.
 - Multiplayer evidence: MILESTONE-001 VERIFIED via `scripts/verify_multiplayer.py`.
 
