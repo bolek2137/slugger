@@ -74,19 +74,24 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 - Task integrations: ALL THREE task branches committed and merged into `work/phase-1-integration`:
   - SIMULATION-001 (d355f24), NETWORK-001 (a273ddb), RENDERER-001 (b59d85c), plus bug-fix commit (3a88902).
   - `./scripts/check.sh` all 11 stages PASS: client fmt/lint/19 tests/build, server fmt/clippy/55 tests/release build, version parity PASS.
-- Multiplayer evidence: none yet (client `MultiplayerClient` is a disconnected stub; server `main.rs` is bootstrap skeleton with no WebSocket listener).
+- Multiplayer evidence: MILESTONE-001 VERIFIED via `scripts/verify_multiplayer.py`:
+  - 2 players connected with unique IDs (1, 2) over WebSocket
+  - Server: 120 Hz tick, 30 Hz snapshots, protocol v1, product version 0.1.0
+  - Both players moved (interpolated motion 6.04m and 22.20m over 10s)
+  - Remote player traced smoothly (71 samples, max 0.44m/frame step)
+  - Disconnect cleanup: player count drops from 2 to 1
+  - Zero console errors, 4 draw calls, ~0.3ms frame CPU
+  - Full result recorded at /tmp/opencode/ (verify_multiplayer.py JSON output)
 
 ## Known blockers / risks
 
 - Positive Firefox WebGL2 rendering cannot be verified in the current headless sandbox; blocks final browser acceptance until a WebGL2-capable Firefox is available.
-- Client `MultiplayerClient` (`client/src/network/index.ts`) is a disconnected stub — `connect()` throws. Real WebSocket transport not yet implemented. Blocks two-client multiplayer verification.
-- Server `main.rs` is bootstrap skeleton — no WebSocket listener wired yet. Blocks server runtime.
-- `verify_multiplayer.py` exists but cannot run until client transport + server listener are implemented.
+- Instanced array rendering (`vertexAttribDivisor`) not supported by SwiftShader in headless Chromium; renderer uses per-player draw calls instead (works everywhere, slightly more draw calls).
 - GitHub Actions execution is not recorded; local canonical validation is the current evidence.
 
 ## Next actionable steps
 
-1. Implement real client `MultiplayerClient` WebSocket transport (`client/src/network/`) per `shared/protocol/PHASE1.md`.
-2. Wire server listener in `server/src/main.rs` using `network::run_with_simulation::<Simulation>`.
-3. Perform real two-client browser verification via `scripts/verify_multiplayer.py` and record results.
-4. Benchmark 60/120/128 Hz and record timing observations before treating 120 Hz baseline as final.
+1. Benchmark 60/120/128 Hz simulation rates and record timing observations before treating 120 Hz baseline as final.
+2. Verify positive Firefox WebGL2 rendering on a WebGL2-capable host (required for full MILESTONE-001 acceptance).
+3. Merge `work/phase-1-integration` to `main` after review (task agents must not commit directly to main).
+4. Phase 2 planning: railgun, nailgun, health, respawn per `docs/tasks/COMBAT-001.md`.
