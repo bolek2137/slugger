@@ -103,9 +103,5 @@ export function cameraForward(
   pitch: number,
 ): readonly [number, number, number] {
   const cosPitch = Math.cos(pitch);
-  return [
-    Math.sin(yaw) * cosPitch,
-    Math.sin(pitch),
-    -Math.cos(yaw) * cosPitch,
-  ];
+  return [Math.sin(yaw) * cosPitch, Math.sin(pitch), -Math.cos(yaw) * cosPitch];
 }

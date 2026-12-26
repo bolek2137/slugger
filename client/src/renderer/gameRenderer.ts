@@ -135,7 +135,9 @@ function createPlayerDraw(
       },
     },
     uniforms: {
-      uViewProjection: regl.prop<ViewProjectionProps, 'viewProjection'>('viewProjection'),
+      uViewProjection: regl.prop<ViewProjectionProps, 'viewProjection'>(
+        'viewProjection',
+      ),
       uLightDirection: LIGHT_DIRECTION,
       uRadius: regl.prop<PlayerDrawProps, 'radius'>('radius'),
     },
@@ -214,7 +216,9 @@ export function createGameRenderer(
         },
       },
       uniforms: {
-        uViewProjection: regl.prop<ViewProjectionProps, 'viewProjection'>('viewProjection'),
+        uViewProjection: regl.prop<ViewProjectionProps, 'viewProjection'>(
+          'viewProjection',
+        ),
         uLightDirection: LIGHT_DIRECTION,
       },
       count: arenaData.length / ARENA_VERTEX_FLOATS,
@@ -239,7 +243,9 @@ export function createGameRenderer(
         },
       },
       uniforms: {
-        uViewProjection: regl.prop<ViewProjectionProps, 'viewProjection'>('viewProjection'),
+        uViewProjection: regl.prop<ViewProjectionProps, 'viewProjection'>(
+          'viewProjection',
+        ),
       },
       count: gridVertices,
       primitive: 'lines',
@@ -307,10 +313,7 @@ export function createGameRenderer(
             usage: 'dynamic',
           });
         }
-        const playerCount = writePlayerInstances(
-          instanceData,
-          frame.players,
-        );
+        const playerCount = writePlayerInstances(instanceData, frame.players);
         if (playerCount > 0) {
           instanceBuffer.subdata(instanceData);
         }

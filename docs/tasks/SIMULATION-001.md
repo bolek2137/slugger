@@ -8,6 +8,8 @@ Implement a standalone deterministic fixed-timestep Rust simulation for continuo
 
 Binding interfaces: `server/src/game_contract.rs`, `shared/protocol/PHASE1.md`, `docs/GAME_RULES.md`, `docs/SIMULATION.md`, ADR-0002 and ADR-0006 (fixed 120 Hz timing).
 
+Implementation language: Rust only. This is the authoritative simulation inside the Rust/Tokio server process. No TypeScript/Node.js simulation, server runtime, WASM bridge or duplicated authoritative logic is permitted.
+
 ## Scope
 
 - `Simulation` implementation and module organization under `server/src/sim/`.
@@ -85,6 +87,7 @@ Initial horizontal velocity must be non-zero and deterministic from spawn ordina
 - [ ] Invalid axes, malformed magnitudes and stale/duplicate sequences are rejected without state change.
 - [ ] Removed players no longer update.
 - [ ] Simulation has no Tokio/network/render dependency.
+- [ ] Authoritative simulation and movement/collision tests execute in Rust, not through a browser or Node process.
 
 ## Required tests
 

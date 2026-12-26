@@ -197,9 +197,9 @@ where
     S: SimulationApi + Send + 'static,
     F: Future<Output = ()> + Send + 'static,
 {
-    config.validate().map_err(|error| {
-        io::Error::new(io::ErrorKind::InvalidInput, error.message.clone())
-    })?;
+    config
+        .validate()
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error.message.clone()))?;
     let listener = TcpListener::bind(config.listen_addr).await?;
     let local_addr = listener.local_addr()?;
     info!(
@@ -223,9 +223,9 @@ where
     S: SimulationApi + Send + 'static,
     F: Future<Output = ()> + Send + 'static,
 {
-    config.validate().map_err(|error| {
-        io::Error::new(io::ErrorKind::InvalidInput, error.message.clone())
-    })?;
+    config
+        .validate()
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error.message.clone()))?;
 
     let (command_tx, command_rx) = mpsc::channel(COMMAND_CHANNEL_CAPACITY);
     let (broadcast_tx, _) = broadcast::channel(BROADCAST_CHANNEL_CAPACITY);
@@ -304,7 +304,10 @@ fn origin_callback(
             Some(value) => match value.to_str() {
                 Ok(value) => Some(value),
                 Err(_) => {
-                    return Err(error_response(StatusCode::FORBIDDEN, "invalid Origin header"));
+                    return Err(error_response(
+                        StatusCode::FORBIDDEN,
+                        "invalid Origin header",
+                    ));
                 }
             },
         };
@@ -375,11 +378,8 @@ mod tests {
     #[test]
     fn parses_listen_overrides() {
         assert_eq!(
-            listen_override_from_args(vec![
-                "--listen".to_owned(),
-                "127.0.0.1:9000".to_owned()
-            ])
-            .unwrap(),
+            listen_override_from_args(vec!["--listen".to_owned(), "127.0.0.1:9000".to_owned()])
+                .unwrap(),
             Some("127.0.0.1:9000".parse().unwrap())
         );
         assert_eq!(

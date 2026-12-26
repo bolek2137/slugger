@@ -6,9 +6,9 @@ use crate::game_contract::{
 };
 use crate::protocol::{
     ClientMessage, ErrorMessage, ProtocolError, ServerHelloMessage, ServerMessage,
-    ERROR_BINARY_FRAME, ERROR_HANDSHAKE_REQUIRED, ERROR_HANDSHAKE_TIMEOUT,
-    ERROR_INVALID_MESSAGE, ERROR_PRODUCT_VERSION_MISMATCH,
-    ERROR_PROTOCOL_VERSION_MISMATCH, ERROR_STALE_INPUT, ERROR_UNKNOWN_PLAYER,
+    ERROR_BINARY_FRAME, ERROR_HANDSHAKE_REQUIRED, ERROR_HANDSHAKE_TIMEOUT, ERROR_INVALID_MESSAGE,
+    ERROR_PRODUCT_VERSION_MISMATCH, ERROR_PROTOCOL_VERSION_MISMATCH, ERROR_STALE_INPUT,
+    ERROR_UNKNOWN_PLAYER,
 };
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
@@ -267,9 +267,7 @@ async fn handle_text(
                         sink,
                         &ProtocolError {
                             code: ERROR_STALE_INPUT,
-                            message: format!(
-                                "input sequence {sequence} is not newer than {last}"
-                            ),
+                            message: format!("input sequence {sequence} is not newer than {last}"),
                             close: false,
                         },
                     )
@@ -306,13 +304,11 @@ async fn handle_text(
                                 close: false,
                             }
                         }
-                        crate::game_contract::SimulationError::StaleInput { .. } => {
-                            ProtocolError {
-                                code: ERROR_STALE_INPUT,
-                                message: error.to_string(),
-                                close: false,
-                            }
-                        }
+                        crate::game_contract::SimulationError::StaleInput { .. } => ProtocolError {
+                            code: ERROR_STALE_INPUT,
+                            message: error.to_string(),
+                            close: false,
+                        },
                         crate::game_contract::SimulationError::PlayerNotFound(_) => ProtocolError {
                             code: ERROR_UNKNOWN_PLAYER,
                             message: error.to_string(),

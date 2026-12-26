@@ -133,11 +133,7 @@ export function createArenaGrid(
   return new Float32Array(vertices);
 }
 
-function pushSphereVertex(
-  target: number[],
-  theta: number,
-  phi: number,
-): void {
+function pushSphereVertex(target: number[], theta: number, phi: number): void {
   const cosPhi = Math.cos(phi);
   const x = Math.cos(theta) * cosPhi;
   const y = Math.sin(phi);
@@ -146,10 +142,7 @@ function pushSphereVertex(
 }
 
 /** Unit sphere with interleaved position/normal data (6 floats per vertex). */
-export function createSphereGeometry(
-  slices = 24,
-  stacks = 16,
-): Float32Array {
+export function createSphereGeometry(slices = 24, stacks = 16): Float32Array {
   const safeSlices = Math.max(3, Math.floor(slices));
   const safeStacks = Math.max(2, Math.floor(stacks));
   const vertices: number[] = [];

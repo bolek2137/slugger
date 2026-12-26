@@ -8,6 +8,10 @@ Connect multiple browser clients to the authoritative simulation over WebSocket,
 
 Binding contracts: `shared/protocol/PHASE1.md`, `client/src/game/contract.ts`, `server/src/game_contract.rs`, `docs/NETWORK_PROTOCOL.md`, `docs/ARCHITECTURE.md`, `docs/SIMULATION.md`, ADR-0002, ADR-0006 and ADR-0007.
 
+## Language boundary
+
+The only authoritative server is the Rust/Tokio binary under `server/`. Server networking, sessions, input validation and snapshot generation must be Rust under `server/src/network/` and `server/src/protocol.rs`. TypeScript under `client/src/network/` and `client/src/input/` is browser-only: it may open browser WebSockets, collect input and interpolate snapshots, but must not host a listener, own authoritative state, or run gameplay simulation. Do not introduce a Node.js server, TypeScript authoritative logic, WASM simulation, or cross-language simulation dependency.
+
 ## Scope
 
 - Server WebSocket listener, origin/size/handshake validation, sessions and cleanup.
@@ -89,6 +93,7 @@ Do not edit `server/src/game_contract.rs`, `server/src/sim/**`, `client/src/game
 - [ ] Product version and protocol mismatch paths are tested.
 - [ ] No client-supplied position/velocity exists in the protocol.
 - [ ] Client and server remain independent of rendering code.
+- [ ] The authoritative server is the Rust/Tokio binary; no Node.js/TypeScript server or authoritative TypeScript game logic exists.
 
 ## Required tests
 

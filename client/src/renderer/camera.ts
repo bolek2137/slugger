@@ -65,13 +65,21 @@ export function createCameraController(
       const forwardZ = -Math.cos(state.yaw) * cosPitch;
       const maxX = DEFAULT_ARENA.halfExtent - 0.5;
       const maxZ = DEFAULT_ARENA.halfExtent - 0.5;
-      const desiredX = clamp(target.x - forwardX * CAMERA_DISTANCE, -maxX, maxX);
+      const desiredX = clamp(
+        target.x - forwardX * CAMERA_DISTANCE,
+        -maxX,
+        maxX,
+      );
       const desiredY = clamp(
         target.y - forwardY * CAMERA_DISTANCE,
         1,
         DEFAULT_ARENA.height - 0.5,
       );
-      const desiredZ = clamp(target.z - forwardZ * CAMERA_DISTANCE, -maxZ, maxZ);
+      const desiredZ = clamp(
+        target.z - forwardZ * CAMERA_DISTANCE,
+        -maxZ,
+        maxZ,
+      );
 
       if (!hasTarget) {
         state.position.x = desiredX;

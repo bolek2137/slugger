@@ -1,8 +1,8 @@
 //! Fixed-tick world owner. No transport types live here.
 
 use crate::game_contract::{
-    FixedStepAccumulator, InputCommand, PlayerId, SimulationApi, SimulationConfig,
-    SimulationError, DEFAULT_MAX_CATCH_UP_STEPS,
+    FixedStepAccumulator, InputCommand, PlayerId, SimulationApi, SimulationConfig, SimulationError,
+    DEFAULT_MAX_CATCH_UP_STEPS,
 };
 use crate::protocol::{PlayerSnapshotMessage, ServerMessage, WorldSnapshotMessage};
 use std::collections::HashMap;
@@ -168,8 +168,7 @@ pub(crate) async fn run<S>(
 {
     let timestep_seconds = 1.0 / f64::from(config.tick_rate_hz);
     let mut world = World::new(S::new(config.simulation));
-    let mut accumulator =
-        FixedStepAccumulator::new(timestep_seconds, config.max_catch_up_steps);
+    let mut accumulator = FixedStepAccumulator::new(timestep_seconds, config.max_catch_up_steps);
     let mut step_interval = time::interval(Duration::from_secs_f64(timestep_seconds));
     step_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut snapshot_interval = time::interval(Duration::from_secs_f64(

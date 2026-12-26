@@ -289,7 +289,10 @@ mod tests {
     #[test]
     fn decodes_valid_messages() {
         assert_eq!(
-            decode_client_message(r#"{"type":"hello","productVersion":"0.1.0","protocolVersion":1}"#).unwrap(),
+            decode_client_message(
+                r#"{"type":"hello","productVersion":"0.1.0","protocolVersion":1}"#
+            )
+            .unwrap(),
             ClientMessage::Hello(HelloMessage {
                 product_version: "0.1.0".to_owned(),
                 protocol_version: 1,
@@ -396,10 +399,9 @@ mod tests {
     fn input_validation_maps_errors() {
         let error = InputState::try_new(2.0, 0.0).unwrap_err();
         assert_eq!(error, InputValidationError::AxisOutOfRange);
-        let error = decode_client_message(
-            r#"{"type":"input","sequence":1,"moveX":0.6,"moveZ":0.8}"#,
-        )
-        .unwrap();
+        let error =
+            decode_client_message(r#"{"type":"input","sequence":1,"moveX":0.6,"moveZ":0.8}"#)
+                .unwrap();
         let ClientMessage::Input(input) = error else {
             panic!("expected input");
         };
