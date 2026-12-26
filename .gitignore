@@ -21,6 +21,10 @@ coverage/
 # Rust
 target/
 
+# Python
+__pycache__/
+*.py[cod]
+
 # Logs/temp
 *.log
 tmp/
