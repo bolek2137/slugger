@@ -41,7 +41,12 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 5. Verify MILESTONE-001 functional/technical acceptance criteria, record browser/multiplayer evidence and performance observations.
 6. Merge to `main` only after required local checks and review. Positive Firefox rendering remains required for full milestone acceptance.
 
-## Task ledger
+### WEAPON-001 — Railgun
+
+- **Status:** In progress. Railgun charge timing, hitscan collision, fire validation and knockback being implemented in isolated worktree.
+- **Owner:** Rust server agent (this session).
+- **Base/dependencies:** Base commit `9f9cf00`; depends on `game_contract.rs` combat types (WeaponId, FireCommand, ShotResult, DamageEvent, RAILGUN_DAMAGE=100, RAILGUN_CHARGE_MS=2000).
+- **Owned files:** `server/src/sim/weapon.rs`, `server/src/sim/hitscan.rs`, `server/src/sim/railgun.rs`, `server/tests/railgun_*.rs`, `server/src/sim/README.md`.
 
 ### RENDERER-001 — Arena Rendering
 

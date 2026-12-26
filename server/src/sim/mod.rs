@@ -11,6 +11,9 @@
 //! - [`spawn`]: deterministic golden-angle/radial spawn sequence.
 //! - [`motion`]: steering, gravity, integration and speed limits.
 //! - [`collision`]: positional correction and reflection against the arena.
+//! - [`weapon`]: per-player weapon state and selection.
+//! - [`hitscan`]: ray-vs-sphere hitscan collision with arena wall occlusion.
+//! - [`railgun`]: railgun charge timing, fire validation and knockback.
 //!
 //! All distances are metres, times are seconds, and world space is
 //! right-handed with +Y up (see `shared/protocol/PHASE1.md`).
@@ -18,6 +21,10 @@
 mod collision;
 mod motion;
 mod spawn;
+
+pub mod hitscan;
+pub mod railgun;
+pub mod weapon;
 
 use std::collections::BTreeMap;
 
