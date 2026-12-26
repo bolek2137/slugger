@@ -15,7 +15,7 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it. U
 | Path | Branch | HEAD | Status |
 | --- | --- | --- | --- |
 | `/home/aiagent/slugger` | `main` | `94fc6fc` Add landing page for blaze.pl/slugger | Clean, untouched during bootstrap task work |
-| `/home/aiagent/slugger-bootstrap` | `work/bootstrap-001-environment` | `8b962fc` (+ PROJECT-001 commit pending) | Lead integration worktree |
+| `/home/aiagent/slugger-bootstrap` | `work/bootstrap-001-environment` | `8748b2c` (+ this status-record commit) | Lead integration worktree |
 | `/home/aiagent/slugger-client` | `work/client-001-bootstrap` | `4db311d` client: bootstrap Vite TypeScript WebGL2 regl scaffold | Client bootstrap committed; merged into lead |
 | `/home/aiagent/slugger-server` | `work/server-001-bootstrap` | `b694b83` server: bootstrap Tokio server skeleton with root VERSION contract | Server bootstrap committed; merged into lead |
 
@@ -48,8 +48,11 @@ Notes:
 
 ### PROJECT-001 — Permanent Agent Operating Rules
 - **Owner:** Lead (Big Pickle).
-- **Status:** In progress (this commit). Updates `AGENTS.md`, creates `docs/PROJECT_STATUS.md`, cross-references/testing requirements.
-- **Acceptance criteria:** see task prompt; must be verified before marking complete.
+- **Status:** Complete on lead branch (docs-only). Not merged to `main`.
+- **Branch/worktree:** `work/bootstrap-001-environment` / `/home/aiagent/slugger-bootstrap`.
+- **Base commit:** `8b962fc`. **Final commits:** `8748b2c` (rules/ledger/template), follow-up status-record commit.
+- **Evidence:** `AGENTS.md` rewritten as mandatory entry point (startup, context recovery, task lifecycle, autonomy/escalation, Git worktree discipline, mandatory testing, docs discipline, subagent coordination, milestones, completion/handover, instruction priority). `docs/PROJECT_STATUS.md` created with verified repo/worktree/task state. `docs/tasks/TEMPLATE.md` updated with mandatory testing + expected completion report requirements. Cross-references added (`docs/TESTING.md`, `docs/AGENT_WORKFLOW.md`). `./scripts/check.sh` PASS after changes.
+- **Acceptance gaps:** none identified for this docs task; lead-branch merge to `main` still pending separately.
 
 ## Pending tasks (planned)
 
