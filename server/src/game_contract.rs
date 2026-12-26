@@ -3,8 +3,8 @@
 //! This module is owned by the Lead. Simulation and networking code depend on
 //! these types; transport serialization stays outside the simulation boundary.
 
-/// Compatibility identifier for the Phase 1 client/server protocol.
-pub const PROTOCOL_VERSION: u16 = 1;
+/// Compatibility identifier for the Phase 2 client/server protocol.
+pub const PROTOCOL_VERSION: u16 = 2;
 pub const DEFAULT_TICK_RATE_HZ: u32 = 120;
 pub const DEFAULT_SNAPSHOT_RATE_HZ: u32 = 30;
 pub const DEFAULT_INPUT_RATE_HZ: u32 = 60;

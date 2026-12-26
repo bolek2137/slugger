@@ -379,7 +379,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             hello,
-            r#"{"type":"hello","productVersion":"0.1.0","protocolVersion":1,"playerId":7,"tickRate":60,"snapshotRate":30,"arena":{"halfExtent":24.0,"height":10.0,"playerRadius":0.75},"serverTick":12}"#
+            r#"{"type":"hello","productVersion":"0.1.0","protocolVersion":2,"playerId":7,"tickRate":60,"snapshotRate":30,"arena":{"halfExtent":24.0,"height":10.0,"playerRadius":0.75},"serverTick":12}"#
         );
 
         let snapshot = ServerMessage::Snapshot(WorldSnapshotMessage {

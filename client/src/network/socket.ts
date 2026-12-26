@@ -94,7 +94,7 @@ export class GameSocket {
 
       ws.addEventListener('open', () => {
         // Send ClientHello immediately after the connection opens.
-        const hello = encodeClientHello('0.1.0', 1);
+        const hello = encodeClientHello('0.1.0', PROTOCOL_VERSION);
         ws.send(hello);
       });
 
