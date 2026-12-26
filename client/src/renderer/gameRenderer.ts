@@ -99,10 +99,7 @@ interface PlayerDrawProps extends ViewProjectionProps {
   radius: number;
 }
 
-function createPlayerDraw(
-  regl: Regl,
-  sphereBuffer: ReglBuffer,
-): DrawCommand {
+function createPlayerDraw(regl: Regl, sphereBuffer: ReglBuffer): DrawCommand {
   return regl({
     vert: SPHERE_VERTEX_SHADER,
     frag: STATIC_FRAGMENT_SHADER,
@@ -297,11 +294,7 @@ export function createGameRenderer(
         for (const player of frame.players) {
           drawPlayer({
             viewProjection,
-            position: [
-              player.position.x,
-              player.position.y,
-              player.position.z,
-            ],
+            position: [player.position.x, player.position.y, player.position.z],
             color: player.color,
             radius: arena.playerRadius,
           });
