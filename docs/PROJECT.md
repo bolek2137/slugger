@@ -22,6 +22,7 @@ The MVP is deliberately small, readable and competitive. It is not a platforming
 - Continuous bouncing movement; players do not stand still.
 - WASD provides limited trajectory influence while preserving momentum.
 - Server-authoritative movement, collision, weapons, health and match state.
+- Fixed server simulation: 120 Hz baseline (`1/120 s` fixed timestep), independent of rendering and snapshot rate (ADR-0006).
 - Railgun: 2-second charge, instantaneous hitscan beam, 100 damage, trajectory-disrupting knockback.
 - Nailgun: 4 projectiles per second; projectile simulation and collision are server-authoritative; no trajectory effect on hit.
 - Health: maximum 100 HP.

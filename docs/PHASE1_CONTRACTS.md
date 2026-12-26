@@ -15,4 +15,4 @@ Binding definitions live in:
 - Renderer consumes `RenderFrame`; it has no network/protocol/simulation imports.
 - No shared TypeScript/Rust gameplay implementation and no WASM simulation in Phase 1.
 
-See ADR-0002 and ADR-0006 for authority and transport decisions.
+See ADR-0002, ADR-0006 (timing) and ADR-0007 (transport) for the governing decisions.

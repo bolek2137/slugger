@@ -6,7 +6,7 @@ Render the Phase 1 enclosed arena and any number of server-supplied player spher
 
 ## Context
 
-Binding interfaces: `shared/protocol/PHASE1.md`, `client/src/game/contract.ts` (Lead-owned), `docs/RENDERER.md`, `docs/ARCHITECTURE.md`, ADR-0001.
+Binding interfaces: `shared/protocol/PHASE1.md`, `client/src/game/contract.ts` (Lead-owned), `docs/RENDERER.md`, `docs/ARCHITECTURE.md`, ADR-0001 and ADR-0006 (render/simulation timing boundary).
 
 ## Scope
 
@@ -15,6 +15,7 @@ Binding interfaces: `shared/protocol/PHASE1.md`, `client/src/game/contract.ts` (
 - Instanced player spheres with stable per-ID colors and local/remote distinction.
 - Mouse-controlled camera with yaw/pitch, FOV and resize handling.
 - `createGameRenderer` implementing `GameRenderer` and `createCameraController` implementing `CameraController`.
+- Browser/display-driven render loop independent of the 120 Hz server simulation and 30 Hz snapshots.
 - Simple directional/ambient lighting, no expensive effects.
 - Renderer diagnostics: draw calls, instance count, frame CPU time.
 
@@ -64,6 +65,7 @@ No other files. Do not edit `client/src/main.ts`, network, input, simulation, ma
 - [ ] Player color is stable per player ID and all players can be represented without fixed-count assumptions.
 - [ ] Camera orientation and resize produce valid finite matrices.
 - [ ] Renderer has no dependency on network/protocol/simulation modules.
+- [ ] Render cadence is driven by browser animation frames, never a fixed simulation/snapshot timer.
 - [ ] Static geometry is not re-uploaded each frame; players use instancing where appropriate.
 - [ ] No obvious per-frame allocation churn in renderer hot paths.
 - [ ] Chromium and Firefox verification performed by Lead integration; report environment limitations honestly.

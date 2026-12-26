@@ -25,9 +25,11 @@ Default endpoint: `ws://127.0.0.1:7777`. The browser client may override it with
 
 ## Timing defaults
 
-- Fixed simulation: 60 Hz. Server snapshot broadcast: 30 Hz.
-- Both rates are server configuration sent in `ServerHello`; client components must not hard-code a second copy.
-- The simulation advances in fixed 1/60 s steps. Rendering uses `requestAnimationFrame` and interpolates snapshots independently.
+- Fixed simulation: 120 Hz baseline. Server snapshot broadcast: 30 Hz initial target (independent timers).
+- Client input transmission: 60 Hz initial target, independent of rendering and simulation.
+- Simulation and snapshot rates are server configuration sent in `ServerHello`; client components must not hard-code a second copy.
+- The simulation advances in fixed 1/120 s steps. Rendering uses `requestAnimationFrame` and interpolates snapshots independently.
+- Fixed-step catch-up is bounded to 8 steps and reports overruns (ADR-0006).
 - Initial interpolation delay: 100 ms (tunable client constant), with stale/duplicate snapshots rejected by tick/sequence.
 
 ## Client → server messages
@@ -37,7 +39,7 @@ All messages are JSON objects with a camelCase `type` discriminator and camelCas
 ### ClientHello
 
 ```json
-{"type":"hello","productVersion":"0.1.0","protocolVersion":1}
+{ "type": "hello", "productVersion": "0.1.0", "protocolVersion": 1 }
 ```
 
 Must be the first message and arrive within 5 seconds. Product version must exactly equal root `VERSION`; protocol version must equal 1. Rejection is an `error` message followed by close.
@@ -45,7 +47,7 @@ Must be the first message and arrive within 5 seconds. Product version must exac
 ### Input
 
 ```json
-{"type":"input","sequence":1,"moveX":0.0,"moveZ":-1.0}
+{ "type": "input", "sequence": 1, "moveX": 0.0, "moveZ": -1.0 }
 ```
 
 - `sequence` is a positive safe integer, strictly increasing per session.
@@ -58,7 +60,7 @@ Must be the first message and arrive within 5 seconds. Product version must exac
 ### Ping
 
 ```json
-{"type":"ping","nonce":42}
+{ "type": "ping", "nonce": 42 }
 ```
 
 Server replies with `pong`, preserving the safe-integer nonce.
@@ -69,14 +71,14 @@ Server replies with `pong`, preserving the safe-integer nonce.
 
 ```json
 {
-  "type":"hello",
-  "productVersion":"0.1.0",
-  "protocolVersion":1,
-  "playerId":1,
-  "tickRate":60,
-  "snapshotRate":30,
-  "arena":{"halfExtent":24,"height":10,"playerRadius":0.75},
-  "serverTick":0
+  "type": "hello",
+  "productVersion": "0.1.0",
+  "protocolVersion": 1,
+  "playerId": 1,
+  "tickRate": 120,
+  "snapshotRate": 30,
+  "arena": { "halfExtent": 24, "height": 10, "playerRadius": 0.75 },
+  "serverTick": 0
 }
 ```
 
@@ -84,16 +86,16 @@ Server replies with `pong`, preserving the safe-integer nonce.
 
 ```json
 {
-  "type":"snapshot",
-  "serverTick":120,
-  "snapshotSequence":60,
-  "players":[
+  "type": "snapshot",
+  "serverTick": 120,
+  "snapshotSequence": 60,
+  "players": [
     {
-      "playerId":1,
-      "position":{"x":1.0,"y":2.0,"z":-3.0},
-      "velocity":{"x":0.5,"y":1.2,"z":-4.0},
-      "lifecycle":"active",
-      "lastInputSequence":42
+      "playerId": 1,
+      "position": { "x": 1.0, "y": 2.0, "z": -3.0 },
+      "velocity": { "x": 0.5, "y": 1.2, "z": -4.0 },
+      "lifecycle": "active",
+      "lastInputSequence": 42
     }
   ]
 }

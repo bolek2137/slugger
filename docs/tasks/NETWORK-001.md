@@ -6,14 +6,15 @@ Connect multiple browser clients to the authoritative simulation over WebSocket,
 
 ## Context
 
-Binding contracts: `shared/protocol/PHASE1.md`, `client/src/game/contract.ts`, `server/src/game_contract.rs`, `docs/NETWORK_PROTOCOL.md`, `docs/ARCHITECTURE.md`, ADR-0002.
+Binding contracts: `shared/protocol/PHASE1.md`, `client/src/game/contract.ts`, `server/src/game_contract.rs`, `docs/NETWORK_PROTOCOL.md`, `docs/ARCHITECTURE.md`, `docs/SIMULATION.md`, ADR-0002, ADR-0006 and ADR-0007.
 
 ## Scope
 
 - Server WebSocket listener, origin/size/handshake validation, sessions and cleanup.
 - Version/protocol negotiation and unique player IDs.
 - Validated sequenced movement input into `Simulation`.
-- Fixed-rate world loop and bounded snapshot broadcast.
+- Fixed-rate world loop and bounded snapshot broadcast, with independent simulation/snapshot timers.
+- 120 Hz simulation baseline, 30 Hz snapshot target, 60 Hz client input target; all configurable.
 - Join/leave events, ping/pong, disconnect handling.
 - Browser WebSocket adapter and `MultiplayerClient` implementation.
 - Snapshot buffering/interpolation implementing `SnapshotInterpolator`.
@@ -67,7 +68,8 @@ Do not edit `server/src/game_contract.rs`, `server/src/sim/**`, `client/src/game
 - Export `createMultiplayerClient(): MultiplayerClient` from `client/src/network/index.ts`.
 - Export `createSnapshotInterpolator(options?): SnapshotInterpolator` from the same entry point.
 - The client sends world-space input only. It owns sequence increment and reconnect-as-new-identity behavior; no session resume is required.
-- Server config: defaults `127.0.0.1:7777`, 60 Hz simulation, 30 Hz snapshots. Support `SLUGGER_LISTEN` and `--listen ADDR`; retain `--version`.
+- Server config: defaults `127.0.0.1:7777`, 120 Hz simulation, 30 Hz snapshots, 60 Hz client input transmission. Support `SLUGGER_LISTEN` and `--listen ADDR`; retain `--version`.
+- Use `FixedStepAccumulator` for catch-up (max 8) and report overruns; snapshot scheduling must use a separate timer/cadence, not every simulation tick.
 - World/simulation should be owned by one task and receive session/input/disconnect commands through bounded channels; use bounded broadcast for outbound snapshots.
 - Preserve server-authoritative state: input messages never carry position/velocity.
 - Use camelCase JSON exactly matching the contract, `#[serde(deny_unknown_fields)]` on inbound DTOs, and explicit bounds checks.
@@ -81,6 +83,8 @@ Do not edit `server/src/game_contract.rs`, `server/src/sim/**`, `client/src/game
 - [ ] Snapshots contain tick, sequence, player IDs, positions, velocities and lifecycle.
 - [ ] Stale/malformed input cannot change state; client snapshots reject reordering/duplication.
 - [ ] Disconnect removes player and releases per-session resources.
+- [ ] Snapshots carry authoritative simulation ticks and use an independent configurable schedule (30 Hz default).
+- [ ] Fixed-step catch-up is bounded with observable overruns; client input transmission targets 60 Hz.
 - [ ] Interpolation smooths ordinary jitter and handles joins/leaves without fixed-count assumptions.
 - [ ] Product version and protocol mismatch paths are tested.
 - [ ] No client-supplied position/velocity exists in the protocol.
@@ -92,6 +96,8 @@ Do not edit `server/src/game_contract.rs`, `server/src/sim/**`, `client/src/game
 - Handshake/version/protocol compatibility.
 - Input range, sequence, duplicate/stale behavior.
 - Snapshot serialization and stale snapshot rejection.
+- Snapshot scheduling independence from 120 Hz simulation and fixed-step catch-up/overrun reporting.
+- Input rate throttling (60 Hz target) and input/snapshot tick association.
 - Interpolation bracket, jitter, buffer bounds, join/leave and no-extrapolation edges.
 - Two-client WebSocket integration: join, movement, input, snapshot visibility, disconnect.
 - Ping/pong and listener shutdown/error paths where practical.

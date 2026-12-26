@@ -5,8 +5,10 @@
 
 /// Compatibility identifier for the Phase 1 client/server protocol.
 pub const PROTOCOL_VERSION: u16 = 1;
-pub const DEFAULT_TICK_RATE_HZ: u32 = 60;
+pub const DEFAULT_TICK_RATE_HZ: u32 = 120;
 pub const DEFAULT_SNAPSHOT_RATE_HZ: u32 = 30;
+pub const DEFAULT_INPUT_RATE_HZ: u32 = 60;
+pub const DEFAULT_MAX_CATCH_UP_STEPS: u32 = 8;
 pub const DEFAULT_LISTEN_ADDR: &str = "127.0.0.1:7777";
 pub const MAX_CLIENT_MESSAGE_BYTES: usize = 4096;
 
@@ -173,6 +175,106 @@ impl Default for SimulationConfig {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct StepAdvance {
+    pub steps: u32,
+    pub overrun: bool,
+    pub dropped_steps: u64,
+}
+
+/// Accumulates real elapsed time into fixed physics steps (ADR-0006).
+///
+/// At most `max_catch_up_steps` are returned. Excess whole steps are counted
+/// as an overrun and discarded while retaining only the sub-step remainder;
+/// this prevents an unbounded catch-up spiral without hiding the overrun.
+#[derive(Clone, Debug)]
+pub struct FixedStepAccumulator {
+    timestep_seconds: f64,
+    max_catch_up_steps: u32,
+    accumulator_seconds: f64,
+    overruns: u64,
+    dropped_steps: u64,
+}
+
+impl FixedStepAccumulator {
+    pub fn new(timestep_seconds: f64, max_catch_up_steps: u32) -> Self {
+        assert!(
+            timestep_seconds.is_finite() && timestep_seconds > 0.0,
+            "fixed timestep must be finite and positive"
+        );
+        assert!(max_catch_up_steps > 0, "catch-up bound must be positive");
+        Self {
+            timestep_seconds,
+            max_catch_up_steps,
+            accumulator_seconds: 0.0,
+            overruns: 0,
+            dropped_steps: 0,
+        }
+    }
+
+    pub fn with_defaults(tick_rate_hz: u32) -> Self {
+        Self::new(1.0 / f64::from(tick_rate_hz), DEFAULT_MAX_CATCH_UP_STEPS)
+    }
+
+    pub const fn timestep_seconds(&self) -> f64 {
+        self.timestep_seconds
+    }
+
+    pub const fn max_catch_up_steps(&self) -> u32 {
+        self.max_catch_up_steps
+    }
+
+    pub const fn accumulator_seconds(&self) -> f64 {
+        self.accumulator_seconds
+    }
+
+    pub const fn overruns(&self) -> u64 {
+        self.overruns
+    }
+
+    pub const fn dropped_steps(&self) -> u64 {
+        self.dropped_steps
+    }
+
+    pub fn reset(&mut self) {
+        self.accumulator_seconds = 0.0;
+    }
+
+    pub fn advance(&mut self, elapsed_seconds: f64) -> StepAdvance {
+        let elapsed_seconds = if elapsed_seconds.is_finite() && elapsed_seconds > 0.0 {
+            elapsed_seconds
+        } else {
+            0.0
+        };
+        self.accumulator_seconds += elapsed_seconds;
+
+        let mut steps = 0;
+        while steps < self.max_catch_up_steps && self.accumulator_seconds >= self.timestep_seconds {
+            self.accumulator_seconds -= self.timestep_seconds;
+            steps += 1;
+        }
+
+        let mut dropped_steps = 0;
+        if self.accumulator_seconds >= self.timestep_seconds {
+            let pending = (self.accumulator_seconds / self.timestep_seconds).floor();
+            dropped_steps = if pending >= u64::MAX as f64 {
+                u64::MAX
+            } else {
+                (pending as u64).max(1)
+            };
+            self.accumulator_seconds %= self.timestep_seconds;
+            self.overruns = self.overruns.saturating_add(1);
+            self.dropped_steps = self.dropped_steps.saturating_add(dropped_steps);
+        }
+
+        StepAdvance {
+            steps,
+            overrun: dropped_steps > 0,
+            dropped_steps,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SimulationSnapshot {
     pub tick: u64,
@@ -223,6 +325,32 @@ pub trait SimulationApi {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_step_accumulator_bounds_catch_up_and_reports_overruns() {
+        let dt = 1.0 / 120.0;
+        let mut accumulator = FixedStepAccumulator::with_defaults(120);
+        assert_eq!(accumulator.timestep_seconds(), dt);
+        assert_eq!(accumulator.max_catch_up_steps(), 8);
+
+        let advance = accumulator.advance(dt * 3.0);
+        assert_eq!(advance.steps, 3);
+        assert!(!advance.overrun);
+        assert_eq!(advance.dropped_steps, 0);
+
+        let advance = accumulator.advance(dt * 20.0);
+        assert_eq!(advance.steps, 8);
+        assert!(advance.overrun);
+        assert_eq!(advance.dropped_steps, 12);
+        assert_eq!(accumulator.overruns(), 1);
+        assert_eq!(accumulator.dropped_steps(), 12);
+        assert!(accumulator.accumulator_seconds() < dt);
+
+        accumulator.reset();
+        assert_eq!(accumulator.accumulator_seconds(), 0.0);
+        assert_eq!(accumulator.advance(dt * 0.5).steps, 0);
+        assert_eq!(accumulator.advance(f64::NAN).steps, 0);
+    }
 
     #[test]
     fn input_validation_rejects_malformed_ranges() {

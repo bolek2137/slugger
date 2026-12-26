@@ -2,6 +2,9 @@
 
 export const PROTOCOL_VERSION = 1;
 export const DEFAULT_SERVER_URL = 'ws://127.0.0.1:7777';
+export const DEFAULT_SIMULATION_TICK_RATE_HZ = 120;
+export const DEFAULT_SNAPSHOT_RATE_HZ = 30;
+export const DEFAULT_INPUT_SEND_RATE_HZ = 60;
 export const DEFAULT_INTERPOLATION_DELAY_MS = 100;
 
 export interface Vec3 {

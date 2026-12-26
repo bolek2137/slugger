@@ -6,11 +6,13 @@ Implement a standalone deterministic fixed-timestep Rust simulation for continuo
 
 ## Context
 
-Binding interfaces: `server/src/game_contract.rs`, `shared/protocol/PHASE1.md`, `docs/GAME_RULES.md`, ADR-0002.
+Binding interfaces: `server/src/game_contract.rs`, `shared/protocol/PHASE1.md`, `docs/GAME_RULES.md`, `docs/SIMULATION.md`, ADR-0002 and ADR-0006 (fixed 120 Hz timing).
 
 ## Scope
 
 - `Simulation` implementation and module organization under `server/src/sim/`.
+- Fixed 120 Hz baseline timestep (`1/120 s`) and monotonic simulation tick.
+- Reusable accumulator/catch-up helper with configurable max steps (initial 8) and overrun reporting.
 - Player lifecycle: deterministic valid spawn, active state, removal.
 - Continuous momentum, gravity and vertical floor/ceiling bounce.
 - Sphere-vs-arena-wall collision with no penetration.
@@ -54,7 +56,8 @@ No other files. Do not edit `server/src/lib.rs`, `game_contract.rs`, Cargo manif
 Implement `pub struct Simulation` with inherent methods matching `SimulationApi`, and implement `SimulationApi for Simulation`:
 
 - `new(config)`, `add_player`, `remove_player`, `set_input`, `step`, `tick`, `player`, `snapshot`.
-- `InputState` getters are `move_x()`/`move_z()`.
+- Baseline config: `DEFAULT_TICK_RATE_HZ = 120`, `DEFAULT_INPUT_RATE_HZ = 60`, `DEFAULT_MAX_CATCH_UP_STEPS = 8`, `timestep_seconds = 1/120`.
+- Implement `FixedStepAccumulator` from `game_contract.rs` for runtime catch-up; it must never feed variable elapsed time into physics.
 - Input sequence must be strictly greater than the player's last accepted sequence; first sequence must be >= 1.
 - Held input persists until replaced; neutral input does not damp momentum.
 - Players are updated in ascending `PlayerId` order and snapshots are sorted.
@@ -72,6 +75,8 @@ Initial horizontal velocity must be non-zero and deterministic from spawn ordina
 
 ## Acceptance criteria
 
+- [ ] Fixed 120 Hz timestep is used; monotonic tick advances once per fixed step.
+- [ ] Catch-up is bounded and overruns are counted/reported; variable frame time never advances physics.
 - [ ] Player moves continuously without input and cannot voluntarily stop.
 - [ ] WASD influence is bounded, documented and never client-coordinate based.
 - [ ] All walls, floor/ceiling and corners keep the sphere inside the arena.
@@ -83,6 +88,8 @@ Initial horizontal velocity must be non-zero and deterministic from spawn ordina
 
 ## Required tests
 
+- Fixed timestep value/derivation, monotonic tick progression, catch-up bound and overrun reporting.
+- Independence from render/network frame rate.
 - Initial state and valid spawn.
 - Continuous movement without input.
 - Each steering axis and combined normalization assumptions.

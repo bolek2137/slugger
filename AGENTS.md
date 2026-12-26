@@ -133,3 +133,4 @@ If a genuine conflict remains, stop the affected work, document the conflict in 
 - Workflow: `docs/AGENT_WORKFLOW.md`
 - Git/worktrees: `docs/GIT_WORKFLOW.md`
 - Architecture decisions: `docs/decisions/`
+- Simulation timing/contract: `docs/SIMULATION.md` (ADR-0006 fixed 120 Hz baseline)

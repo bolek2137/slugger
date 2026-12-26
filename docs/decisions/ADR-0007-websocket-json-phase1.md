@@ -1,4 +1,4 @@
-# ADR-0006: WebSocket with JSON for Phase 1 multiplayer
+# ADR-0007: WebSocket with JSON for Phase 1 multiplayer
 
 - Status: Accepted for Phase 1
 - Date: 2026-12-26
