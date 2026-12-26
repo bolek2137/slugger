@@ -46,21 +46,21 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 
 - **Status:** Assigned; implementation not yet integrated.
 - **Owner:** Renderer subagent.
-- **Base/dependencies:** Phase 1 contract commit; no runtime dependency on other task branches.
+- **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; no runtime dependency on other task branches.
 - **Owned files:** `client/src/renderer/**`.
 
 ### SIMULATION-001 — Movement Physics
 
 - **Status:** Assigned; implementation not yet integrated.
 - **Owner:** Simulation subagent.
-- **Base/dependencies:** Phase 1 contract commit; standalone against `game_contract.rs`.
+- **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; standalone against `game_contract.rs`.
 - **Owned files:** `server/src/sim/**`, `server/tests/simulation_*.rs`.
 
 ### NETWORK-001 — Multiplayer Foundation
 
 - **Status:** Assigned; implementation not yet integrated.
 - **Owner:** Networking subagent.
-- **Base/dependencies:** Phase 1 contract commit; uses public simulation API without owning physics.
+- **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; uses public simulation API without owning physics.
 - **Owned files:** client network/input, server network/protocol/runtime, server dependency manifests/notices.
 
 ## Integration status

@@ -3,11 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SLUGGER WebGL 2 bootstrap</title>
+    <title>SLUGGER — Phase 1</title>
     <style>
       html,
       body {
+        width: 100%;
+        height: 100%;
         margin: 0;
+        overflow: hidden;
         background: #11161d;
         color: #e6edf3;
         font-family: system-ui, sans-serif;
@@ -17,16 +20,67 @@
       }
       #scene {
         display: block;
-        width: 640px;
-        height: 360px;
-        border: 1px solid #3a4654;
+        width: 100%;
+        height: 100%;
+        outline: none;
       }
-      #version {
-        padding: 8px 0;
-        font-size: 0.9rem;
+      #hud {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        padding: 8px 10px;
+        border-radius: 4px;
+        background: rgb(8 12 17 / 70%);
+        font-size: 0.85rem;
+        line-height: 1.45;
+        pointer-events: none;
+        user-select: none;
+      }
+      #help {
+        position: fixed;
+        bottom: 12px;
+        left: 12px;
+        padding: 7px 9px;
+        border-radius: 4px;
+        background: rgb(8 12 17 / 65%);
+        color: #c7d2df;
+        font-size: 0.8rem;
+        pointer-events: none;
+        user-select: none;
+      }
+      #crosshair {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        width: 14px;
+        height: 14px;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+      #crosshair::before,
+      #crosshair::after {
+        content: '';
+        position: absolute;
+        background: rgb(255 255 255 / 85%);
+      }
+      #crosshair::before {
+        top: 6px;
+        left: 0;
+        width: 14px;
+        height: 2px;
+      }
+      #crosshair::after {
+        top: 0;
+        left: 6px;
+        width: 2px;
+        height: 14px;
       }
       #error {
-        margin: 8px 0;
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        max-width: min(520px, 80vw);
+        margin: 0;
         padding: 10px 12px;
         border: 1px solid #a33;
         background: #3a1414;
@@ -36,10 +90,17 @@
     </style>
   </head>
   <body>
-    <h1>SLUGGER bootstrap</h1>
-    <span id="version">__SLUGGER_VERSION_DISPLAY__</span>
+    <canvas id="scene" width="1280" height="720" tabindex="0"></canvas>
+    <div id="hud">
+      <div>SLUGGER <span id="version">__SLUGGER_VERSION_DISPLAY__</span></div>
+      <div id="connection">Connecting…</div>
+      <div id="players">Players: 0</div>
+    </div>
+    <div id="crosshair" aria-hidden="true"></div>
+    <div id="help">
+      WASD: steer · Mouse: look (click to capture) · Esc: release
+    </div>
     <div id="error" role="alert" hidden></div>
-    <canvas id="scene" width="640" height="360"></canvas>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
