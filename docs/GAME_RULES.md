@@ -1,0 +1,82 @@
+# Game Rules — MVP
+
+This document is the gameplay contract. Implementations and tests must follow it.
+
+## Players and movement
+
+- Player is represented as a sphere/ball.
+- Player continuously bounces between arena walls.
+- Player movement retains momentum.
+- WASD slightly influences trajectory; it does not provide conventional stop/start ground movement.
+- Players cannot voluntarily stop bouncing.
+- Exact arena dimensions, player radius, acceleration/control strength, bounce restitution and speed limits are tuning values to be specified in a gameplay constants file and tuned through playtests. Do not invent conflicting values in separate subsystems.
+
+## Health and death
+
+- Maximum health: 100 HP.
+- Railgun hit: exactly 100 damage.
+- Death occurs when health reaches zero or below.
+- On death, player automatically respawns at a randomly selected valid spawn point.
+- Respawn health: 100 HP.
+- Server owns health, death and respawn state.
+
+## Health pickups
+
+- Restore exactly 1 HP.
+- Health cannot exceed 100.
+- Spawn relatively rarely at random valid positions.
+- Spawn/despawn and pickup collection are server-authoritative.
+- Spawn interval/count and pickup lifetime are tuning values to be selected and documented centrally.
+
+## Railgun
+
+- Selected with key `1`.
+- Charge duration: 2 seconds.
+- Left mouse button is the fire control.
+- The shot is an instantaneous hitscan beam, not a physical slug.
+- Server validates charge completion and firing eligibility.
+- Server performs the hit test.
+- Damage: 100 HP.
+- Confirmed hit causes a small trajectory-changing knockback/disruption.
+- Arena walls block the beam.
+- First valid collision along the beam wins.
+- Client may draw an immediate cosmetic beam, but confirmed hit feedback comes from the server.
+- Exact charge input semantics (hold-to-charge/auto-fire versus release-to-fire) must be settled in the task implementation and then updated here before implementation is considered complete. Do not silently assume it.
+
+## Nailgun
+
+- Selected with key `2`.
+- Fires 4 projectiles per second.
+- Projectiles are simulated and collision-tested by the server.
+- Hit damage is not yet specified; mark as an open gameplay decision rather than inventing a value.
+- Nailgun hits do not change target trajectory.
+- Projectile speed, lifetime and range are tuning values requiring specification.
+
+## Controls
+
+- WASD: trajectory influence.
+- Mouse: aim.
+- Left mouse button: fire.
+- `1`: railgun.
+- `2`: nailgun.
+
+## Feedback and HUD
+
+- Health displayed at bottom of HUD.
+- Simple crosshair.
+- Crosshair changes on server-confirmed hit.
+- Railgun shot and confirmed hit sounds.
+- Confirmed hit sound: short, distinctive cracking sound.
+- No elaborate weapon model or animation required.
+
+## Open decisions
+
+Track unresolved values in task specs or `docs/decisions/`; do not let agents independently invent inconsistent rules:
+- Railgun charge input semantics.
+- Nailgun damage.
+- Arena dimensions and player radius.
+- Movement acceleration/control and bounce parameters.
+- Simulation tick rate and snapshot rate.
+- Pickup spawn rate/lifetime.
+- Nailgun projectile speed/lifetime/range.
+- Exact knockback magnitude.

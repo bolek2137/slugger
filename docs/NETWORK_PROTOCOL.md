@@ -1,0 +1,102 @@
+# Network Protocol — MVP Contract
+
+## Principles
+
+- Server is authoritative for all gameplay state and outcomes.
+- Client sends intent/input, not trusted outcomes.
+- Client never tells the server that damage has happened as an authoritative fact.
+- Client may predict cosmetic effects only.
+- Protocol separates replaceable state from important events.
+- Protocol version/compatibility identifier is distinct from the unified product release version.
+
+## Message categories
+
+### Client → server
+- `ClientHello`: product version, protocol compatibility identifier, client capabilities.
+- `Input`: input sequence, buttons/axes, client view/server tick reference as applicable.
+- `FireCommand`: unique sequence, weapon identifier, aim direction, validated view tick.
+- `EventAck`: acknowledgement for reliable event delivery, if required by transport/recovery design.
+- `Ping`: latency/clock synchronization probe.
+
+### Server → client
+- `ServerHello`: product version, protocol compatibility identifier, server tick/rates and match/player identifiers.
+- `WorldSnapshot`: server tick, snapshot sequence, player states, pickup states and relevant match state.
+- `ShotResult`: fire sequence, confirmed hit/miss, optional target ID, server tick.
+- `DamageEvent`: event ID, attacker/target IDs, damage, remaining health, knockback and server tick.
+- `DeathEvent`.
+- `RespawnEvent`.
+- `PickupEvent`.
+- `MatchEvent`.
+- `Pong`.
+
+Exact serialization, numeric widths and schema format are implementation tasks. Do not treat illustrative field lists as a finalized binary encoding.
+
+## Delivery semantics
+
+- Movement input/state snapshots are replaceable and may use unreliable sequenced delivery.
+- Fire commands must not be silently lost or duplicated. Use reliable delivery or explicit sequence/acknowledgement/retry semantics.
+- Damage, death, respawn and pickup events must be reliably delivered or recoverable from authoritative snapshots/event replay.
+- Avoid head-of-line blocking between high-frequency snapshots and important events where the chosen transport permits separate channels/streams.
+- Never allow an old snapshot to overwrite a newer state.
+
+## Railgun — server-authoritative hitscan
+
+The railgun is an instantaneous beam. It is not a simulated physical slug.
+
+Logical fire request:
+
+```text
+FireCommand {
+    sequence_id
+    weapon_id
+    aim_direction
+    view_tick
+}
+```
+
+The client does not send authoritative damage, target health, knockback, ray origin or hit result.
+
+Server procedure:
+1. Deduplicate `sequence_id`; reject replayed/duplicate commands.
+2. Validate player connection, alive state, selected weapon and fire eligibility.
+3. Validate the server-recorded 2-second charge state. Client-reported charge duration is not trusted.
+4. Validate aim vector (finite, normalized or safely normalized, bounded).
+5. Validate `view_tick` against server-issued snapshot history, acknowledged/known view state and a bounded rewind window. Never trust arbitrary client timestamps.
+6. Reconstruct historical shooter origin and target collision spheres at the validated view tick.
+7. Test the ray against arena geometry and player spheres. Walls block the beam; first valid collision wins.
+8. Apply 100 damage and trajectory-changing knockback to the current authoritative target state if hit.
+9. Emit authoritative `ShotResult` and relevant `DamageEvent`/death events.
+10. Record event/sequence IDs to prevent duplicate effects.
+
+Use a circular history buffer of collision-relevant state. An initial rewind-window candidate is approximately 250 ms, to be measured and tuned. Keep rewind bounded. Prefer testing against temporary historical collision data; do not mutate the live simulation state and risk failing to restore it.
+
+## Nailgun
+
+- Server validates firing cadence (4 shots/second).
+- Server creates and simulates authoritative projectiles.
+- Server detects projectile collisions and applies configured damage.
+- Client may render predicted cosmetic projectiles, but server projectile state determines hits.
+- Nailgun hits do not change target trajectory.
+
+## Client feedback
+
+- Client may immediately render a provisional beam/shot visual.
+- A provisional visual must not change health or authoritative game state.
+- Confirmed hit marker and distinctive cracking sound are driven by server-confirmed result.
+- Victim acknowledgement may support delivery diagnostics/recovery; it must never veto a valid server hit.
+
+## Lag compensation notes
+
+- Bouncing-ball hitboxes are spheres, simplifying historical hit tests.
+- Rewind only collision-relevant state.
+- Bound rewind duration and validate tick references.
+- Define behavior for stale/future ticks, clock drift and missing history.
+- Test latency, jitter, packet loss and malicious timestamp/sequence inputs.
+- Do not add victim-client arbitration.
+
+## Version compatibility
+
+- Client and server product versions must match exactly for MVP.
+- Client and server also compare the protocol compatibility identifier.
+- Reject incompatible connections with a clear, actionable reason.
+- The protocol identifier is not a separate independently released client/server product version.
