@@ -67,31 +67,28 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 ## Integration status
 
 - Shared protocol contract: `shared/protocol/PHASE1.md`.
-- Browser contract: `client/src/game/contract.ts`.
-- Server contract: `server/src/game_contract.rs`.
+- Browser contract: `client/src/game/contract.ts` (PROTOCOL_VERSION=2, includes combat types + sleeping respawn types).
+- Server contract: `server/src/game_contract.rs` (includes health i32, Dead/Sleeping lifecycle, WakeCommand, SleepingEvent, combat constants).
 - Timing: ADR-0006 120 Hz fixed simulation, 30 Hz snapshots, 60 Hz input, 100 ms interpolation, max 8 catch-up.
 - Transport: WebSocket + JSON for Phase 1 (ADR-0007).
-- Task integrations: ALL THREE task branches committed and merged into `work/phase-1-integration`:
-  - SIMULATION-001 (d355f24), NETWORK-001 (a273ddb), RENDERER-001 (b59d85c), plus bug-fix commit (3a88902).
-  - `./scripts/check.sh` all 11 stages PASS: client fmt/lint/19 tests/build, server fmt/clippy/55 tests/release build, version parity PASS.
-- Multiplayer evidence: MILESTONE-001 VERIFIED via `scripts/verify_multiplayer.py`:
-  - 2 players connected with unique IDs (1, 2) over WebSocket
-  - Server: 120 Hz tick, 30 Hz snapshots, protocol v1, product version 0.1.0
-  - Both players moved (interpolated motion 6.04m and 22.20m over 10s)
-  - Remote player traced smoothly (71 samples, max 0.44m/frame step)
-  - Disconnect cleanup: player count drops from 2 to 1
-  - Zero console errors, 4 draw calls, ~0.3ms frame CPU
-  - Full result recorded at /tmp/opencode/ (verify_multiplayer.py JSON output)
+- Task integrations: Phase 1 task branches committed and merged (SIMULATION-001, NETWORK-001, RENDERER-001). Phase 2 task branches in progress (COMBAT-001, WEAPON-001, WEAPON-002, NETWORK-002, CLIENT-002).
+- Phase 2 ADRs: ADR-0008 (cumulative health), ADR-0009 (nailgun 5 dmg), ADR-0010 (railgun firing semantics - proposed), ADR-0011 (nailgun balance - proposed), ADR-0012 (tactical sleeping respawn).
+- `./scripts/check.sh` all 11 stages PASS with Phase 2 combat contracts.
+- Multiplayer evidence: MILESTONE-001 VERIFIED via `scripts/verify_multiplayer.py`.
 
 ## Known blockers / risks
 
 - Positive Firefox WebGL2 rendering cannot be verified in the current headless sandbox; blocks final browser acceptance until a WebGL2-capable Firefox is available.
 - Instanced array rendering (`vertexAttribDivisor`) not supported by SwiftShader in headless Chromium; renderer uses per-player draw calls instead (works everywhere, slightly more draw calls).
+- Phase 2 subagents branched from commit 9f9cf00; they will need to rebase/merge onto the latest `work/phase-1-integration` (which now includes sleeping respawn contract types) when they complete.
 - GitHub Actions execution is not recorded; local canonical validation is the current evidence.
 
 ## Next actionable steps
 
-1. Benchmark 60/120/128 Hz simulation rates and record timing observations before treating 120 Hz baseline as final.
-2. Verify positive Firefox WebGL2 rendering on a WebGL2-capable host (required for full MILESTONE-001 acceptance).
-3. Merge `work/phase-1-integration` to `main` after review (task agents must not commit directly to main).
-4. Phase 2 planning: railgun, nailgun, health, respawn per `docs/tasks/COMBAT-001.md`.
+1. Phase 2 subagents (COMBAT-001, WEAPON-001, WEAPON-002, NETWORK-002, CLIENT-002) are implementing on isolated worktrees branched from commit 9f9cf00.
+2. When each subagent completes, review their diff, have them rebase onto latest `work/phase-1-integration` (includes sleeping respawn contracts), and run `./scripts/check.sh`.
+3. Integrate completed task branches into `work/phase-1-integration`.
+4. Run MILESTONE-002 multiplayer verification (two-client combat with railgun, nailgun, health pickups, sleeping respawn).
+5. Benchmark 60/120/128 Hz simulation rates.
+6. Verify positive Firefox WebGL2 rendering on a WebGL2-capable host.
+7. Merge to `main` after review (task agents must not commit directly to main).
