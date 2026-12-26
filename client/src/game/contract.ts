@@ -19,6 +19,12 @@ export interface ArenaConfig {
   playerRadius: number;
 }
 
+export const DEFAULT_ARENA: Readonly<ArenaConfig> = {
+  halfExtent: 24,
+  height: 10,
+  playerRadius: 0.75,
+};
+
 export type LifecycleState = 'active';
 
 export interface PlayerSnapshot {

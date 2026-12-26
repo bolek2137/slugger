@@ -33,6 +33,12 @@ BOOTSTRAP-001/002 established the initial implementation and validation framewor
 - `.github/workflows/ci.yml` — CI running the canonical validation suite.
 - `docs/` — project/architecture/testing/deployment/task docs.
 
+## Language/process boundaries
+
+The authoritative server is a Rust/Tokio process (`server/`). All gameplay simulation, collision, input validation and snapshot generation execute there. Browser TypeScript is served to the browser by Vite and only handles input, rendering, browser WebSocket transport and interpolation. There is no Node.js game server and no TypeScript server listener.
+
+Vite's Node-based config/test tooling is build-time only. Client runtime code must not import Node server modules or host a server. Shared protocol definitions are contracts, not a shared gameplay implementation; see `AGENTS.md` and `docs/ARCHITECTURE.md`.
+
 ## Setup
 
 ```bash

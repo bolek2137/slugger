@@ -1,7 +1,7 @@
 export const WEBGL2_CONTEXT_ATTRIBUTES: WebGLContextAttributes = {
   alpha: false,
   antialias: true,
-  depth: false,
+  depth: true,
   stencil: false,
   // Keeps the diagnostic canvas readable for screenshots and automated checks.
   preserveDrawingBuffer: true,

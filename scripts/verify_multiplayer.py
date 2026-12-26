@@ -187,7 +187,7 @@ def main() -> None:
 
                 first1, first2 = state(page1), state(page2)
                 assert first1["localPlayerId"] != first2["localPlayerId"], "duplicate IDs"
-                assert first1["tickRate"] == 60, first1["tickRate"]
+                assert first1["tickRate"] == 120, first1["tickRate"]
                 assert first1["snapshotRate"] == 30, first1["snapshotRate"]
                 assert first1["protocolVersion"] == 1, first1["protocolVersion"]
 

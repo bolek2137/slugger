@@ -19,6 +19,15 @@ Subsystem reading (as applicable): gameplay/simulation `docs/GAME_RULES.md` + `d
 
 Repository documentation takes precedence over assumptions from previous conversations or agent memory. Never assume an implementation, merge, test, or milestone is complete solely because an earlier agent reported it; verify evidence in Git, files, and command results.
 
+### Language and process ownership (mandatory)
+
+- The only authoritative game server is the Rust/Tokio binary under `server/`. Simulation, physics, movement, collision, authoritative player/match state, sessions, input validation and snapshot generation are Rust responsibilities.
+- Browser-only TypeScript under `client/` owns input collection, WebGL/regl rendering, browser WebSocket transport, interpolation and presentation. It must never run as a game server or decide authoritative outcomes.
+- `client/**` must not import Node server modules (`node:http`, `node:net`, `node:dgram`, etc.) or contain an HTTP/WebSocket listener, authoritative simulation, server-side session store, or duplicated gameplay rules. Vite config/tests may use Node APIs for build tooling only.
+- `shared/` contains protocol/schema/constants documentation, not a second gameplay implementation. No TypeScript authoritative simulation, Node.js game server, WASM simulation, or cross-language simulation dependency is permitted.
+- TypeScript server-side-looking names are not evidence of ownership: a module is server-side only when it runs in the Rust `server/` process. Client networking remains browser code and communicates only through the versioned protocol.
+- Any proposal to change this boundary is an architecture change requiring an ADR and project-owner review.
+
 ## 2. Session start / context recovery (Lead)
 
 At the beginning of every new Lead session or after context loss:

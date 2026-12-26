@@ -38,6 +38,19 @@ Browser
 - Protocol schema, message definitions, constants with agreed units, version identifiers and test fixtures.
 - Avoid sharing gameplay implementation between Rust and TypeScript in the MVP.
 
+## Implementation language and process ownership
+
+| Responsibility | Required implementation |
+| --- | --- |
+| Authoritative game server | Rust binary under `server/`, using Tokio |
+| Simulation, movement, collision, player/match state | Rust only, under `server/src/sim/` and related server modules |
+| Server networking, sessions, input validation, snapshots | Rust only, under `server/src/network/` and `server/src/protocol.rs` |
+| Browser input collection, rendering, interpolation | TypeScript under `client/src/` |
+| Browser WebSocket transport | TypeScript under `client/src/network/` |
+| Protocol definitions | Versioned schema/contract docs and matching Rust/TypeScript DTOs; no shared gameplay implementation |
+
+There must be exactly one authoritative game server. A Node.js/TypeScript game server, TypeScript authoritative simulation, server-side gameplay in browser code, shared WASM simulation, or cross-language simulation dependency is prohibited. TypeScript under `client/` is browser code even when a module is named `network` or `simulation`; Vite/Node-based build/test tooling does not make it a runtime server.
+
 ## Simulation policy
 
 - Server-authoritative from the first playable build (ADR-0002).
