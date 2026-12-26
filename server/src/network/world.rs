@@ -1,0 +1,255 @@
+//! Fixed-tick world owner. No transport types live here.
+
+use crate::game_contract::{
+    FixedStepAccumulator, InputCommand, PlayerId, SimulationApi, SimulationConfig,
+    SimulationError, DEFAULT_MAX_CATCH_UP_STEPS,
+};
+use crate::protocol::{PlayerSnapshotMessage, ServerMessage, WorldSnapshotMessage};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::{broadcast, mpsc, oneshot};
+use tokio::time::{self, MissedTickBehavior};
+use tracing::{debug, warn};
+
+#[derive(Clone, Debug)]
+pub(crate) enum BroadcastMessage {
+    Event(Arc<str>),
+    Snapshot {
+        json: Arc<str>,
+        server_tick: u64,
+        snapshot_sequence: u64,
+    },
+}
+
+impl BroadcastMessage {
+    pub(crate) fn json(&self) -> &Arc<str> {
+        match self {
+            Self::Event(json) | Self::Snapshot { json, .. } => json,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct RegisterResponse {
+    pub player_id: PlayerId,
+    pub server_tick: u64,
+}
+
+pub(crate) enum WorldCommand {
+    Register {
+        response: oneshot::Sender<Result<RegisterResponse, SimulationError>>,
+    },
+    Input {
+        command: InputCommand,
+        response: oneshot::Sender<Result<(), SimulationError>>,
+    },
+    Disconnect {
+        player_id: PlayerId,
+    },
+}
+
+pub(crate) struct WorldConfig {
+    pub tick_rate_hz: u32,
+    pub snapshot_rate_hz: u32,
+    pub max_catch_up_steps: u32,
+    pub simulation: SimulationConfig,
+}
+
+struct World<S> {
+    simulation: S,
+    next_player_id: u64,
+    sessions: HashMap<PlayerId, ()>,
+    snapshot_sequence: u64,
+    last_snapshot_tick: Option<u64>,
+}
+
+impl<S: SimulationApi> World<S> {
+    fn new(simulation: S) -> Self {
+        Self {
+            simulation,
+            next_player_id: 1,
+            sessions: HashMap::new(),
+            snapshot_sequence: 0,
+            last_snapshot_tick: None,
+        }
+    }
+
+    fn handle(
+        &mut self,
+        command: WorldCommand,
+        broadcast_tx: &broadcast::Sender<BroadcastMessage>,
+    ) {
+        match command {
+            WorldCommand::Register { response } => {
+                let player_id = PlayerId(self.next_player_id);
+                self.next_player_id = self.next_player_id.saturating_add(1);
+                let result = self.simulation.add_player(player_id).map(|()| {
+                    self.sessions.insert(player_id, ());
+                    RegisterResponse {
+                        player_id,
+                        server_tick: self.simulation.tick(),
+                    }
+                });
+                if let Ok(registered) = &result {
+                    let message =
+                        ServerMessage::PlayerJoined(crate::protocol::PlayerJoinedMessage {
+                            player_id: registered.player_id.0,
+                            server_tick: registered.server_tick,
+                        });
+                    broadcast_event(broadcast_tx, &message);
+                    debug!(player_id = player_id.0, "player registered");
+                }
+                let _ = response.send(result);
+            }
+            WorldCommand::Input { command, response } => {
+                let result = self.simulation.set_input(command);
+                let _ = response.send(result);
+            }
+            WorldCommand::Disconnect { player_id } => {
+                if self.sessions.remove(&player_id).is_some() {
+                    match self.simulation.remove_player(player_id) {
+                        Ok(()) => {
+                            let message =
+                                ServerMessage::PlayerLeft(crate::protocol::PlayerLeftMessage {
+                                    player_id: player_id.0,
+                                    server_tick: self.simulation.tick(),
+                                });
+                            broadcast_event(broadcast_tx, &message);
+                            debug!(player_id = player_id.0, "player disconnected");
+                        }
+                        Err(error) => {
+                            warn!(player_id = player_id.0, %error, "failed to remove player");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn broadcast_snapshot(&mut self, broadcast_tx: &broadcast::Sender<BroadcastMessage>) {
+        let mut snapshot = self.simulation.snapshot();
+        if self.last_snapshot_tick == Some(snapshot.tick) {
+            return;
+        }
+        self.last_snapshot_tick = Some(snapshot.tick);
+        self.snapshot_sequence = self.snapshot_sequence.saturating_add(1);
+        snapshot.players.sort_by_key(|player| player.id.0);
+        let message = ServerMessage::Snapshot(WorldSnapshotMessage {
+            server_tick: snapshot.tick,
+            snapshot_sequence: self.snapshot_sequence,
+            players: snapshot
+                .players
+                .iter()
+                .map(PlayerSnapshotMessage::from)
+                .collect(),
+        });
+        match message.encode() {
+            Ok(json) => {
+                let _ = broadcast_tx.send(BroadcastMessage::Snapshot {
+                    json: Arc::from(json),
+                    server_tick: snapshot.tick,
+                    snapshot_sequence: self.snapshot_sequence,
+                });
+            }
+            Err(error) => warn!(%error, "failed to encode world snapshot"),
+        }
+    }
+}
+
+pub(crate) async fn run<S>(
+    config: WorldConfig,
+    mut commands: mpsc::Receiver<WorldCommand>,
+    broadcast_tx: broadcast::Sender<BroadcastMessage>,
+    shared_tick: Arc<AtomicU64>,
+) where
+    S: SimulationApi + Send + 'static,
+{
+    let timestep_seconds = 1.0 / f64::from(config.tick_rate_hz);
+    let mut world = World::new(S::new(config.simulation));
+    let mut accumulator =
+        FixedStepAccumulator::new(timestep_seconds, config.max_catch_up_steps);
+    let mut step_interval = time::interval(Duration::from_secs_f64(timestep_seconds));
+    step_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let mut snapshot_interval = time::interval(Duration::from_secs_f64(
+        1.0 / f64::from(config.snapshot_rate_hz),
+    ));
+    snapshot_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    // The first interval tick completes immediately; consume it so timing
+    // starts from a real cadence boundary.
+    step_interval.tick().await;
+    snapshot_interval.tick().await;
+    let mut last_step_instant = time::Instant::now();
+
+    loop {
+        tokio::select! {
+            biased;
+            _ = step_interval.tick() => {
+                let now = time::Instant::now();
+                let elapsed = now.saturating_duration_since(last_step_instant);
+                last_step_instant = now;
+                let advance = accumulator.advance(elapsed.as_secs_f64());
+                if advance.overrun {
+                    warn!(
+                        dropped_steps = advance.dropped_steps,
+                        total_overruns = accumulator.overruns(),
+                        total_dropped_steps = accumulator.dropped_steps(),
+                        "simulation overrun; discarded excess fixed steps"
+                    );
+                }
+                for _ in 0..advance.steps {
+                    world.simulation.step();
+                    shared_tick.store(world.simulation.tick(), Ordering::Relaxed);
+                }
+                while let Ok(command) = commands.try_recv() {
+                    world.handle(command, &broadcast_tx);
+                }
+            }
+            _ = snapshot_interval.tick() => {
+                world.broadcast_snapshot(&broadcast_tx);
+            }
+            command = commands.recv() => {
+                match command {
+                    Some(command) => world.handle(command, &broadcast_tx),
+                    None => break,
+                }
+            }
+        }
+    }
+
+    for player_id in world.sessions.keys() {
+        let _ = world.simulation.remove_player(*player_id);
+    }
+}
+
+fn broadcast_event(broadcast_tx: &broadcast::Sender<BroadcastMessage>, message: &ServerMessage) {
+    match message.encode() {
+        Ok(json) => {
+            let _ = broadcast_tx.send(BroadcastMessage::Event(Arc::from(json)));
+        }
+        Err(error) => warn!(%error, "failed to encode server event"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn broadcast_message_exposes_json() {
+        let event = BroadcastMessage::Event(Arc::from("event"));
+        assert_eq!(event.json().as_ref(), "event");
+        let snapshot = BroadcastMessage::Snapshot {
+            json: Arc::from("snapshot"),
+            server_tick: 2,
+            snapshot_sequence: 1,
+        };
+        assert_eq!(snapshot.json().as_ref(), "snapshot");
+    }
+
+    #[test]
+    fn world_config_uses_contract_catch_up_bound() {
+        assert_eq!(DEFAULT_MAX_CATCH_UP_STEPS, 8);
+    }
+}

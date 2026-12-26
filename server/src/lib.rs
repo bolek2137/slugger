@@ -1,11 +1,13 @@
-//! SLUGGER authoritative server library (bootstrap skeleton).
+//! SLUGGER authoritative server library.
 //!
-//! The library exposes the unified product version, documents the simulation
-//! boundary in [`sim`], and owns the minimal process lifecycle. No network
-//! listener or transport is implemented yet: final transport selection is an
-//! explicit non-goal of BOOTSTRAP-001.
+//! Exposes the unified product version, the shared simulation contract, the
+//! Phase 1 protocol and the generic WebSocket runtime. The binary lifecycle
+//! remains a minimal bootstrap until the concrete `sim::Simulation`
+//! implementation is available; see `network::run_with_simulation`.
 
 pub mod game_contract;
+pub mod network;
+pub mod protocol;
 pub mod sim;
 pub mod version;
 

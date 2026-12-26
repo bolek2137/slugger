@@ -1,0 +1,411 @@
+//! Phase 1 WebSocket JSON protocol.
+//!
+//! The wire contract is defined in `shared/protocol/PHASE1.md`: camelCase JSON
+//! text messages with a `type` discriminator. Inbound payloads are validated
+//! here before any gameplay state is touched.
+
+use crate::game_contract::{
+    InputState, InputValidationError, LifecycleState, PlayerState, Vec3, PROTOCOL_VERSION,
+};
+use serde::{Deserialize, Serialize};
+
+/// Largest safe integer representable exactly by a JavaScript client.
+pub const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+
+pub const ERROR_INVALID_MESSAGE: &str = "invalid_message";
+pub const ERROR_MESSAGE_TOO_LARGE: &str = "message_too_large";
+pub const ERROR_BINARY_FRAME: &str = "binary_frame";
+pub const ERROR_HANDSHAKE_REQUIRED: &str = "handshake_required";
+pub const ERROR_HANDSHAKE_TIMEOUT: &str = "handshake_timeout";
+pub const ERROR_PRODUCT_VERSION_MISMATCH: &str = "product_version_mismatch";
+pub const ERROR_PROTOCOL_VERSION_MISMATCH: &str = "protocol_version_mismatch";
+pub const ERROR_STALE_INPUT: &str = "stale_input";
+pub const ERROR_INVALID_INPUT: &str = "invalid_input";
+pub const ERROR_UNKNOWN_PLAYER: &str = "unknown_player";
+pub const ERROR_SERVER_SHUTDOWN: &str = "server_shutdown";
+
+/// Stable error categories. `close` indicates whether the envelope is invalid
+/// enough that the connection must be terminated.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolError {
+    pub code: &'static str,
+    pub message: String,
+    pub close: bool,
+}
+
+impl ProtocolError {
+    fn new(code: &'static str, message: impl Into<String>, close: bool) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            close,
+        }
+    }
+
+    pub fn invalid_message(message: impl Into<String>) -> Self {
+        Self::new(ERROR_INVALID_MESSAGE, message, true)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ClientMessage {
+    Hello(HelloMessage),
+    Input(InputMessage),
+    Ping(PingMessage),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HelloMessage {
+    pub product_version: String,
+    pub protocol_version: u16,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct InputMessage {
+    pub sequence: u64,
+    pub move_x: f32,
+    pub move_z: f32,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PingMessage {
+    pub nonce: u64,
+}
+
+impl InputMessage {
+    /// Validates the wire sequence and movement ranges without mutating state.
+    pub fn validate(&self) -> Result<(u64, InputState), ProtocolError> {
+        if self.sequence == 0 || self.sequence > MAX_SAFE_INTEGER {
+            return Err(ProtocolError::new(
+                ERROR_INVALID_INPUT,
+                "input sequence must be a positive safe integer",
+                false,
+            ));
+        }
+        InputState::try_new(self.move_x, self.move_z)
+            .map(|state| (self.sequence, state))
+            .map_err(|error| ProtocolError::new(ERROR_INVALID_INPUT, error.to_string(), false))
+    }
+}
+
+impl PingMessage {
+    pub fn validate(&self) -> Result<(), ProtocolError> {
+        if self.nonce > MAX_SAFE_INTEGER {
+            return Err(ProtocolError::new(
+                ERROR_INVALID_MESSAGE,
+                "ping nonce must be a non-negative safe integer",
+                true,
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Vec3Message {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+}
+
+impl From<Vec3> for Vec3Message {
+    fn from(value: Vec3) -> Self {
+        Self {
+            x: value.x,
+            y: value.y,
+            z: value.z,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArenaMessage {
+    pub half_extent: f32,
+    pub height: f32,
+    pub player_radius: f32,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LifecycleMessage {
+    Active,
+}
+
+impl From<LifecycleState> for LifecycleMessage {
+    fn from(value: LifecycleState) -> Self {
+        match value {
+            LifecycleState::Active => Self::Active,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerSnapshotMessage {
+    pub player_id: u64,
+    pub position: Vec3Message,
+    pub velocity: Vec3Message,
+    pub lifecycle: LifecycleMessage,
+    pub last_input_sequence: Option<u64>,
+}
+
+impl From<&PlayerState> for PlayerSnapshotMessage {
+    fn from(value: &PlayerState) -> Self {
+        Self {
+            player_id: value.id.0,
+            position: value.position.into(),
+            velocity: value.velocity.into(),
+            lifecycle: value.lifecycle.into(),
+            last_input_sequence: value.last_input_sequence,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum ServerMessage {
+    Hello(ServerHelloMessage),
+    Snapshot(WorldSnapshotMessage),
+    PlayerJoined(PlayerJoinedMessage),
+    PlayerLeft(PlayerLeftMessage),
+    Pong(PongMessage),
+    Error(ErrorMessage),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerHelloMessage {
+    pub product_version: String,
+    pub protocol_version: u16,
+    pub player_id: u64,
+    pub tick_rate: u32,
+    pub snapshot_rate: u32,
+    pub arena: ArenaMessage,
+    pub server_tick: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldSnapshotMessage {
+    pub server_tick: u64,
+    pub snapshot_sequence: u64,
+    pub players: Vec<PlayerSnapshotMessage>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerJoinedMessage {
+    pub player_id: u64,
+    pub server_tick: u64,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerLeftMessage {
+    pub player_id: u64,
+    pub server_tick: u64,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PongMessage {
+    pub nonce: u64,
+    pub server_tick: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorMessage {
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl ServerMessage {
+    pub fn error(error: &ProtocolError) -> Self {
+        Self::Error(ErrorMessage {
+            code: error.code,
+            message: error.message.clone(),
+        })
+    }
+
+    pub fn encode(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string(self)
+    }
+}
+
+/// Decodes one inbound text frame. Unknown fields, unknown types and values
+/// outside the protocol's safe ranges are rejected before simulation access.
+pub fn decode_client_message(payload: &str) -> Result<ClientMessage, ProtocolError> {
+    if payload.len() > crate::game_contract::MAX_CLIENT_MESSAGE_BYTES {
+        return Err(ProtocolError::new(
+            ERROR_MESSAGE_TOO_LARGE,
+            format!(
+                "message exceeds {} bytes",
+                crate::game_contract::MAX_CLIENT_MESSAGE_BYTES
+            ),
+            true,
+        ));
+    }
+
+    let message: ClientMessage = serde_json::from_str(payload)
+        .map_err(|error| ProtocolError::invalid_message(format!("malformed message: {error}")))?;
+    match &message {
+        ClientMessage::Hello(hello) => {
+            if hello.product_version.trim().is_empty() {
+                return Err(ProtocolError::invalid_message(
+                    "productVersion must not be empty",
+                ));
+            }
+            if hello.protocol_version == 0 {
+                return Err(ProtocolError::invalid_message(
+                    "protocolVersion must be positive",
+                ));
+            }
+        }
+        ClientMessage::Input(input) => {
+            input.validate()?;
+        }
+        ClientMessage::Ping(ping) => {
+            ping.validate()?;
+        }
+    }
+    Ok(message)
+}
+
+pub fn protocol_version() -> u16 {
+    PROTOCOL_VERSION
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game_contract::MAX_CLIENT_MESSAGE_BYTES;
+
+    #[test]
+    fn decodes_valid_messages() {
+        assert_eq!(
+            decode_client_message(r#"{"type":"hello","productVersion":"0.1.0","protocolVersion":1}"#).unwrap(),
+            ClientMessage::Hello(HelloMessage {
+                product_version: "0.1.0".to_owned(),
+                protocol_version: 1,
+            })
+        );
+        assert_eq!(
+            decode_client_message(r#"{"type":"input","sequence":1,"moveX":0.0,"moveZ":-1.0}"#)
+                .unwrap(),
+            ClientMessage::Input(InputMessage {
+                sequence: 1,
+                move_x: 0.0,
+                move_z: -1.0,
+            })
+        );
+        assert_eq!(
+            decode_client_message(r#"{"type":"ping","nonce":42}"#).unwrap(),
+            ClientMessage::Ping(PingMessage { nonce: 42 })
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_fields_and_types() {
+        let extra = decode_client_message(
+            r#"{"type":"input","sequence":1,"moveX":0.0,"moveZ":0.0,"position":{"x":1}}"#,
+        )
+        .unwrap_err();
+        assert_eq!(extra.code, ERROR_INVALID_MESSAGE);
+        assert!(extra.close);
+
+        let unknown = decode_client_message(r#"{"type":"fire","sequence":1}"#).unwrap_err();
+        assert_eq!(unknown.code, ERROR_INVALID_MESSAGE);
+    }
+
+    #[test]
+    fn rejects_invalid_sequence_ranges_and_axes() {
+        for message in [
+            r#"{"type":"input","sequence":0,"moveX":0.0,"moveZ":0.0}"#,
+            r#"{"type":"input","sequence":9007199254740992,"moveX":0.0,"moveZ":0.0}"#,
+            r#"{"type":"input","sequence":1,"moveX":1.5,"moveZ":0.0}"#,
+            r#"{"type":"input","sequence":1,"moveX":1.0,"moveZ":1.0}"#,
+            r#"{"type":"ping","nonce":9007199254740992}"#,
+        ] {
+            assert!(decode_client_message(message).is_err(), "{message}");
+        }
+    }
+
+    #[test]
+    fn rejects_oversized_messages() {
+        let oversized = " ".repeat(MAX_CLIENT_MESSAGE_BYTES + 1);
+        let error = decode_client_message(&oversized).unwrap_err();
+        assert_eq!(error.code, ERROR_MESSAGE_TOO_LARGE);
+        assert!(error.close);
+    }
+
+    #[test]
+    fn serializes_camel_case_server_messages() {
+        let hello = ServerMessage::Hello(ServerHelloMessage {
+            product_version: "0.1.0".to_owned(),
+            protocol_version: PROTOCOL_VERSION,
+            player_id: 7,
+            tick_rate: 60,
+            snapshot_rate: 30,
+            arena: ArenaMessage {
+                half_extent: 24.0,
+                height: 10.0,
+                player_radius: 0.75,
+            },
+            server_tick: 12,
+        })
+        .encode()
+        .unwrap();
+        assert_eq!(
+            hello,
+            r#"{"type":"hello","productVersion":"0.1.0","protocolVersion":1,"playerId":7,"tickRate":60,"snapshotRate":30,"arena":{"halfExtent":24.0,"height":10.0,"playerRadius":0.75},"serverTick":12}"#
+        );
+
+        let snapshot = ServerMessage::Snapshot(WorldSnapshotMessage {
+            server_tick: 5,
+            snapshot_sequence: 2,
+            players: vec![PlayerSnapshotMessage {
+                player_id: 1,
+                position: Vec3Message {
+                    x: 1.0,
+                    y: 2.0,
+                    z: -3.0,
+                },
+                velocity: Vec3Message {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                lifecycle: LifecycleMessage::Active,
+                last_input_sequence: Some(9),
+            }],
+        })
+        .encode()
+        .unwrap();
+        assert!(snapshot.contains(r#""snapshotSequence":2"#));
+        assert!(snapshot.contains(r#""lifecycle":"active""#));
+        assert!(snapshot.contains(r#""lastInputSequence":9"#));
+    }
+
+    #[test]
+    fn input_validation_maps_errors() {
+        let error = InputState::try_new(2.0, 0.0).unwrap_err();
+        assert_eq!(error, InputValidationError::AxisOutOfRange);
+        let error = decode_client_message(
+            r#"{"type":"input","sequence":1,"moveX":0.6,"moveZ":0.8}"#,
+        )
+        .unwrap();
+        let ClientMessage::Input(input) = error else {
+            panic!("expected input");
+        };
+        assert_eq!(
+            input.validate().unwrap().1,
+            InputState::try_new(0.6, 0.8).unwrap()
+        );
+    }
+}
