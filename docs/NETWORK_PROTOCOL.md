@@ -39,6 +39,16 @@ Exact serialization, numeric widths and schema format are implementation tasks. 
 - Avoid head-of-line blocking between high-frequency snapshots and important events where the chosen transport permits separate channels/streams.
 - Never allow an old snapshot to overwrite a newer state.
 
+## Timing and tick association (ADR-0006)
+
+- Server simulation is authoritative and runs at fixed 120 Hz (`dt = 1/120 s`, ~8.333 ms). Simulation tick is monotonic.
+- Snapshot transmission is independent of simulation (initial target 30 Hz, configurable). Do not confuse simulation tick rate with snapshot transmission rate.
+- Client input transmission is independent (initial target 60 Hz, configurable).
+- Every `WorldSnapshot` must carry the authoritative simulation tick it represents. Snapshot/event references (e.g. `view_tick`, `server_tick`) refer to simulation ticks.
+- Clients interpolate snapshots using simulation tick information and an initial 100 ms interpolation buffer target (configurable). Client render FPS is independent and never drives physics.
+- `ServerHello` must advertise timing/rate configuration needed by the client (simulation tick rate, snapshot rate, or equivalent).
+- Input commands should carry a sequence and the client's latest known/used simulation tick reference where applicable.
+
 ## Railgun — server-authoritative hitscan
 
 The railgun is an instantaneous beam. It is not a simulated physical slug.

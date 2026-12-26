@@ -1,0 +1,47 @@
+# Simulation Contract
+
+## Authority and timing
+
+- The server is authoritative for movement, collisions, weapons, health, pickups, and match outcomes (ADR-0002).
+- Server simulation runs at a fixed **120 Hz** baseline (`dt = 1/120 s`, ~8.333 ms), per ADR-0006.
+- The fixed timestep is the only physics timestep. Variable frame time, render delta, and network receive timing must never advance gameplay physics.
+- Simulation tick is a monotonic integer incremented once per fixed simulation step.
+
+## Initial timing configuration
+
+| Parameter | Initial value | Status |
+| --- | ---: | --- |
+| Server simulation | 120 Hz | Agreed baseline (configurable constant) |
+| Physics timestep | 8.333 ms | Derived from 120 Hz |
+| Network snapshots | 30 Hz | Tunable, independent |
+| Client input transmission | 60 Hz | Tunable, independent |
+| Client rendering | Independent (60+ FPS target) | Browser/display-driven |
+| Interpolation buffer | 100 ms | Tunable initial target |
+| Max catch-up steps | 8 | Tunable initial bound |
+
+## Fixed-step loop requirements
+
+- Use an accumulator fixed-step loop.
+- For each frame/wake: accumulate elapsed real time; while accumulator >= dt and catch-up steps < max, run one simulation tick and subtract dt.
+- Bound catch-up to `max_catch_up_steps` (initial 8).
+- If work exceeds the catch-up bound, process only the bounded number of steps and record/report an overrun (counter/metric/log). Do not silently drop time without reporting, and do not use a large variable dt to "catch up".
+- Keep simulation deterministic for identical input sequences and initial state (within documented floating-point constraints).
+
+## Boundaries
+
+- Simulation module has no rendering, DOM, WebGL, or transport dependencies.
+- Inputs are explicit data (player input commands / fire commands / spawn decisions), not socket/browser events.
+- Networking reads simulation state/snapshots; it does not own movement/collision rules.
+- Rendering interpolates/presents authoritative state; it does not own gameplay outcomes.
+
+## Testing expectations
+
+Required automated coverage (when implementing simulation):
+- Fixed timestep constant/derivation (120 Hz -> 8.333... ms).
+- Monotonic tick progression.
+- Deterministic updates for identical input sequences.
+- Catch-up processes at most `max_catch_up_steps`.
+- Overrun detection/reporting when accumulator exceeds bound.
+- No dependence on render frame rate / variable frame delta.
+
+See `docs/TESTING.md`.

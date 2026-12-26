@@ -19,20 +19,20 @@ Browser
 ## Responsibilities
 
 ### Browser client
-- Capture input and send input/fire commands.
-- Render the arena and players.
-- Interpolate remote and local authoritative snapshots.
+- Capture input and send input/fire commands (initial input send target: 60 Hz, configurable).
+- Render the arena and players at browser-available frame rate (independent, ideally 60+ FPS); rendering never drives gameplay physics.
+- Interpolate remote and local authoritative snapshots using simulation tick information (initial interpolation buffer target: 100 ms, configurable).
 - Predict cosmetic-only effects (beam, muzzle/shot visuals, provisional feedback).
 - Display confirmed hit/damage/death/respawn events.
 - Never decide authoritative hit, damage, health or knockback.
 
 ### Server
 - Own player positions, velocities, health, weapon state, match state and pickups.
-- Run a fixed-timestep simulation.
+- Run a fixed-timestep authoritative simulation at 120 Hz baseline (`1/120 s`); maintain monotonic simulation ticks.
 - Validate inputs, weapon timing and shot requests.
 - Perform authoritative collision and damage.
 - Maintain bounded history for railgun lag compensation.
-- Broadcast snapshots and authoritative events.
+- Broadcast snapshots (initial target 30 Hz, independent of simulation tick rate) and authoritative events; associate snapshots with simulation ticks.
 
 ### Shared
 - Protocol schema, message definitions, constants with agreed units, version identifiers and test fixtures.
@@ -40,12 +40,15 @@ Browser
 
 ## Simulation policy
 
-- Server-authoritative from the first playable build.
+- Server-authoritative from the first playable build (ADR-0002).
 - No client-side gameplay prediction in MVP.
 - Client interpolates received snapshots. Client may extrapolate visuals only if explicitly bounded and never treats extrapolation as authoritative.
-- Use a fixed simulation timestep. Initial tick rate is a tunable engineering choice; benchmark and document the selected value before treating it as final.
+- Use a fixed simulation timestep: **120 Hz baseline** (`dt = 1/120 s`, ~8.333 ms), per ADR-0006. The 120 Hz simulation rate is the agreed baseline; keep it configurable (constant/config), not scattered as hard-coded literals.
+- Physics timestep is never derived from variable frame time or render delta.
+- Simulation ticks are monotonic and independent of rendering and network send/receive frequency.
+- Bound catch-up to `max_catch_up_steps` (initial 8). Detect and report tick overruns; do not silently skip simulation time or advance physics with a large variable timestep.
 - Use deterministic/reproducible tests for simulation rules wherever practical.
-- Keep simulation independent of rendering and transport.
+- Keep simulation independent of rendering and transport. See `docs/SIMULATION.md`.
 
 ## Renderer policy
 
@@ -70,6 +73,21 @@ Browser
 - Keep transport behind a small adapter. Do not entangle gameplay with WebSocket/WebTransport APIs.
 - Transport choice and fallback policy must be verified against Chromium and Firefox before final implementation.
 - Game networking and future voice transport remain independent.
+- Do not confuse simulation tick rate with snapshot transmission rate.
+
+### Timing baseline (ADR-0006)
+
+| Parameter | Initial value | Notes |
+| --- | ---: | --- |
+| Server simulation | 120 Hz | Agreed baseline; configurable |
+| Physics timestep | 8.333 ms | Fixed `1/120 s` |
+| Network snapshots | 30 Hz | Tunable, independent of simulation |
+| Client input transmission | 60 Hz | Tunable, independent of render/simulation |
+| Client rendering | Independent, ideally 60+ FPS | Browser frame rate; never drives physics |
+| Interpolation buffer | 100 ms initial target | Tunable |
+| Maximum catch-up steps | 8 | Bounded; overruns detected/reported |
+
+Snapshots are associated with authoritative simulation ticks. Snapshot scheduling is independent of simulation updates. Clients interpolate using simulation tick information.
 
 ## Release/version policy
 

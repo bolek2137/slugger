@@ -5,6 +5,12 @@
 - TypeScript client and GLSL shaders.
 - No scene graph, ECS or full rendering/game engine.
 
+## Timing boundary (ADR-0006)
+- Render at the browser's available frame rate (independent, ideally 60+ FPS). Do not assume 120 FPS.
+- Rendering frequency never determines gameplay physics or simulation step.
+- Interpolate server snapshots using simulation tick information (120 Hz simulation baseline, 30 Hz initial snapshot target, 100 ms initial interpolation buffer target; all configurable per docs/ARCHITECTURE.md).
+- Renderer consumes presentation state; it does not own or advance authoritative simulation.
+
 ## MVP renderables
 - One static enclosed square arena.
 - Instanced player spheres.

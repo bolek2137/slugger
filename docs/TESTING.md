@@ -115,6 +115,21 @@ cargo run --manifest-path server/Cargo.toml   # starts until SIGINT/SIGTERM
 - Add protocol/schema tests as fixtures under `shared/` when the protocol is introduced.
 - Client/server integration tests must exercise the real message/transport boundary once it exists.
 
+### Timing / simulation / networking tests (Phase 1 required)
+
+Per ADR-0006 (120 Hz fixed server simulation baseline), Phase 1 implementations must include automated tests for:
+
+- Fixed timestep calculation (`120 Hz` -> `1/120 s`, ~8.333 ms).
+- Monotonic simulation tick progression.
+- Deterministic updates for identical input sequences and initial state.
+- Bounded catch-up behavior (`max_catch_up_steps`, initial 8).
+- Tick overrun detection/reporting when accumulator exceeds the bound.
+- Independence from client rendering frequency / variable frame delta.
+- Snapshot-to-simulation-tick association.
+- Snapshot scheduling independent of simulation frequency (30 Hz initial target, configurable).
+
+Benchmarking (Phase 1 integration, record results): measure 60 Hz, 120 Hz, and 128 Hz; compare server CPU usage, average/worst tick execution time, tick overruns, collision consistency, and player-count scaling. Keep 120 Hz as baseline unless measurements show a material technical problem.
+
 ### Regression tests
 - Every bug fix or behavior change must include a regression test that fails before the fix and passes after it.
 - Name the case after the behavior/regression, not after the implementation detail.

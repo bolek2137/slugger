@@ -8,7 +8,7 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it. U
 
 - **Phase:** Bootstrap (development environment + testing/validation framework).
 - **Milestone target (next):** Milestone 001 — two bouncing players in one shared arena (Phase 1: RENDERER-001 + SIMULATION-001 + NETWORK-001 integrated). Not started.
-- **Current focus:** Complete/bootstrap stabilization and project operating rules (PROJECT-001). Phase 1 implementation must not start until bootstrap acceptance is confirmed and recorded.
+- **Current focus:** Bootstrap stabilization + architecture timing decision (ARCH-001). Phase 1 implementation must not start until bootstrap acceptance is confirmed and ARCH-001 timing baseline is recorded (done in docs; verify before launch).
 
 ## Repository / worktree state (verified)
 
@@ -54,13 +54,21 @@ Notes:
 - **Evidence:** `AGENTS.md` rewritten as mandatory entry point (startup, context recovery, task lifecycle, autonomy/escalation, Git worktree discipline, mandatory testing, docs discipline, subagent coordination, milestones, completion/handover, instruction priority). `docs/PROJECT_STATUS.md` created with verified repo/worktree/task state. `docs/tasks/TEMPLATE.md` updated with mandatory testing + expected completion report requirements. Cross-references added (`docs/TESTING.md`, `docs/AGENT_WORKFLOW.md`). `./scripts/check.sh` PASS after changes.
 - **Acceptance gaps:** none identified for this docs task; lead-branch merge to `main` still pending separately.
 
+### ARCH-001 — Establish 120 Hz Server Simulation Tick Rate
+- **Owner:** Lead (Big Pickle).
+- **Status:** Complete on lead branch (docs/decision-only). Not merged to `main`.
+- **Branch/worktree:** `work/bootstrap-001-environment` / `/home/aiagent/slugger-bootstrap`.
+- **Base commit:** `05bcf0c`.
+- **Evidence:** Added `docs/decisions/ADR-0006-fixed-simulation-tick-rate.md`; updated `docs/ARCHITECTURE.md`, `docs/NETWORK_PROTOCOL.md`, `docs/PROJECT.md`, `docs/RENDERER.md`, new `docs/SIMULATION.md`, `docs/TESTING.md`, and Phase 1 task specs (`docs/tasks/SIMULATION-001.md`, `docs/tasks/NETWORK-001.md`, `docs/tasks/RENDERER-001.md`) for 120 Hz fixed timestep baseline, decoupled 30 Hz snapshots / 60 Hz input / 100 ms interp buffer / 8 max catch-up, tick-overrun and timing test requirements. `./scripts/check.sh` PASS after changes.
+- **Acceptance gaps:** no code implementation yet (docs-only decision); benchmark 60/120/128 Hz required during Phase 1 integration.
+
 ## Pending tasks (planned)
 
 | Task | Objective | Dependencies | Status |
 | --- | --- | --- | --- |
-| RENDERER-001 | Renderer foundation / arena & ball visuals foundation per task spec | BOOTSTRAP-001 accepted baseline | Pending (spec exists: `docs/tasks/RENDERER-001.md`) |
-| SIMULATION-001 | Simulation foundation / movement/bounce rules per task spec | BOOTSTRAP-001 accepted baseline | Pending (spec exists: `docs/tasks/SIMULATION-001.md`) |
-| NETWORK-001 | Networking foundation per task spec | BOOTSTRAP-001 accepted baseline | Pending (spec exists: `docs/tasks/NETWORK-001.md`) |
+| RENDERER-001 | Renderer foundation / arena & ball visuals foundation per task spec | BOOTSTRAP-001 accepted baseline; ARCH-001 timing baseline | Pending (spec updated: `docs/tasks/RENDERER-001.md`) |
+| SIMULATION-001 | Simulation foundation / fixed 120 Hz movement/bounce per task spec | BOOTSTRAP-001 accepted baseline; ARCH-001 timing baseline | Pending (spec updated: `docs/tasks/SIMULATION-001.md`) |
+| NETWORK-001 | Networking foundation / authoritative session+snapshot loop per task spec | BOOTSTRAP-001 accepted baseline; SIMULATION-001 timing/contracts; ARCH-001 | Pending (spec updated: `docs/tasks/NETWORK-001.md`) |
 
 Phase 2/3 (not started): railgun, nailgun, health, respawn, HUD, audio, playtesting, performance validation. Do not start before Phase 1 milestone acceptance.
 
@@ -78,7 +86,11 @@ Phase 2/3 (not started): railgun, nailgun, health, respawn, HUD, audio, playtest
 
 ## Next actionable steps (verified priority)
 
-1. Complete PROJECT-001: commit AGENTS/status/template cross-reference updates on lead branch.
-2. Confirm bootstrap acceptance evidence (including Firefox manual/WebGL2-capable verification when available) and record outcome.
-3. Merge `work/bootstrap-001-environment` to `main` only after review + `./scripts/check.sh` passes and acceptance is recorded.
+1. Confirm bootstrap acceptance evidence (including Firefox manual/WebGL2-capable verification when available) and record outcome.
+2. Merge `work/bootstrap-001-environment` to `main` only after review + `./scripts/check.sh` passes and acceptance is recorded.
+3. Before launching Phase 1 agents, Lead verifies all three Phase 1 specs/contracts are consistent with ADR-0006 (120 Hz sim, 30 Hz snapshots, 60 Hz input, 100 ms interp buffer, 8 max catch-up steps) and that agents read updated docs.
 4. Prepare Phase 1 task contracts/interfaces, then start RENDERER-001 / SIMULATION-001 / NETWORK-001 in isolated worktrees with explicit ownership.
+
+## Architecture decisions (recent)
+
+- **ARCH-001 / ADR-0006 (2026-12-26, Lead):** Fixed authoritative server simulation tick rate **120 Hz** (`dt=1/120s`), fixed-timestep only (never variable frame dt for physics). Snapshots 30 Hz / input 60 Hz / interpolation buffer 100 ms / max catch-up 8 are initial configurable targets. Snapshot scheduling independent of simulation; clients interpolate by simulation tick. Benchmark 60/120/128 Hz during Phase 1 integration; keep 120 Hz baseline unless measurements show material problem.
