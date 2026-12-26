@@ -43,11 +43,16 @@ def check_built(version: str) -> None:
         )
     print(f"client build version: {version} OK")
 
-    server_bin = ROOT / "server" / "target" / "debug" / "slugger-server"
-    if not server_bin.is_file():
+    candidates = [
+        ROOT / "server" / "target" / "debug" / "slugger-server",
+        ROOT / "server" / "target" / "release" / "slugger-server",
+    ]
+    server_bin = next((p for p in candidates if p.is_file()), None)
+    if server_bin is None:
         raise SystemExit(
-            "version check failed: missing server binary "
-            f"{server_bin} (run cargo build --manifest-path server/Cargo.toml)"
+            "version check failed: missing server binary (looked for "
+            + ", ".join(str(p) for p in candidates)
+            + "). Run cargo build --manifest-path server/Cargo.toml"
         )
     result = subprocess.run(
         [str(server_bin), "--version"],

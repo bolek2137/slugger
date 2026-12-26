@@ -77,6 +77,14 @@ DOCS / ADRS:
 - ...
 ```
 
+## Testing discipline (mandatory)
+
+- Every task that introduces, modifies or fixes functionality MUST include appropriate tests for that functionality.
+- Run targeted tests and the canonical `./scripts/check.sh` from the repository root before commit/integration; report exact commands and actual results.
+- Update `docs/TESTING.md` in the same task whenever a testing procedure, command, fixture convention, browser verification process, or CI check is introduced or changed.
+- Handover reports must include: tests added/modified, exact commands executed, actual results, untested behavior and rationale, documentation updated, and known regression risks.
+- A task is not complete merely because code compiles or was written.
+
 ## Avoid coordination theatre
 
 - Do not ask the owner to approve routine implementation choices.

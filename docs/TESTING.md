@@ -1,72 +1,206 @@
-# Testing Policy
+# Testing Policy and Procedures
 
-## Rule
+This is the canonical testing reference for SLUGGER. It describes the actual state of the repository. Any task that introduces or changes a testing procedure, test command, fixture convention, browser verification process, or CI check MUST update this document in the same task.
 
-A task is not complete until its applicable tests have been run and results reported. Never claim a test passed unless it was actually executed.
+## Testing philosophy
 
-Exact commands are added during the bootstrap task and must match the real repository scripts.
+- Testing is part of implementation, not a separate cleanup phase.
+- Every future task that introduces, modifies or fixes functionality MUST include appropriate tests for that functionality.
+- A task is not complete merely because code compiles or code was written.
+- Never claim a test passed unless it was actually executed. Report exact commands and actual results.
+- Prefer small, deterministic, meaningful tests. Do not create meaningless tests to satisfy a metric.
+- Do not weaken, skip, or delete tests to obtain a green build. A failing required check blocks integration/release; fix the cause.
 
-## Test levels
+## Prerequisites
 
-1. Unit: isolated functions, calculations and state transitions.
-2. Simulation: headless fixed-tick gameplay tests.
-3. Integration: subsystem and server/client protocol behavior.
-4. Regression: previously working behavior after integration.
-5. Browser: Chromium and Firefox.
-6. Multiplayer: at least two clients connected to one match.
-7. Network impairment: latency, jitter, packet loss, reordering and reconnect.
-8. Performance: frame time, memory, CPU, server tick health and bandwidth.
-9. Release: production artifacts deployed to staging and tested.
+Verified toolchain (bootstrap environment):
 
-## MVP gameplay regression cases
+- Node.js `v22.23.5` (CI uses Node 22)
+- npm `10.9.9`
+- Rust `cargo 1.100.1` / `rustc 1.100.1`
+- `rustfmt 1.11.0-stable`
+- `clippy 0.1.100`
+- Python 3.12 (`python3`) for version/validation scripts
+- Optional for browser smoke test: Playwright Python package + browsers (`chromium`, `firefox`) installed locally
 
-- Ball bounces against all arena walls.
-- Player retains momentum and cannot voluntarily stop bouncing.
-- WASD changes trajectory within configured limits.
-- Railgun cannot fire before server-validated 2-second charge completes.
-- Railgun is instantaneous hitscan.
-- Railgun does exactly 100 damage.
-- Railgun historical hit test respects bounded rewind.
-- Arena walls block railgun beam.
-- First valid intersection wins.
-- Railgun hit applies configured trajectory disruption.
-- Nailgun fires at no more than 4 shots per second.
-- Nailgun projectile collision is server-authoritative.
-- Nailgun hit does not change target trajectory.
-- Health never exceeds 100.
-- Pickup restores exactly 1 HP.
-- Death triggers automatic respawn at a valid spawn point with 100 HP.
-- Duplicate/replayed fire commands cannot apply damage twice.
-- Client cannot invent target, damage, health or knockback.
-- Missing victim acknowledgement cannot veto damage.
-- Client/server version mismatch is rejected clearly.
-- Voice service absence does not affect game networking.
+Install client dependencies before running client checks:
 
-## Renderer checks
+```bash
+npm --prefix client ci
+```
 
-- Chromium and Firefox render the same basic scene.
-- No unbounded per-frame allocations in hot paths.
-- Instancing/batching works for repeated objects.
-- Context loss/error behavior is handled.
-- Capture baseline frame-time and draw-call measurements.
+## Test suite structure
 
-## Network checks
+```text
+client/
+  src/**/*.test.ts          # Vitest unit tests (pure logic, version/scene helpers)
+  vite.config.test.ts       # Vitest/Vite config contract tests
+server/
+  src/version.rs            # Rust unit tests (version validation / contract)
+  tests/version_cli.rs      # Rust integration test (binary --version contract)
+scripts/
+  check_version.py          # Version validator (has --self-test)
+  check.sh                  # Canonical local/CI validation entry point
+  verify_browser.py         # Local Playwright WebGL2 browser smoke test (not CI)
+```
 
-Test with representative latency, jitter, packet loss, duplicate and reordered packets. Include stale/future view ticks, duplicate sequence IDs and malformed aim vectors.
+Planned (add when the feature exists; do not add speculative frameworks):
+- `shared/protocol/` fixtures and schema validation tests.
+- Server simulation tests (`server/src/sim/` or `server/tests/`).
+- Client/server integration tests (transport/protocol).
+- Performance/benchmark harness (frame time, tick health, bandwidth).
 
-## Performance reporting
+## Canonical validation command (run all required checks)
 
-Every benchmark report includes:
-- Commit and product version
-- Browser and version
-- OS/GPU
-- Resolution and scene/player count
-- Test duration
-- Median and high-percentile frame time
-- Draw calls
-- Memory/CPU observations
-- Network conditions and server tick statistics where relevant
+From the repository root, after `npm --prefix client ci`:
 
-## Failure policy
+```bash
+./scripts/check.sh
+```
 
-A failing required check blocks integration/release. Fix the cause; do not delete or weaken the test to obtain a pass.
+This is the canonical local validation entry point. CI runs the same command. It fails on the first required failure, names the failing stage, and does not silently skip required checks.
+
+Stages executed by `./scripts/check.sh`:
+1. Root `VERSION` validation (`python3 scripts/check_version.py --self-test --validate-only`).
+2. Client dependency/configuration validation (required config files present; installs `npm ci --ignore-scripts` only if `client/node_modules` is missing).
+3. Client formatting check (`npm --prefix client run format:check`).
+4. Client lint (`npm --prefix client run lint`).
+5. Client unit tests (`npm --prefix client run test`).
+6. Client production build (`npm --prefix client run build`).
+7. Server formatting check (`cargo fmt --manifest-path server/Cargo.toml -- --check`).
+8. Server clippy lint, warnings denied (`cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings`).
+9. Server unit/integration tests (`cargo test --manifest-path server/Cargo.toml`).
+10. Server production build (`cargo build --manifest-path server/Cargo.toml --release`).
+11. Client/server version consistency (`python3 scripts/check_version.py --built`).
+
+## Targeted commands
+
+Version:
+```bash
+python3 scripts/check_version.py --self-test --validate-only
+python3 scripts/check_version.py --built   # after client build + server build
+```
+
+Client:
+```bash
+npm --prefix client run typecheck
+npm --prefix client run format
+npm --prefix client run format:check
+npm --prefix client run lint
+npm --prefix client run test
+npm --prefix client run build
+npm --prefix client run dev      # local dev server (manual)
+```
+
+Server:
+```bash
+cargo fmt --manifest-path server/Cargo.toml -- --check
+cargo fmt --manifest-path server/Cargo.toml
+cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path server/Cargo.toml
+cargo build --manifest-path server/Cargo.toml
+cargo build --manifest-path server/Cargo.toml --release
+cargo run --manifest-path server/Cargo.toml -- --version
+cargo run --manifest-path server/Cargo.toml   # starts until SIGINT/SIGTERM
+```
+
+## How to add tests
+
+### Unit tests
+- **Client (Vitest):** place `*.test.ts` next to the module (e.g. `client/src/foo.test.ts`) or under `client/src/`. Test pure logic, validation, state transitions, and error paths. Run `npm --prefix client run test`.
+- **Server (Rust):** place unit tests in `#[cfg(test)] mod tests` inside the module. Place binary/CLI/integration tests in `server/tests/*.rs`. Run `cargo test --manifest-path server/Cargo.toml`.
+
+### Integration / simulation tests
+- Add server simulation tests as deterministic fixed-tick Rust tests (no rendering/transport dependency).
+- Add protocol/schema tests as fixtures under `shared/` when the protocol is introduced.
+- Client/server integration tests must exercise the real message/transport boundary once it exists.
+
+### Regression tests
+- Every bug fix or behavior change must include a regression test that fails before the fix and passes after it.
+- Name the case after the behavior/regression, not after the implementation detail.
+
+### Test fixtures
+- Keep fixtures small, deterministic, and versioned with the code that uses them.
+- Store shared protocol fixtures under `shared/protocol/` (when created). Store client-only fixtures next to tests or under `client/src/__fixtures__/`; store server-only fixtures under `server/tests/fixtures/`.
+- Do not commit generated build output, `node_modules/`, `target/`, secrets, or large binary captures.
+
+## Browser verification
+
+Browser verification confirms real browser behavior. A successful build does not count as browser compatibility.
+
+### Automated local smoke test (Playwright)
+
+After building the client (`npm --prefix client run build`), run:
+
+```bash
+python3 scripts/verify_browser.py --report-only
+```
+
+The script serves `client/dist` locally and checks Chromium and Firefox:
+- page loads and reports `window.__SLUGGER_VERSION__ == root VERSION`;
+- no WebGL2 initialization error (or reports the error clearly);
+- `#scene` canvas screenshot contains >= 2 distinct colors (non-blank render);
+- error UI is visible when WebGL2 is forced unavailable.
+
+`--report-only` prints PASS/FAIL per browser but exits 0 (useful when an environment lacks GPU/WebGL2). Omit `--report-only` to make failures exit non-zero.
+
+### Manual browser verification procedure
+
+Use this when Playwright/browser automation is unavailable or when validating a real desktop browser:
+
+1. Build and serve the client: `npm --prefix client run build && npm --prefix client run preview` (or `npm --prefix client run dev`).
+2. Open the printed URL in Chromium and in Firefox.
+3. Confirm the page shows `SLUGGER diagnostic scene` and `Version: 0.1.0` (or current root VERSION).
+4. Confirm the canvas shows the test scene (a colored triangle on a dark background).
+5. Open DevTools console and confirm there are no errors.
+6. Confirm WebGL2 failure path: in DevTools, run `HTMLCanvasElement.prototype.getContext = () => null` before reload (or disable WebGL2), reload, and confirm a readable error appears in `#error`.
+7. Record browser name/version, OS, command, and observed result.
+
+### Bootstrap browser verification record (2026-12-26)
+
+Environment: Linux (headless), Playwright Python, Chromium 159.0.8154.6, Firefox 159.0, SwiftShader/llvmpipe software rendering flags.
+
+| Check | Chromium 159.0.8154.6 | Firefox 159.0 (Playwright headless) |
+| --- | --- | --- |
+| Load built client (`client/dist`) | PASS | PASS |
+| `window.__SLUGGER_VERSION__ == 0.1.0` | PASS | PASS (version set before render in current bootstrap) |
+| WebGL2 + regl test scene rendered (canvas non-blank) | PASS (31230 distinct colors) | FAIL in this environment: `canvas.getContext("webgl2")` returned null (`FEATURE_FAILURE_WEBGL_EXHAUSTED_DRIVERS`) |
+| Graceful WebGL2-unavailable error UI (`#error` visible, `window.__SLUGGER_WEBGL2_ERROR__` set) | PASS (forced getContext=null) | PASS (natural failure path) |
+| Console errors | No blocking errors observed | WebGL creation warning (expected for the unavailable-driver failure) |
+
+Known limitation: Firefox WebGL2 positive rendering could not be verified in this headless Linux sandbox because Playwright Firefox could not obtain a WebGL2 driver. The error path was verified. A real desktop Firefox (or an environment with working WebGL2 drivers) must confirm positive rendering before treating Firefox rendering as fully verified.
+
+## CI
+
+GitHub Actions workflow: `.github/workflows/ci.yml`.
+
+CI installs Node 22 and Rust (`rustfmt`, `clippy`), runs `npm --prefix client ci`, then runs the canonical `./scripts/check.sh`. CI fails on any required failure.
+
+Browser Playwright rendering is **not** a CI gate in this bootstrap because reliable headless WebGL2 support is environment-dependent here; browser verification is documented above as a local/manual procedure. When a stable browser WebGL2 CI environment is available, add it to CI and update this document.
+
+## Diagnosing failures
+
+- **Version failure:** confirm root `VERSION` contains a single `MAJOR.MINOR.PATCH` value and that client/server derive it (no hardcoded copies).
+- **Client format/lint/type errors:** run the targeted command, then `npm --prefix client run format` for formatting fixes; do not disable rules to hide issues.
+- **Client test failure:** run `npm --prefix client run test -- --reporter=verbose` and inspect the failing assertion.
+- **Server fmt/clippy failure:** run `cargo fmt --manifest-path server/Cargo.toml` then re-run clippy; fix warnings instead of allowing them.
+- **Version parity failure:** rebuild client/server and ensure both read root `VERSION`.
+- **Browser smoke failure:** run `python3 scripts/verify_browser.py --report-only`, open the built `client/dist` manually, and check DevTools console/WebGL settings.
+
+## Reporting test results
+
+Every task handover must include:
+- Tests added or modified.
+- Exact commands executed.
+- Actual results (pass/fail and relevant counts/output summary).
+- Untested behavior and why it remains untested.
+- Documentation updated.
+- Known regression risks.
+
+## Known gaps (bootstrap)
+
+- No gameplay/simulation/physics/combat/network protocol tests yet (features not implemented).
+- No client/server integration transport tests yet (transport intentionally not selected).
+- No automated performance/frame-time/tick-health benchmarks yet.
+- Positive Firefox WebGL2 rendering is not verified in the current headless sandbox; error handling is verified. Manual/desktop Firefox verification remains required.
+- Browser smoke test is local/manual, not a CI gate.

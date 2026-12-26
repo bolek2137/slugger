@@ -34,8 +34,22 @@ Agent/role:
 - [ ] ...
 - [ ] ...
 
-## Required tests
-- ...
+## Testing requirements (mandatory)
+
+Every task that introduces, modifies or fixes functionality MUST include appropriate tests for that functionality. A task is not complete merely because its code compiles or the code was written.
+
+- **Functionality to test:** list the behaviors, modules and boundaries introduced or changed.
+- **Test levels:** state which unit, integration, simulation, browser, performance or regression tests are expected (see `docs/TESTING.md`).
+- **Edge cases and failure conditions:** list invalid inputs, error paths, boundary values and failure modes that must be covered.
+- **Exact commands to execute:** give the targeted commands plus the canonical `./scripts/check.sh` (from repository root).
+- **Required regression tests:** name existing tests/suites that must continue to pass, and any new regression case that must be added to protect the change.
+- **Manual verification:** if meaningful automated testing is impractical, explain why and give a repeatable manual procedure with observable pass criteria.
+
+## Documentation requirements (mandatory)
+
+- **Testing documentation:** specify which `docs/TESTING.md` sections must be updated (new commands, fixtures, browser checks, CI checks or procedures). Any task that introduces or changes a testing procedure MUST update `docs/TESTING.md` in the same task.
+- **Other documentation:** list design docs, ADRs or task documents that must reflect the change.
+- **New fixtures/scripts/CI checks:** state whether the task adds test fixtures, scripts, or requires new CI checks; CI must execute the same canonical validation suite.
 
 ## Handover
-Use the format in `docs/AGENT_WORKFLOW.md`.
+Use the format in `docs/AGENT_WORKFLOW.md`, including tests added/modified, exact commands executed, actual results, untested behavior and rationale, documentation updated, and known regression risks.

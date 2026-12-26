@@ -2,7 +2,7 @@
 
 ## Current status
 
-This repository is a documentation-first scaffold. The implementation toolchain, package scripts, Rust workspace and CI commands must be established in the bootstrap task. Until then, do not invent test/build commands or claim they ran.
+BOOTSTRAP-001/002 established the initial implementation and validation framework. The client is a TypeScript/Vite WebGL 2 diagnostic scene; the server is a minimal Tokio lifecycle skeleton with no gameplay/network transport. The public `https://blaze.pl/slugger` landing page (`index.html`) remains deployed and must be preserved.
 
 ## Technology direction
 
@@ -15,6 +15,109 @@ This repository is a documentation-first scaffold. The implementation toolchain,
 - Browser targets: current Chromium and Firefox.
 - License: AGPL-3.0-or-later for original code.
 
+## Prerequisites (verified)
+
+- Node.js 22.x (`v22.23.5` verified) and npm 10.x (`10.9.9` verified)
+- Rust stable toolchain (`cargo 1.100.1`, `rustc 1.100.1` verified) with `rustfmt` and `clippy`
+- Python 3.12 (`python3`) for validation scripts
+- Optional: Playwright Python + local Chromium/Firefox for `scripts/verify_browser.py`
+
+## Repository structure
+
+- `index.html` — deployed public landing page (preserve).
+- `VERSION` — single source of truth for unified client/server product version (`MAJOR.MINOR.PATCH`).
+- `client/` — TypeScript/Vite/regl client (`index.html` is the dev/build harness; `src/` has `renderer/`, `input/`, `simulation/`, `network/`, `version.ts`, `main.ts`).
+- `server/` — Rust crate `slugger_server` + binary `slugger-server` (`src/version.rs`, `src/sim/` boundary, `tests/`).
+- `shared/` — reserved for shared protocol/schema definitions.
+- `scripts/` — `check.sh` (canonical validation), `check_version.py`, `verify_browser.py`.
+- `.github/workflows/ci.yml` — CI running the canonical validation suite.
+- `docs/` — project/architecture/testing/deployment/task docs.
+
+## Setup
+
+```bash
+npm --prefix client ci
+```
+
+Rust dependencies are fetched by Cargo on first build/test.
+
+## Development commands
+
+Client dev server:
+
+```bash
+npm --prefix client run dev
+```
+
+Client preview (after build):
+
+```bash
+npm --prefix client run build
+npm --prefix client run preview
+```
+
+Server (minimal lifecycle skeleton; runs until SIGINT/SIGTERM):
+
+```bash
+cargo run --manifest-path server/Cargo.toml
+```
+
+Server version:
+
+```bash
+cargo run --manifest-path server/Cargo.toml -- --version
+```
+
+## Build, test, format, lint
+
+Canonical full local validation (from repo root):
+
+```bash
+./scripts/check.sh
+```
+
+Targeted client commands:
+
+```bash
+npm --prefix client run typecheck
+npm --prefix client run format:check
+npm --prefix client run lint
+npm --prefix client run test
+npm --prefix client run build
+```
+
+Targeted server commands:
+
+```bash
+cargo fmt --manifest-path server/Cargo.toml -- --check
+cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path server/Cargo.toml
+cargo build --manifest-path server/Cargo.toml --release
+```
+
+Version checks:
+
+```bash
+python3 scripts/check_version.py --self-test --validate-only
+python3 scripts/check_version.py --built
+```
+
+Browser smoke test (local; requires Playwright browsers):
+
+```bash
+python3 scripts/verify_browser.py --report-only
+```
+
+See `docs/TESTING.md` for the full testing policy, browser verification record, and reporting requirements.
+
+## Version injection
+
+Root `VERSION` is the sole source of truth (ADR-0004).
+
+- Client: `client/vite.config.ts` reads `../VERSION`, validates `MAJOR.MINOR.PATCH`, fails clearly on missing/invalid value, and injects `__SLUGGER_VERSION__`. `client/src/version.ts` exports `productVersion()`/`validateVersion()` with no independent version constant. `main.ts` sets `window.__SLUGGER_VERSION__` and renders the version in `#version`.
+- Server: `server/build.rs` reads/validates `../VERSION` and emits `cargo:rerun-if-changed=../VERSION`. `server/src/version.rs` derives `version()` from `include_str!("../../VERSION")` and exposes `validate_version()`. The binary prints `slugger-server <version>` for `--version`/`-V`.
+- CI/local parity check: `python3 scripts/check_version.py --built` verifies the client build contains the root version and the server binary reports the same version.
+
 ## Coding principles
 
 - Prefer small explicit modules and interfaces.
@@ -26,14 +129,6 @@ This repository is a documentation-first scaffold. The implementation toolchain,
 - Keep dependencies lean and justified.
 - Preserve third-party licenses/notices.
 
-## Setup
+## Local two-client test procedure
 
-The bootstrap task must document:
-- Supported OS/toolchain versions.
-- Exact install commands.
-- Exact development commands.
-- Exact formatting/lint/typecheck/test/build commands.
-- Local server/client startup.
-- Local two-client test procedure.
-
-Update this document as soon as those commands exist. The commands in documentation must be verified against the repository.
+Not applicable yet (no networked gameplay/transport). When networking is implemented, document the exact two-client startup and verification procedure here and in `docs/TESTING.md`.

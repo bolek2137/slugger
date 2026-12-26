@@ -22,39 +22,8 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Validate root VERSION
-        run: |
-          python3 scripts/check_version.py --self-test --validate-only
-
       - name: Install client dependencies
         run: npm --prefix client ci
 
-      - name: Client typecheck
-        run: npm --prefix client run typecheck
-
-      - name: Client lint
-        run: npm --prefix client run lint
-
-      - name: Client formatting check
-        run: npm --prefix client run format:check
-
-      - name: Client tests
-        run: npm --prefix client run test
-
-      - name: Build client
-        run: npm --prefix client run build
-
-      - name: Rust formatting check
-        run: cargo fmt --manifest-path server/Cargo.toml -- --check
-
-      - name: Rust clippy lint
-        run: cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
-
-      - name: Build server
-        run: cargo build --manifest-path server/Cargo.toml
-
-      - name: Server tests
-        run: cargo test --manifest-path server/Cargo.toml
-
-      - name: Verify client/server version parity
-        run: python3 scripts/check_version.py --built
+      - name: Run canonical validation suite
+        run: ./scripts/check.sh
