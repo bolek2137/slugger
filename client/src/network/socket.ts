@@ -42,6 +42,7 @@ export class GameSocket {
   private serverTick: number = 0;
   private lastError: string | null = null;
   private inputSequence = 0;
+  private connectReject: ((error: Error) => void) | null = null;
 
   constructor(callbacks: SocketCallbacks) {
     this.callbacks = callbacks;
@@ -81,7 +82,14 @@ export class GameSocket {
       }
     }, HANDSHAKE_TIMEOUT_MS);
 
-    return new Promise<void>((resolve) => {
+    return new Promise<void>((resolve, reject) => {
+      this.connectReject = reject;
+      const onHandshakeComplete = () => {
+        clearTimeout(handshakeTimeout);
+        this.connectReject = null;
+        resolve();
+      };
+
       ws.binaryType = 'arraybuffer';
 
       ws.addEventListener('open', () => {
@@ -95,15 +103,25 @@ export class GameSocket {
           this.fail('binary frames are not supported');
           return;
         }
-        this.handleText(event.data);
+        const handled = this.handleText(event.data);
+        if (handled === 'handshake-complete') {
+          onHandshakeComplete();
+        }
       });
 
       ws.addEventListener('close', () => {
         clearTimeout(handshakeTimeout);
         this.ws = null;
+        if (this.state === 'connected') {
+          this.state = 'closed';
+          this.callbacks.onClose();
+          return;
+        }
         this.state = 'closed';
         this.callbacks.onClose();
-        resolve();
+        const reject = this.connectReject;
+        this.connectReject = null;
+        reject?.(new Error('WebSocket closed before handshake completed'));
       });
 
       ws.addEventListener('error', () => {
@@ -112,7 +130,7 @@ export class GameSocket {
     });
   }
 
-  private handleText(text: string): void {
+  private handleText(text: string): 'handshake-complete' | void {
     let value: unknown;
     try {
       value = JSON.parse(text);
@@ -144,7 +162,7 @@ export class GameSocket {
         this.localPlayerId = value.playerId;
         this.serverTick = value.serverTick;
         this.callbacks.onHello(value);
-        break;
+        return 'handshake-complete';
       }
       case 'snapshot': {
         this.serverTick = value.serverTick;
@@ -183,6 +201,9 @@ export class GameSocket {
     const ws = this.ws;
     this.ws = null;
     ws?.close();
+    const reject = this.connectReject;
+    this.connectReject = null;
+    reject?.(new Error(message));
     this.callbacks.onError('invalid_message', message);
   }
 

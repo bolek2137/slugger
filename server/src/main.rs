@@ -7,23 +7,46 @@ use tracing::Level;
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
-    let first = args.next();
-    match (first.as_deref(), args.next()) {
-        (Some("--version" | "-V"), None) => {
-            println!("slugger-server {}", slugger_server::version::version());
-            return ExitCode::SUCCESS;
+    let mut listen_addr: Option<std::net::SocketAddr> = None;
+
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--version" | "-V" => {
+                println!("slugger-server {}", slugger_server::version::version());
+                return ExitCode::SUCCESS;
+            }
+            "--listen" => {
+                let Some(value) = args.next() else {
+                    eprintln!(
+                        "slugger-server: --listen requires an address (use --listen=ADDR or --listen ADDR)"
+                    );
+                    return ExitCode::from(2);
+                };
+                match slugger_server::network::parse_listen_addr(&value) {
+                    Ok(addr) => listen_addr = Some(addr),
+                    Err(error) => {
+                        eprintln!("slugger-server: {error}");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            arg if arg.starts_with("--listen=") => {
+                let value = &arg["--listen=".len()..];
+                match slugger_server::network::parse_listen_addr(value) {
+                    Ok(addr) => listen_addr = Some(addr),
+                    Err(error) => {
+                        eprintln!("slugger-server: {error}");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            _ => {
+                eprintln!(
+                    "slugger-server: unexpected argument '{arg}' (try --version or --listen=ADDR)"
+                );
+                return ExitCode::from(2);
+            }
         }
-        (Some("--listen"), _) => {
-            eprintln!("slugger-server: --listen requires an address (use --listen=ADDR)");
-            return ExitCode::from(2);
-        }
-        (Some(arg), _) => {
-            eprintln!(
-                "slugger-server: unexpected argument '{arg}' (try --version or --listen=ADDR)"
-            );
-            return ExitCode::from(2);
-        }
-        (None, _) => {}
     }
 
     tracing_subscriber::fmt().with_max_level(Level::INFO).init();
@@ -36,17 +59,8 @@ fn main() -> ExitCode {
         }
     };
 
-    // Apply --listen=ADDR override if present in the original args.
-    for arg in std::env::args().skip(1) {
-        if let Some(addr) = arg.strip_prefix("--listen=") {
-            match slugger_server::network::parse_listen_addr(addr) {
-                Ok(listen_addr) => config.listen_addr = listen_addr,
-                Err(error) => {
-                    eprintln!("slugger-server: {error}");
-                    return ExitCode::from(2);
-                }
-            }
-        }
+    if let Some(addr) = listen_addr {
+        config.listen_addr = addr;
     }
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()

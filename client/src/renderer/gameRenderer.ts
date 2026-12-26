@@ -13,10 +13,8 @@ import {
   createArenaGrid,
   createSphereGeometry,
   GRID_VERTEX_FLOATS,
-  PLAYER_INSTANCE_FLOATS,
   SPHERE_VERTEX_FLOATS,
   sphereVertexCount,
-  writePlayerInstances,
 } from './geometry';
 import { createWebGL2Context, WEBGL2_CONTEXT_ATTRIBUTES } from './context';
 import { CLEAR_COLOR, formatInitError } from './scene';
@@ -73,22 +71,21 @@ const SPHERE_VERTEX_SHADER = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
-layout(location = 2) in vec3 iPosition;
-layout(location = 3) in vec3 iColor;
 uniform mat4 uViewProjection;
+uniform vec3 uPosition;
+uniform vec3 uColor;
 uniform float uRadius;
 out vec3 vNormal;
 out vec3 vColor;
 void main() {
-  vec3 world = aPosition * uRadius + iPosition;
+  vec3 world = (aPosition * uRadius) + uPosition;
   gl_Position = uViewProjection * vec4(world, 1.0);
   vNormal = aNormal;
-  vColor = iColor;
+  vColor = uColor;
 }
 `;
 
 const LIGHT_DIRECTION: [number, number, number] = [-0.35, -1, -0.25];
-const INITIAL_INSTANCE_CAPACITY = 32;
 
 type ReglBuffer = ReturnType<Regl['buffer']>;
 
@@ -97,15 +94,14 @@ interface ViewProjectionProps {
 }
 
 interface PlayerDrawProps extends ViewProjectionProps {
-  instances: number;
+  position: [number, number, number];
+  color: [number, number, number];
   radius: number;
 }
 
 function createPlayerDraw(
   regl: Regl,
   sphereBuffer: ReglBuffer,
-  instanceBuffer: ReglBuffer,
-  instanceStride: number,
 ): DrawCommand {
   return regl({
     vert: SPHERE_VERTEX_SHADER,
@@ -121,28 +117,17 @@ function createPlayerDraw(
         stride: SPHERE_VERTEX_FLOATS * 4,
         offset: 3 * 4,
       },
-      iPosition: {
-        buffer: instanceBuffer,
-        stride: instanceStride,
-        offset: 0,
-        divisor: 1,
-      },
-      iColor: {
-        buffer: instanceBuffer,
-        stride: instanceStride,
-        offset: 3 * 4,
-        divisor: 1,
-      },
     },
     uniforms: {
       uViewProjection: regl.prop<ViewProjectionProps, 'viewProjection'>(
         'viewProjection',
       ),
+      uPosition: regl.prop<PlayerDrawProps, 'position'>('position'),
+      uColor: regl.prop<PlayerDrawProps, 'color'>('color'),
       uLightDirection: LIGHT_DIRECTION,
       uRadius: regl.prop<PlayerDrawProps, 'radius'>('radius'),
     },
     count: sphereVertexCount(),
-    instances: regl.prop<PlayerDrawProps, 'instances'>('instances'),
     primitive: 'triangles',
     depth: { enable: true },
   });
@@ -159,7 +144,6 @@ export function createGameRenderer(
     regl = createREGL({
       gl: gl as unknown as WebGLRenderingContext,
       attributes: WEBGL2_CONTEXT_ATTRIBUTES,
-      extensions: ['ANGLE_instanced_arrays'],
     });
   } catch (error) {
     throw new Error(
@@ -184,16 +168,6 @@ export function createGameRenderer(
       data: sphereData,
       usage: 'static',
     });
-
-    let instanceCapacity = INITIAL_INSTANCE_CAPACITY;
-    let instanceData = new Float32Array(
-      instanceCapacity * PLAYER_INSTANCE_FLOATS,
-    );
-    const instanceBuffer = regl.buffer({
-      data: instanceData,
-      usage: 'dynamic',
-    });
-    const instanceStride = PLAYER_INSTANCE_FLOATS * 4;
 
     const drawArena: DrawCommand = regl({
       vert: STATIC_VERTEX_SHADER,
@@ -252,21 +226,11 @@ export function createGameRenderer(
       depth: { enable: true },
     });
 
-    const drawPlayers = createPlayerDraw(
-      regl,
-      sphereBuffer,
-      instanceBuffer,
-      instanceStride,
-    );
+    const drawPlayer = createPlayerDraw(regl, sphereBuffer);
     const projection = new Float32Array(16);
     const view = new Float32Array(16);
     const viewProjection = new Float32Array(16);
     const viewProjectionProps = { viewProjection };
-    const playerDrawProps = {
-      instances: 0,
-      viewProjection,
-      radius: arena.playerRadius,
-    };
     const diagnostics: RendererDiagnostics = {
       drawCalls: 0,
       playerInstances: 0,
@@ -300,24 +264,6 @@ export function createGameRenderer(
         const startedAt = performance.now();
         resize();
 
-        if (frame.players.length > instanceCapacity) {
-          instanceCapacity = Math.max(
-            frame.players.length,
-            instanceCapacity * 2,
-          );
-          instanceData = new Float32Array(
-            instanceCapacity * PLAYER_INSTANCE_FLOATS,
-          );
-          instanceBuffer({
-            data: instanceData,
-            usage: 'dynamic',
-          });
-        }
-        const playerCount = writePlayerInstances(instanceData, frame.players);
-        if (playerCount > 0) {
-          instanceBuffer.subdata(instanceData);
-        }
-
         const aspect = width > 0 && height > 0 ? width / height : 1;
         mat4Perspective(
           projection,
@@ -348,14 +294,22 @@ export function createGameRenderer(
         drawArena(viewProjectionProps);
         drawGrid(viewProjectionProps);
         let drawCalls = 2;
-        if (playerCount > 0) {
-          playerDrawProps.instances = playerCount;
-          drawPlayers(playerDrawProps);
+        for (const player of frame.players) {
+          drawPlayer({
+            viewProjection,
+            position: [
+              player.position.x,
+              player.position.y,
+              player.position.z,
+            ],
+            color: player.color,
+            radius: arena.playerRadius,
+          });
           drawCalls += 1;
         }
 
         diagnostics.drawCalls = drawCalls;
-        diagnostics.playerInstances = playerCount;
+        diagnostics.playerInstances = frame.players.length;
         diagnostics.frameCpuMs = performance.now() - startedAt;
       },
       resize,
@@ -370,7 +324,6 @@ export function createGameRenderer(
         staticBuffer.destroy();
         gridBuffer.destroy();
         sphereBuffer.destroy();
-        instanceBuffer.destroy();
         regl.destroy();
       },
     };
