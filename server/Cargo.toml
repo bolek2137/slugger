@@ -1,0 +1,27 @@
+[workspace]
+members = ["."]
+resolver = "2"
+
+[package]
+name = "slugger_server"
+version = "0.0.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "SLUGGER authoritative game server (bootstrap skeleton)"
+publish = false
+
+# Product release version comes exclusively from root VERSION (ADR-0004).
+# This package version is a placeholder and must not be used as the product version.
+
+[lib]
+name = "slugger_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "slugger-server"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "time"] }
+tracing = "0.1.44"
+tracing-subscriber = "0.3"
