@@ -9,12 +9,23 @@
 import type {
   ClientDiagnostics,
   ConnectionState,
+  DamageEvent,
+  DeathEvent,
   InputState,
+  PickupEvent,
+  RespawnEvent,
+  ShotResult,
 } from '../game/contract';
-import type { ServerHello, ServerMessage } from './protocol';
+import type {
+  ServerHello,
+  ServerMessage,
+  WorldSnapshot as ProtocolWorldSnapshot,
+} from './protocol';
 import {
+  encodeClientFireCommand,
   encodeClientHello,
   encodeClientInput,
+  encodeClientWeaponSelection,
   ERROR_PRODUCT_VERSION_MISMATCH,
   ERROR_PROTOCOL_VERSION_MISMATCH,
   PROTOCOL_VERSION,
@@ -24,15 +35,18 @@ const HANDSHAKE_TIMEOUT_MS = 5000;
 
 export interface SocketCallbacks {
   onHello: (hello: ServerHello) => void;
-  onSnapshot: (snapshot: WorldSnapshot) => void;
+  onSnapshot: (snapshot: ProtocolWorldSnapshot) => void;
   onPlayerJoined: (playerId: number, serverTick: number) => void;
   onPlayerLeft: (playerId: number, serverTick: number) => void;
   onPong: (nonce: number, serverTick: number) => void;
+  onShotResult: (event: ShotResult) => void;
+  onDamageEvent: (event: DamageEvent) => void;
+  onDeathEvent: (event: DeathEvent) => void;
+  onRespawnEvent: (event: RespawnEvent) => void;
+  onPickupEvent: (event: PickupEvent) => void;
   onError: (code: string, message: string) => void;
   onClose: () => void;
 }
-
-type WorldSnapshot = import('./protocol').WorldSnapshot;
 
 export class GameSocket {
   private ws: WebSocket | null = null;
@@ -192,7 +206,50 @@ export class GameSocket {
         }
         break;
       }
+      case 'shotResult': {
+        this.callbacks.onShotResult(value);
+        break;
+      }
+      case 'damageEvent': {
+        this.callbacks.onDamageEvent(value);
+        break;
+      }
+      case 'deathEvent': {
+        this.callbacks.onDeathEvent(value);
+        break;
+      }
+      case 'respawnEvent': {
+        this.callbacks.onRespawnEvent(value);
+        break;
+      }
+      case 'pickupEvent': {
+        this.callbacks.onPickupEvent(value);
+        break;
+      }
     }
+  }
+
+  sendWeaponSelection(weaponId: 'railgun' | 'nailgun'): void {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    ws.send(encodeClientWeaponSelection(weaponId));
+  }
+
+  sendFireCommand(
+    sequence: number,
+    weaponId: 'railgun' | 'nailgun',
+    aimDirection: { x: number; y: number; z: number },
+    viewTick: number,
+  ): void {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    ws.send(
+      encodeClientFireCommand(sequence, weaponId, aimDirection, viewTick),
+    );
   }
 
   private fail(message: string): void {

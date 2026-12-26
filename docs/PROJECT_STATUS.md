@@ -43,6 +43,14 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 
 ## Task ledger
 
+### CLIENT-002 — Combat UI and Audio
+
+- **Status:** Implementation complete, committed on `work/client-002-combat-ui`. Files: `client/src/combat/ui.ts`, `audio.ts`, `hud.ts`, `README.md` (+ tests); `client/src/network/combat.ts` (+ tests); `client/src/network/protocol.ts`, `socket.ts`, `index.ts` (combat message handling); `client/src/renderer/gameRenderer.ts` (railgun beam, nailgun projectiles, hit effects); `client/src/main.ts` (combat UI integration).
+- **Owner:** Client subagent (CLIENT-002).
+- **Base/dependencies:** Phase 2 contract commit `9f9cf00`; depends on combat types in `client/src/game/contract.ts` (Lead-owned).
+- **Owned files:** `client/src/combat/**`, `client/src/network/combat.ts`.
+- **Checks:** `npm --prefix client run test` (29 passed), typecheck PASS, lint PASS, format:check PASS, build PASS; `./scripts/check.sh` 11/11 PASS; `verify_browser.py` Chromium PASS (Firefox WebGL2 unavailable in headless sandbox — known limitation).
+
 ### RENDERER-001 — Arena Rendering
 
 - **Status:** Implementation complete, uncommitted, not yet integrated. Renderer files written: `client/src/renderer/gameRenderer.ts`, `camera.ts`, `geometry.ts`, `math.ts`, `index.ts`, `context.ts` (plus `scene.ts`, `createRenderer.ts` from bootstrap). Verified against `contract.ts` interfaces (`GameRenderer`, `CameraController`, `RenderFrame`, `SampledPlayer`).

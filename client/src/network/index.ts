@@ -11,25 +11,51 @@
 import type {
   ClientDiagnostics,
   ConnectionState,
+  DamageEvent,
+  DeathEvent,
   InputState,
   MultiplayerClient,
+  PickupEvent,
+  RespawnEvent,
   SampledPlayer,
   SessionInfo,
+  ShotResult,
+  Vec3,
+  WeaponId,
 } from '../game/contract';
 import { DEFAULT_SERVER_URL } from './protocol';
 import { GameSocket } from './socket';
 import { createSnapshotInterpolator } from './snapshotInterpolator';
+import { createCombatNetwork } from './combat';
 
 const INPUT_SEND_INTERVAL_MS = 1000 / 60; // 60 Hz
 
 export { createSnapshotInterpolator, DEFAULT_SERVER_URL };
 
-/** Creates a connected multiplayer client over WebSocket. */
-export function createMultiplayerClient(): MultiplayerClient {
+/** Combat-capable multiplayer client: `MultiplayerClient` plus combat send
+ *  and event methods for Phase 2 combat. */
+export interface CombatClient extends MultiplayerClient {
+  sendWeaponSelection(weaponId: WeaponId): void;
+  sendFireCommand(
+    weaponId: WeaponId,
+    aimDirection: Vec3,
+    viewTick: number,
+  ): void;
+  onShotResult(handler: (event: ShotResult) => void): void;
+  onDamageEvent(handler: (event: DamageEvent) => void): void;
+  onDeathEvent(handler: (event: DeathEvent) => void): void;
+  onRespawnEvent(handler: (event: RespawnEvent) => void): void;
+  onPickupEvent(handler: (event: PickupEvent) => void): void;
+}
+
+/** Creates a connected multiplayer client over WebSocket with combat support. */
+export function createMultiplayerClient(): CombatClient {
   let session: SessionInfo | null = null;
   const interpolator = createSnapshotInterpolator();
   let latestInput: InputState = { moveX: 0, moveZ: 0 };
   let sendTimer: ReturnType<typeof setInterval> | null = null;
+
+  const combat = createCombatNetwork();
 
   const socket = new GameSocket({
     onHello: (hello) => {
@@ -56,6 +82,7 @@ export function createMultiplayerClient(): MultiplayerClient {
     onPong: () => {
       // Ping/pong is for latency diagnostics; not needed for MVP.
     },
+    ...combat.socketCallbacks,
     onError: (code, message) => {
       lastError = message;
       if (
@@ -73,6 +100,8 @@ export function createMultiplayerClient(): MultiplayerClient {
       }
     },
   });
+
+  combat.bind(socket);
 
   let state: ConnectionState = 'disconnected';
   let lastError: string | null = null;
@@ -128,6 +157,31 @@ export function createMultiplayerClient(): MultiplayerClient {
     setMovementInput(state: InputState): void {
       latestInput = state;
     },
+    sendWeaponSelection(weaponId: WeaponId): void {
+      combat.sendWeaponSelection(weaponId);
+    },
+    sendFireCommand(
+      weaponId: WeaponId,
+      aimDirection: Vec3,
+      viewTick: number,
+    ): void {
+      combat.sendFireCommand(weaponId, aimDirection, viewTick);
+    },
+    onShotResult(handler: (event: ShotResult) => void): void {
+      combat.onShotResult(handler);
+    },
+    onDamageEvent(handler: (event: DamageEvent) => void): void {
+      combat.onDamageEvent(handler);
+    },
+    onDeathEvent(handler: (event: DeathEvent) => void): void {
+      combat.onDeathEvent(handler);
+    },
+    onRespawnEvent(handler: (event: RespawnEvent) => void): void {
+      combat.onRespawnEvent(handler);
+    },
+    onPickupEvent(handler: (event: PickupEvent) => void): void {
+      combat.onPickupEvent(handler);
+    },
     sample(nowMs: number): readonly SampledPlayer[] {
       return interpolator.sample(nowMs);
     },
@@ -137,6 +191,7 @@ export function createMultiplayerClient(): MultiplayerClient {
         sendTimer = null;
       }
       socket.close();
+      combat.destroy();
       state = 'closed';
     },
   };
