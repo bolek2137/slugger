@@ -43,7 +43,7 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 
 ### WEAPON-001 — Railgun
 
-- **Status:** In progress. Railgun charge timing, hitscan collision, fire validation and knockback being implemented in isolated worktree.
+- **Status:** Complete. Railgun charge timing, hitscan collision, fire validation and knockback implemented and verified. Committed on `work/weapon-001-railgun` (436e49d), awaiting integration.
 - **Owner:** Rust server agent (this session).
 - **Base/dependencies:** Base commit `9f9cf00`; depends on `game_contract.rs` combat types (WeaponId, FireCommand, ShotResult, DamageEvent, RAILGUN_DAMAGE=100, RAILGUN_CHARGE_MS=2000).
 - **Owned files:** `server/src/sim/weapon.rs`, `server/src/sim/hitscan.rs`, `server/src/sim/railgun.rs`, `server/tests/railgun_*.rs`, `server/src/sim/README.md`.
