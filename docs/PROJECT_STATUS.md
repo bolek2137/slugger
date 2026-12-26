@@ -15,7 +15,7 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it. U
 | Path | Branch | HEAD | Status |
 | --- | --- | --- | --- |
 | `/home/aiagent/slugger` | `main` | `94fc6fc` Add landing page for blaze.pl/slugger | Clean, untouched during bootstrap task work |
-| `/home/aiagent/slugger-bootstrap` | `work/bootstrap-001-environment` | `8748b2c` (+ this status-record commit) | Lead integration worktree |
+| `/home/aiagent/slugger-bootstrap` | `work/bootstrap-001-environment` | `12a49d5` (+ this status-record commit) | Lead integration worktree |
 | `/home/aiagent/slugger-client` | `work/client-001-bootstrap` | `4db311d` client: bootstrap Vite TypeScript WebGL2 regl scaffold | Client bootstrap committed; merged into lead |
 | `/home/aiagent/slugger-server` | `work/server-001-bootstrap` | `b694b83` server: bootstrap Tokio server skeleton with root VERSION contract | Server bootstrap committed; merged into lead |
 
@@ -58,7 +58,7 @@ Notes:
 - **Owner:** Lead (Big Pickle).
 - **Status:** Complete on lead branch (docs/decision-only). Not merged to `main`.
 - **Branch/worktree:** `work/bootstrap-001-environment` / `/home/aiagent/slugger-bootstrap`.
-- **Base commit:** `05bcf0c`.
+- **Base commit:** `05bcf0c`. **Final commit:** `12a49d5` (+ this status-record commit).
 - **Evidence:** Added `docs/decisions/ADR-0006-fixed-simulation-tick-rate.md`; updated `docs/ARCHITECTURE.md`, `docs/NETWORK_PROTOCOL.md`, `docs/PROJECT.md`, `docs/RENDERER.md`, new `docs/SIMULATION.md`, `docs/TESTING.md`, and Phase 1 task specs (`docs/tasks/SIMULATION-001.md`, `docs/tasks/NETWORK-001.md`, `docs/tasks/RENDERER-001.md`) for 120 Hz fixed timestep baseline, decoupled 30 Hz snapshots / 60 Hz input / 100 ms interp buffer / 8 max catch-up, tick-overrun and timing test requirements. `./scripts/check.sh` PASS after changes.
 - **Acceptance gaps:** no code implementation yet (docs-only decision); benchmark 60/120/128 Hz required during Phase 1 integration.
 
