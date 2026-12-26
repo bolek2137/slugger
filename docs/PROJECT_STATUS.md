@@ -2,7 +2,7 @@
 
 This is the authoritative execution ledger for SLUGGER. The Lead maintains it from actual Git state and command evidence.
 
-**Last verified:** 2026-12-26
+**Last verified:** 2026-12-26 (Ledger updated by Lead to reflect actual Git state)
 
 ## Current phase / milestone
 
@@ -45,22 +45,22 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 
 ### RENDERER-001 — Arena Rendering
 
-- **Status:** Assigned; implementation not yet integrated. Initial subagent execution was interrupted by a transient API request-rate limit; no renderer files were written.
-- **Owner:** Renderer subagent.
+- **Status:** Implementation complete, uncommitted, not yet integrated. Renderer files written: `client/src/renderer/gameRenderer.ts`, `camera.ts`, `geometry.ts`, `math.ts`, `index.ts`, `context.ts` (plus `scene.ts`, `createRenderer.ts` from bootstrap). Verified against `contract.ts` interfaces (`GameRenderer`, `CameraController`, `RenderFrame`, `SampledPlayer`).
+- **Owner:** Renderer subagent (now Lead).
 - **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; no runtime dependency on other task branches.
 - **Owned files:** `client/src/renderer/**`.
 
 ### SIMULATION-001 — Movement Physics
 
-- **Status:** Implementation in progress; subagent produced uncommitted simulation/test files before the request-rate interruption. Review/completion pending.
-- **Owner:** Simulation subagent.
+- **Status:** Implementation complete, uncommitted, not yet integrated. Simulation files written: `server/src/sim/mod.rs`, `motion.rs`, `collision.rs`, `spawn.rs`; 4 test files (`simulation_movement.rs`, `simulation_collision.rs`, `simulation_input.rs`, `simulation_determinism.rs`). Implements `SimulationApi` with fixed 120 Hz stepping, golden-angle spawn, steering/gravity/integration/collision/clamp, deterministic BTreeMap ordering. All public-API tests present.
+- **Owner:** Simulation subagent (now Lead).
 - **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; standalone against `game_contract.rs`.
 - **Owned files:** `server/src/sim/**`, `server/tests/simulation_*.rs`.
 
 ### NETWORK-001 — Multiplayer Foundation
 
-- **Status:** Implementation in progress; subagent produced uncommitted server protocol/network files before the request-rate interruption. Client interpolation and final runtime wiring remain under review.
-- **Owner:** Networking subagent.
+- **Status:** Server implementation complete, uncommitted, not yet integrated. Server files written: `server/src/protocol.rs`, `server/src/network/mod.rs`, `session.rs`, `world.rs`, `origin.rs`; `server/src/lib.rs` exposes modules. Implements WebSocket JSON protocol, origin validation, sessions, world loop with bounded channels, snapshot broadcast, handshake/version negotiation. Client `MultiplayerClient` (in `client/src/network/`) not yet implemented — `client/src/main.ts` imports it but only `client/src/network/README.md` exists.
+- **Owner:** Networking subagent (now Lead).
 - **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; uses public simulation API without owning physics.
 - **Owned files:** client network/input, server network/protocol/runtime, server dependency manifests/notices.
 
@@ -71,18 +71,22 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 - Server contract: `server/src/game_contract.rs`.
 - Timing: ADR-0006 120 Hz fixed simulation, 30 Hz snapshots, 60 Hz input, 100 ms interpolation, max 8 catch-up.
 - Transport: WebSocket + JSON for Phase 1 (ADR-0007).
-- Task integrations: none yet.
-- Multiplayer evidence: none yet.
+- Task integrations: ALL THREE task branches committed and merged into `work/phase-1-integration`:
+  - SIMULATION-001 (d355f24), NETWORK-001 (a273ddb), RENDERER-001 (b59d85c), plus bug-fix commit (3a88902).
+  - `./scripts/check.sh` all 11 stages PASS: client fmt/lint/19 tests/build, server fmt/clippy/55 tests/release build, version parity PASS.
+- Multiplayer evidence: none yet (client `MultiplayerClient` is a disconnected stub; server `main.rs` is bootstrap skeleton with no WebSocket listener).
 
 ## Known blockers / risks
 
-- Positive Firefox WebGL2 rendering cannot be verified in the current headless sandbox; this blocks unconditional BOOTSTRAP-001 and final browser acceptance until a WebGL2-capable Firefox is available.
-- Initial renderer/simulation/network subagent runs were interrupted by an API request-rate limit; their worktrees must be resumed or completed before integration.
+- Positive Firefox WebGL2 rendering cannot be verified in the current headless sandbox; blocks final browser acceptance until a WebGL2-capable Firefox is available.
+- Client `MultiplayerClient` (`client/src/network/index.ts`) is a disconnected stub — `connect()` throws. Real WebSocket transport not yet implemented. Blocks two-client multiplayer verification.
+- Server `main.rs` is bootstrap skeleton — no WebSocket listener wired yet. Blocks server runtime.
+- `verify_multiplayer.py` exists but cannot run until client transport + server listener are implemented.
 - GitHub Actions execution is not recorded; local canonical validation is the current evidence.
 
 ## Next actionable steps
 
-1. Resume/complete renderer, simulation and network task branches against the 120 Hz/ARCH-001 updated contracts.
-2. Review/integrate completed task branches and run `./scripts/check.sh`.
-3. Perform real two-client browser verification and record actual results.
-4. Benchmark 60/120/128 Hz and record timing observations before treating the 120 Hz baseline as final.
+1. Implement real client `MultiplayerClient` WebSocket transport (`client/src/network/`) per `shared/protocol/PHASE1.md`.
+2. Wire server listener in `server/src/main.rs` using `network::run_with_simulation::<Simulation>`.
+3. Perform real two-client browser verification via `scripts/verify_multiplayer.py` and record results.
+4. Benchmark 60/120/128 Hz and record timing observations before treating 120 Hz baseline as final.
