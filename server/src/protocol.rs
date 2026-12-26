@@ -133,12 +133,14 @@ pub struct ArenaMessage {
 #[serde(rename_all = "lowercase")]
 pub enum LifecycleMessage {
     Active,
+    Dead,
 }
 
 impl From<LifecycleState> for LifecycleMessage {
     fn from(value: LifecycleState) -> Self {
         match value {
             LifecycleState::Active => Self::Active,
+            LifecycleState::Dead => Self::Dead,
         }
     }
 }

@@ -4,7 +4,7 @@
  * are camelCase JSON text frames with a `type` discriminator.
  */
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 export const DEFAULT_SERVER_URL = 'ws://127.0.0.1:7777';
 export const MAX_CLIENT_MESSAGE_BYTES = 4096;
 
@@ -55,7 +55,8 @@ export interface PlayerSnapshot {
   playerId: number;
   position: { x: number; y: number; z: number };
   velocity: { x: number; y: number; z: number };
-  lifecycle: 'active';
+  lifecycle: 'active' | 'dead';
+  health: number;
   lastInputSequence: number | null;
 }
 

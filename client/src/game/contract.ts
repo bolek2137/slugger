@@ -1,6 +1,6 @@
 /** Shared browser-side contracts for SLUGGER Phase 1. Lead-owned. */
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 export const DEFAULT_SERVER_URL = 'ws://127.0.0.1:7777';
 export const DEFAULT_SIMULATION_TICK_RATE_HZ = 120;
 export const DEFAULT_SNAPSHOT_RATE_HZ = 30;
@@ -25,13 +25,14 @@ export const DEFAULT_ARENA: Readonly<ArenaConfig> = {
   playerRadius: 0.75,
 };
 
-export type LifecycleState = 'active';
+export type LifecycleState = 'active' | 'dead';
 
 export interface PlayerSnapshot {
   playerId: number;
   position: Vec3;
   velocity: Vec3;
   lifecycle: LifecycleState;
+  health: number;
   lastInputSequence: number | null;
 }
 
@@ -56,6 +57,7 @@ export interface SampledPlayer {
   position: Vec3;
   velocity: Vec3;
   lifecycle: LifecycleState;
+  health: number;
 }
 
 export interface SnapshotInterpolator {
@@ -190,3 +192,123 @@ export function inputForCameraYaw(keys: MovementKeys, yaw: number): InputState {
     rightZ * strafeAmount + forwardZ * forwardAmount,
   );
 }
+
+/* ========================================================================
+   Phase 2 combat contracts (Lead-owned).
+   These types are shared between client and server via the protocol.
+   The client sends intentions (weapon selection, fire commands); the
+   server responds with authoritative state and events.
+   ======================================================================== */
+
+/** Weapon identifier. */
+export type WeaponId = 'railgun' | 'nailgun';
+
+/** Weapon selection state for a player. */
+export interface WeaponState {
+  selected: WeaponId;
+  railgunChargeStartMs: number | null; // null when not charging
+}
+
+/** Client → server: weapon selection intent. */
+export interface WeaponSelection {
+  type: 'weaponSelect';
+  weaponId: WeaponId;
+}
+
+/** Client → server: fire command intent. */
+export interface FireCommand {
+  type: 'fireCommand';
+  sequence: number;
+  weaponId: WeaponId;
+  aimDirection: Vec3; // normalized aim vector
+  viewTick: number; // server-validatable tick reference
+}
+
+/** Server → client: confirmed shot result. */
+export interface ShotResult {
+  type: 'shotResult';
+  sequence: number;
+  hit: boolean;
+  targetId: number | null;
+  serverTick: number;
+}
+
+/** Server → client: authoritative damage event. */
+export interface DamageEvent {
+  type: 'damageEvent';
+  eventId: number;
+  attackerId: number;
+  targetId: number;
+  damage: number;
+  remainingHealth: number;
+  knockback: Vec3;
+  serverTick: number;
+}
+
+/** Server → client: player death. */
+export interface DeathEvent {
+  type: 'deathEvent';
+  playerId: number;
+  serverTick: number;
+}
+
+/** Server → client: player respawn. */
+export interface RespawnEvent {
+  type: 'respawnEvent';
+  playerId: number;
+  serverTick: number;
+}
+
+/** Server → client: health pickup event. */
+export interface PickupEvent {
+  type: 'pickupEvent';
+  pickupId: number;
+  collectedBy: number | null;
+  serverTick: number;
+}
+
+/** Server → client: projectile state snapshot entry. */
+export interface ProjectileState {
+  projectileId: number;
+  position: Vec3;
+  velocity: Vec3;
+  weaponId: WeaponId;
+}
+
+/** Server → client: health pickup snapshot entry. */
+export interface HealthPickupState {
+  pickupId: number;
+  position: Vec3;
+  collected: boolean;
+}
+
+/** Extended world snapshot with combat state. */
+export interface CombatSnapshot extends WorldSnapshot {
+  projectiles: readonly ProjectileState[];
+  healthPickups: readonly HealthPickupState[];
+}
+
+/** Client → server combat message union. */
+export type ClientCombatMessage = WeaponSelection | FireCommand;
+
+/** Server → client combat event union. */
+export type ServerCombatEvent =
+  ShotResult | DamageEvent | DeathEvent | RespawnEvent | PickupEvent;
+
+/** Default weapon state for a new player. */
+export const DEFAULT_WEAPON_STATE: WeaponState = {
+  selected: 'railgun',
+  railgunChargeStartMs: null,
+};
+
+/** Railgun charge duration in milliseconds. */
+export const RAILGUN_CHARGE_MS = 2000;
+
+/** Nailgun minimum fire interval in milliseconds (4 shots/second = 250ms). */
+export const NAILGUN_FIRE_INTERVAL_MS = 250;
+
+/** Railgun damage per hit. */
+export const RAILGUN_DAMAGE = 100;
+
+/** Nailgun damage per hit. */
+export const NAILGUN_DAMAGE = 5;

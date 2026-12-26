@@ -79,6 +79,7 @@ impl Simulation {
                     position: spawn.position,
                     velocity: spawn.velocity,
                     lifecycle: LifecycleState::Active,
+                    health: crate::game_contract::DEFAULT_HEALTH,
                     last_input_sequence: None,
                 },
                 held_input: InputState::NEUTRAL,

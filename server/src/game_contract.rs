@@ -17,7 +17,7 @@ pub const ARENA_HEIGHT: f32 = 10.0;
 pub const PLAYER_RADIUS: f32 = 0.75;
 
 /// Right-handed world space: +Y up, one unit = one metre.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Vec3 {
     pub x: f32,
     pub y: f32,
@@ -36,20 +36,24 @@ impl Vec3 {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(
+    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize,
+)]
 pub struct PlayerId(pub u64);
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum LifecycleState {
     Active,
+    Dead,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PlayerState {
     pub id: PlayerId,
     pub position: Vec3,
     pub velocity: Vec3,
     pub lifecycle: LifecycleState,
+    pub health: i32,
     pub last_input_sequence: Option<u64>,
 }
 
@@ -371,3 +375,139 @@ mod tests {
         );
     }
 }
+
+/* ========================================================================
+Phase 2 combat contracts (Lead-owned).
+These types are shared between client and server via the protocol.
+======================================================================== */
+
+/** Weapon identifier. */
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WeaponId {
+    Railgun,
+    Nailgun,
+}
+
+/** Weapon selection state for a player. */
+#[derive(Clone, Debug, PartialEq)]
+pub struct WeaponState {
+    pub selected: WeaponId,
+    pub railgun_charge_start_tick: Option<u64>,
+}
+
+/** Client → server: weapon selection intent. */
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WeaponSelection {
+    pub weapon_id: WeaponId,
+}
+
+/** Client → server: fire command intent. */
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct FireCommand {
+    pub sequence: u64,
+    pub weapon_id: WeaponId,
+    pub aim_direction: Vec3,
+    pub view_tick: u64,
+}
+
+/** Server → client: confirmed shot result. */
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ShotResult {
+    pub sequence: u64,
+    pub hit: bool,
+    pub target_id: Option<PlayerId>,
+    pub server_tick: u64,
+}
+
+/** Server → client: authoritative damage event. */
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct DamageEvent {
+    pub event_id: u64,
+    pub attacker_id: PlayerId,
+    pub target_id: PlayerId,
+    pub damage: i32,
+    pub remaining_health: i32,
+    pub knockback: Vec3,
+    pub server_tick: u64,
+}
+
+/** Server → client: player death. */
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct DeathEvent {
+    pub player_id: PlayerId,
+    pub server_tick: u64,
+}
+
+/** Server → client: player respawn. */
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct RespawnEvent {
+    pub player_id: PlayerId,
+    pub server_tick: u64,
+}
+
+/** Server → client: health pickup event. */
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct PickupEvent {
+    pub pickup_id: u64,
+    pub collected_by: Option<PlayerId>,
+    pub server_tick: u64,
+}
+
+/** Server → client: projectile state snapshot entry. */
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct ProjectileState {
+    pub projectile_id: u64,
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub weapon_id: WeaponId,
+}
+
+/** Server → client: health pickup snapshot entry. */
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct HealthPickupState {
+    pub pickup_id: u64,
+    pub position: Vec3,
+    pub collected: bool,
+}
+
+/** Extended world snapshot with combat state. */
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct CombatSnapshot {
+    pub server_tick: u64,
+    pub snapshot_sequence: u64,
+    pub players: Vec<PlayerState>,
+    pub projectiles: Vec<ProjectileState>,
+    pub health_pickups: Vec<HealthPickupState>,
+}
+
+/** Default weapon state for a new player. */
+pub const DEFAULT_WEAPON_STATE: WeaponState = WeaponState {
+    selected: WeaponId::Railgun,
+    railgun_charge_start_tick: None,
+};
+
+/** Railgun charge duration in milliseconds. */
+pub const RAILGUN_CHARGE_MS: u64 = 2000;
+
+/** Nailgun minimum fire interval in milliseconds (4 shots/second = 250ms). */
+pub const NAILGUN_FIRE_INTERVAL_MS: u64 = 250;
+
+/** Railgun damage per hit. */
+pub const RAILGUN_DAMAGE: i32 = 100;
+
+/** Nailgun damage per hit. */
+pub const NAILGUN_DAMAGE: i32 = 5;
+
+/** Default health at spawn/respawn. */
+pub const DEFAULT_HEALTH: i32 = 100;
