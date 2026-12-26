@@ -10,6 +10,14 @@ import type {
   ClientDiagnostics,
   ConnectionState,
   InputState,
+  WeaponId,
+} from '../game/contract';
+import type {
+  DamageEvent,
+  DeathEvent,
+  PickupEvent,
+  RespawnEvent,
+  ShotResult,
 } from '../game/contract';
 import type { ServerHello, ServerMessage } from './protocol';
 import {
@@ -19,6 +27,7 @@ import {
   ERROR_PROTOCOL_VERSION_MISMATCH,
   PROTOCOL_VERSION,
 } from './protocol';
+import { encodeFireCommand, encodeWeaponSelection } from './combat';
 
 const HANDSHAKE_TIMEOUT_MS = 5000;
 
@@ -28,6 +37,11 @@ export interface SocketCallbacks {
   onPlayerJoined: (playerId: number, serverTick: number) => void;
   onPlayerLeft: (playerId: number, serverTick: number) => void;
   onPong: (nonce: number, serverTick: number) => void;
+  onShotResult: (event: ShotResult) => void;
+  onDamageEvent: (event: DamageEvent) => void;
+  onDeathEvent: (event: DeathEvent) => void;
+  onRespawnEvent: (event: RespawnEvent) => void;
+  onPickupEvent: (event: PickupEvent) => void;
   onError: (code: string, message: string) => void;
   onClose: () => void;
 }
@@ -181,6 +195,26 @@ export class GameSocket {
         this.callbacks.onPong(value.nonce, value.serverTick);
         break;
       }
+      case 'shotResult': {
+        this.callbacks.onShotResult(value);
+        break;
+      }
+      case 'damageEvent': {
+        this.callbacks.onDamageEvent(value);
+        break;
+      }
+      case 'deathEvent': {
+        this.callbacks.onDeathEvent(value);
+        break;
+      }
+      case 'respawnEvent': {
+        this.callbacks.onRespawnEvent(value);
+        break;
+      }
+      case 'pickupEvent': {
+        this.callbacks.onPickupEvent(value);
+        break;
+      }
       case 'error': {
         this.lastError = value.message;
         this.callbacks.onError(value.code, value.message);
@@ -214,6 +248,27 @@ export class GameSocket {
     }
     this.inputSequence += 1;
     ws.send(encodeClientInput(this.inputSequence, input.moveX, input.moveZ));
+  }
+
+  sendWeaponSelection(weaponId: WeaponId): void {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    ws.send(encodeWeaponSelection(weaponId));
+  }
+
+  sendFireCommand(
+    sequence: number,
+    weaponId: WeaponId,
+    aimDirection: { x: number; y: number; z: number },
+    viewTick: number,
+  ): void {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    ws.send(encodeFireCommand(sequence, weaponId, aimDirection, viewTick));
   }
 
   close(): void {

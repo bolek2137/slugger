@@ -6,9 +6,9 @@ use crate::game_contract::{
 };
 use crate::protocol::{
     ClientMessage, ErrorMessage, ProtocolError, ServerHelloMessage, ServerMessage,
-    ERROR_BINARY_FRAME, ERROR_HANDSHAKE_REQUIRED, ERROR_HANDSHAKE_TIMEOUT, ERROR_INVALID_MESSAGE,
-    ERROR_PRODUCT_VERSION_MISMATCH, ERROR_PROTOCOL_VERSION_MISMATCH, ERROR_STALE_INPUT,
-    ERROR_UNKNOWN_PLAYER,
+    ERROR_BINARY_FRAME, ERROR_HANDSHAKE_REQUIRED, ERROR_HANDSHAKE_TIMEOUT, ERROR_INVALID_INPUT,
+    ERROR_INVALID_MESSAGE, ERROR_PRODUCT_VERSION_MISMATCH, ERROR_PROTOCOL_VERSION_MISMATCH,
+    ERROR_STALE_INPUT, ERROR_UNKNOWN_PLAYER,
 };
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
@@ -329,6 +329,48 @@ async fn handle_text(
                 Err(_) => false,
             }
         }
+        Ok(ClientMessage::WeaponSelection(selection)) => {
+            let weapon_id = selection.weapon_id;
+            let (response_tx, response_rx) = oneshot::channel();
+            if command_tx
+                .send(WorldCommand::WeaponSelection {
+                    player_id,
+                    weapon_id,
+                    response: response_tx,
+                })
+                .await
+                .is_err()
+            {
+                return false;
+            }
+            match response_rx.await {
+                Ok(Ok(())) => true,
+                Ok(Err(error)) => handle_simulation_error(sink, &error).await,
+                Err(_) => false,
+            }
+        }
+        Ok(ClientMessage::FireCommand(command)) => {
+            let (response_tx, response_rx) = oneshot::channel();
+            if command_tx
+                .send(WorldCommand::FireCommand {
+                    player_id,
+                    sequence: command.sequence,
+                    weapon_id: command.weapon_id,
+                    aim_direction: command.aim_direction,
+                    view_tick: command.view_tick,
+                    response: response_tx,
+                })
+                .await
+                .is_err()
+            {
+                return false;
+            }
+            match response_rx.await {
+                Ok(Ok(())) => true,
+                Ok(Err(error)) => handle_simulation_error(sink, &error).await,
+                Err(_) => false,
+            }
+        }
         Ok(ClientMessage::Ping(ping)) => {
             let pong = ServerMessage::Pong(crate::protocol::PongMessage {
                 nonce: ping.nonce,
@@ -354,6 +396,39 @@ async fn handle_text(
             keep_open
         }
     }
+}
+
+/// Maps a simulation error to a protocol error and sends it to the client.
+/// Returns whether the connection should stay open.
+async fn handle_simulation_error(
+    sink: &mut WsSink,
+    error: &crate::game_contract::SimulationError,
+) -> bool {
+    let protocol_error = match error {
+        crate::game_contract::SimulationError::PlayerNotFound(_) => ProtocolError {
+            code: ERROR_UNKNOWN_PLAYER,
+            message: error.to_string(),
+            close: true,
+        },
+        crate::game_contract::SimulationError::StaleInput { .. } => ProtocolError {
+            code: ERROR_STALE_INPUT,
+            message: error.to_string(),
+            close: false,
+        },
+        crate::game_contract::SimulationError::InvalidInput(inner) => ProtocolError {
+            code: ERROR_INVALID_INPUT,
+            message: inner.to_string(),
+            close: false,
+        },
+        crate::game_contract::SimulationError::PlayerAlreadyExists(_) => ProtocolError {
+            code: ERROR_INVALID_MESSAGE,
+            message: error.to_string(),
+            close: true,
+        },
+    };
+    let keep_open = !protocol_error.close;
+    send_error(sink, &protocol_error).await;
+    keep_open
 }
 
 /// Drains currently queued broadcasts, coalescing obsolete snapshots so a

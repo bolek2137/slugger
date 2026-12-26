@@ -4,7 +4,9 @@
 //! text messages with a `type` discriminator. Inbound payloads are validated
 //! here before any gameplay state is touched.
 
-use crate::game_contract::{InputState, LifecycleState, PlayerState, Vec3, PROTOCOL_VERSION};
+use crate::game_contract::{
+    InputState, LifecycleState, PlayerState, Vec3, WeaponId, PROTOCOL_VERSION,
+};
 use serde::{Deserialize, Serialize};
 
 /// Largest safe integer representable exactly by a JavaScript client.
@@ -51,6 +53,10 @@ pub enum ClientMessage {
     Hello(HelloMessage),
     Input(InputMessage),
     Ping(PingMessage),
+    #[serde(rename = "weaponSelect")]
+    WeaponSelection(WeaponSelectionMessage),
+    #[serde(rename = "fireCommand")]
+    FireCommand(FireCommandMessage),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
@@ -188,6 +194,11 @@ pub enum ServerMessage {
     PlayerLeft(PlayerLeftMessage),
     Pong(PongMessage),
     Error(ErrorMessage),
+    ShotResult(ShotResultMessage),
+    DamageEvent(DamageEventMessage),
+    DeathEvent(DeathEventMessage),
+    RespawnEvent(RespawnEventMessage),
+    PickupEvent(PickupEventMessage),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -238,6 +249,71 @@ pub struct ErrorMessage {
     pub message: String,
 }
 
+/// Client → server: weapon selection intent.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WeaponSelectionMessage {
+    pub weapon_id: WeaponId,
+}
+
+/// Client → server: fire command intent.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FireCommandMessage {
+    pub sequence: u64,
+    pub weapon_id: WeaponId,
+    pub aim_direction: Vec3,
+    pub view_tick: u64,
+}
+
+/// Server → client: confirmed shot result.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShotResultMessage {
+    pub sequence: u64,
+    pub hit: bool,
+    pub target_id: Option<u64>,
+    pub server_tick: u64,
+}
+
+/// Server → client: authoritative damage event.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DamageEventMessage {
+    pub event_id: u64,
+    pub attacker_id: u64,
+    pub target_id: u64,
+    pub damage: i32,
+    pub remaining_health: i32,
+    pub knockback: Vec3,
+    pub server_tick: u64,
+}
+
+/// Server → client: player death.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeathEventMessage {
+    pub player_id: u64,
+    pub server_tick: u64,
+}
+
+/// Server → client: player respawn.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RespawnEventMessage {
+    pub player_id: u64,
+    pub server_tick: u64,
+}
+
+/// Server → client: health pickup event.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickupEventMessage {
+    pub pickup_id: u64,
+    pub collected_by: Option<u64>,
+    pub server_tick: u64,
+}
+
 impl ServerMessage {
     pub fn error(error: &ProtocolError) -> Self {
         Self::Error(ErrorMessage {
@@ -249,6 +325,48 @@ impl ServerMessage {
     pub fn encode(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(self)
     }
+}
+
+/// Validates a fire command's sequence and aim direction without mutating
+/// state. The aim vector must be finite, non-zero and not exceed magnitude 1
+/// (a small tolerance allows non-perfectly-normalized client input).
+pub fn validate_fire_command(command: &FireCommandMessage) -> Result<(), ProtocolError> {
+    if command.sequence == 0 || command.sequence > MAX_SAFE_INTEGER {
+        return Err(ProtocolError::new(
+            ERROR_INVALID_INPUT,
+            "fire command sequence must be a positive safe integer",
+            false,
+        ));
+    }
+    validate_aim_direction(command.aim_direction)?;
+    Ok(())
+}
+
+fn validate_aim_direction(aim: Vec3) -> Result<(), ProtocolError> {
+    if !aim.x.is_finite() || !aim.y.is_finite() || !aim.z.is_finite() {
+        return Err(ProtocolError::new(
+            ERROR_INVALID_INPUT,
+            "aim direction must be finite",
+            false,
+        ));
+    }
+    let magnitude_squared = aim.x * aim.x + aim.y * aim.y + aim.z * aim.z;
+    if magnitude_squared <= 0.0 {
+        return Err(ProtocolError::new(
+            ERROR_INVALID_INPUT,
+            "aim direction must be non-zero",
+            false,
+        ));
+    }
+    let magnitude = magnitude_squared.sqrt();
+    if magnitude > 1.0 + 1.0e-3 {
+        return Err(ProtocolError::new(
+            ERROR_INVALID_INPUT,
+            "aim direction magnitude must not exceed 1",
+            false,
+        ));
+    }
+    Ok(())
 }
 
 /// Decodes one inbound text frame. Unknown fields, unknown types and values
@@ -285,6 +403,13 @@ pub fn decode_client_message(payload: &str) -> Result<ClientMessage, ProtocolErr
         }
         ClientMessage::Ping(ping) => {
             ping.validate()?;
+        }
+        ClientMessage::WeaponSelection(_) => {
+            // Weapon selection is an enum-constrained intent; deserialization
+            // already validates the weapon identifier.
+        }
+        ClientMessage::FireCommand(command) => {
+            validate_fire_command(command)?;
         }
     }
     Ok(message)

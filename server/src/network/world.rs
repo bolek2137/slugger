@@ -2,7 +2,9 @@
 
 use crate::game_contract::{
     FixedStepAccumulator, InputCommand, PlayerId, SimulationApi, SimulationConfig, SimulationError,
+    Vec3, WeaponId,
 };
+use crate::network::combat::FireCommandDedup;
 use crate::protocol::{PlayerSnapshotMessage, ServerMessage, WorldSnapshotMessage};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -48,6 +50,19 @@ pub(crate) enum WorldCommand {
     Disconnect {
         player_id: PlayerId,
     },
+    WeaponSelection {
+        player_id: PlayerId,
+        weapon_id: WeaponId,
+        response: oneshot::Sender<Result<(), SimulationError>>,
+    },
+    FireCommand {
+        player_id: PlayerId,
+        sequence: u64,
+        weapon_id: WeaponId,
+        aim_direction: Vec3,
+        view_tick: u64,
+        response: oneshot::Sender<Result<(), SimulationError>>,
+    },
 }
 
 pub(crate) struct WorldConfig {
@@ -63,6 +78,7 @@ struct World<S> {
     sessions: HashMap<PlayerId, ()>,
     snapshot_sequence: u64,
     last_snapshot_tick: Option<u64>,
+    fire_dedup: FireCommandDedup,
 }
 
 impl<S: SimulationApi> World<S> {
@@ -73,6 +89,7 @@ impl<S: SimulationApi> World<S> {
             sessions: HashMap::new(),
             snapshot_sequence: 0,
             last_snapshot_tick: None,
+            fire_dedup: FireCommandDedup::new(),
         }
     }
 
@@ -124,6 +141,56 @@ impl<S: SimulationApi> World<S> {
                         }
                     }
                 }
+            }
+            WorldCommand::WeaponSelection {
+                player_id,
+                weapon_id,
+                response,
+            } => {
+                let accepted = self.sessions.contains_key(&player_id);
+                if accepted {
+                    debug!(
+                        player_id = player_id.0,
+                        ?weapon_id,
+                        "weapon selection accepted"
+                    );
+                }
+                let _ = response.send(if accepted {
+                    Ok(())
+                } else {
+                    Err(SimulationError::PlayerNotFound(player_id))
+                });
+            }
+            WorldCommand::FireCommand {
+                player_id,
+                sequence,
+                weapon_id,
+                aim_direction,
+                view_tick,
+                response,
+            } => {
+                let accepted = self.sessions.contains_key(&player_id)
+                    && !self.fire_dedup.is_duplicate(player_id, sequence);
+                if accepted {
+                    self.fire_dedup.record(player_id, sequence);
+                    debug!(
+                        player_id = player_id.0,
+                        ?weapon_id,
+                        sequence,
+                        view_tick,
+                        aim = ?aim_direction,
+                        "fire command accepted"
+                    );
+                }
+                let last = self.fire_dedup.last_sequence(player_id);
+                let _ = response.send(if accepted {
+                    Ok(())
+                } else {
+                    Err(SimulationError::StaleInput {
+                        last,
+                        received: sequence,
+                    })
+                });
             }
         }
     }

@@ -4,6 +4,15 @@
  * are camelCase JSON text frames with a `type` discriminator.
  */
 
+/** Phase 2 combat event types carried over the same WebSocket JSON transport. */
+import type {
+  DamageEvent,
+  DeathEvent,
+  PickupEvent,
+  RespawnEvent,
+  ShotResult,
+} from '../game/contract';
+
 export const PROTOCOL_VERSION = 2;
 export const DEFAULT_SERVER_URL = 'ws://127.0.0.1:7777';
 export const MAX_CLIENT_MESSAGE_BYTES = 4096;
@@ -95,7 +104,17 @@ export interface ServerError {
 }
 
 export type ServerMessage =
-  ServerHello | WorldSnapshot | PlayerJoined | PlayerLeft | Pong | ServerError;
+  | ServerHello
+  | WorldSnapshot
+  | PlayerJoined
+  | PlayerLeft
+  | Pong
+  | ServerError
+  | ShotResult
+  | DamageEvent
+  | DeathEvent
+  | RespawnEvent
+  | PickupEvent;
 
 export function encodeClientHello(
   productVersion: string,

@@ -15,6 +15,8 @@ import type {
   MultiplayerClient,
   SampledPlayer,
   SessionInfo,
+  Vec3,
+  WeaponId,
 } from '../game/contract';
 import { DEFAULT_SERVER_URL } from './protocol';
 import { GameSocket } from './socket';
@@ -24,8 +26,19 @@ const INPUT_SEND_INTERVAL_MS = 1000 / 60; // 60 Hz
 
 export { createSnapshotInterpolator, DEFAULT_SERVER_URL };
 
+/** A multiplayer client extended with Phase 2 combat intention sending. */
+export interface CombatClient extends MultiplayerClient {
+  selectWeapon(weaponId: WeaponId): void;
+  fireCommand(
+    sequence: number,
+    weaponId: WeaponId,
+    aimDirection: Vec3,
+    viewTick: number,
+  ): void;
+}
+
 /** Creates a connected multiplayer client over WebSocket. */
-export function createMultiplayerClient(): MultiplayerClient {
+export function createMultiplayerClient(): CombatClient {
   let session: SessionInfo | null = null;
   const interpolator = createSnapshotInterpolator();
   let latestInput: InputState = { moveX: 0, moveZ: 0 };
@@ -55,6 +68,26 @@ export function createMultiplayerClient(): MultiplayerClient {
     },
     onPong: () => {
       // Ping/pong is for latency diagnostics; not needed for MVP.
+    },
+    onShotResult: (_event) => {
+      void _event;
+      // Authoritative combat event received; surfaced by a future UI layer.
+    },
+    onDamageEvent: (_event) => {
+      void _event;
+      // Authoritative combat event received; surfaced by a future UI layer.
+    },
+    onDeathEvent: (_event) => {
+      void _event;
+      // Authoritative combat event received; surfaced by a future UI layer.
+    },
+    onRespawnEvent: (_event) => {
+      void _event;
+      // Authoritative combat event received; surfaced by a future UI layer.
+    },
+    onPickupEvent: (_event) => {
+      void _event;
+      // Authoritative combat event received; surfaced by a future UI layer.
     },
     onError: (code, message) => {
       lastError = message;
@@ -130,6 +163,17 @@ export function createMultiplayerClient(): MultiplayerClient {
     },
     sample(nowMs: number): readonly SampledPlayer[] {
       return interpolator.sample(nowMs);
+    },
+    selectWeapon(weaponId: WeaponId): void {
+      socket.sendWeaponSelection(weaponId);
+    },
+    fireCommand(
+      sequence: number,
+      weaponId: WeaponId,
+      aimDirection: Vec3,
+      viewTick: number,
+    ): void {
+      socket.sendFireCommand(sequence, weaponId, aimDirection, viewTick);
     },
     close(): void {
       if (sendTimer) {
