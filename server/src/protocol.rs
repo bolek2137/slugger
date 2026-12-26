@@ -134,6 +134,7 @@ pub struct ArenaMessage {
 pub enum LifecycleMessage {
     Active,
     Dead,
+    Sleeping,
 }
 
 impl From<LifecycleState> for LifecycleMessage {
@@ -141,6 +142,7 @@ impl From<LifecycleState> for LifecycleMessage {
         match value {
             LifecycleState::Active => Self::Active,
             LifecycleState::Dead => Self::Dead,
+            LifecycleState::Sleeping => Self::Sleeping,
         }
     }
 }

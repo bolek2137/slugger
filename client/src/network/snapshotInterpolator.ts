@@ -78,6 +78,7 @@ export function createSnapshotInterpolator(options?: {
           velocity: { ...p.velocity },
           lifecycle: p.lifecycle,
           health: p.health,
+          sleepingStartMs: p.sleepingStartMs,
         }));
       }
       if (afterIndex === -1) {
@@ -87,6 +88,7 @@ export function createSnapshotInterpolator(options?: {
           velocity: { ...p.velocity },
           lifecycle: p.lifecycle,
           health: p.health,
+          sleepingStartMs: p.sleepingStartMs,
         }));
       }
 
@@ -117,6 +119,7 @@ export function createSnapshotInterpolator(options?: {
             velocity: { ...beforePlayer.velocity },
             lifecycle: beforePlayer.lifecycle,
             health: beforePlayer.health,
+            sleepingStartMs: beforePlayer.sleepingStartMs,
           });
           continue;
         }
@@ -136,6 +139,7 @@ export function createSnapshotInterpolator(options?: {
           velocity: { ...afterPlayer.velocity },
           lifecycle: afterPlayer.lifecycle,
           health: afterPlayer.health,
+          sleepingStartMs: afterPlayer.sleepingStartMs,
         });
       }
       // Players that joined after the "before" snapshot but exist in "after"
@@ -148,6 +152,7 @@ export function createSnapshotInterpolator(options?: {
             velocity: { ...afterPlayer.velocity },
             lifecycle: afterPlayer.lifecycle,
             health: afterPlayer.health,
+            sleepingStartMs: afterPlayer.sleepingStartMs,
           });
         }
       }

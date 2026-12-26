@@ -25,7 +25,7 @@ export const DEFAULT_ARENA: Readonly<ArenaConfig> = {
   playerRadius: 0.75,
 };
 
-export type LifecycleState = 'active' | 'dead';
+export type LifecycleState = 'active' | 'dead' | 'sleeping';
 
 export interface PlayerSnapshot {
   playerId: number;
@@ -33,6 +33,7 @@ export interface PlayerSnapshot {
   velocity: Vec3;
   lifecycle: LifecycleState;
   health: number;
+  sleepingStartMs: number | null;
   lastInputSequence: number | null;
 }
 
@@ -58,6 +59,7 @@ export interface SampledPlayer {
   velocity: Vec3;
   lifecycle: LifecycleState;
   health: number;
+  sleepingStartMs: number | null;
 }
 
 export interface SnapshotInterpolator {
@@ -288,13 +290,6 @@ export interface CombatSnapshot extends WorldSnapshot {
   healthPickups: readonly HealthPickupState[];
 }
 
-/** Client → server combat message union. */
-export type ClientCombatMessage = WeaponSelection | FireCommand;
-
-/** Server → client combat event union. */
-export type ServerCombatEvent =
-  ShotResult | DamageEvent | DeathEvent | RespawnEvent | PickupEvent;
-
 /** Default weapon state for a new player. */
 export const DEFAULT_WEAPON_STATE: WeaponState = {
   selected: 'railgun',
@@ -312,3 +307,32 @@ export const RAILGUN_DAMAGE = 100;
 
 /** Nailgun damage per hit. */
 export const NAILGUN_DAMAGE = 5;
+
+/** Maximum sleeping duration in milliseconds (5 seconds). */
+export const SLEEPING_MAX_MS = 5000;
+
+/** Client → server: wake/respawn intent from sleeping state. */
+export interface WakeCommand {
+  type: 'wakeCommand';
+  sequence: number;
+}
+
+/** Server → client: player entered sleeping state. */
+export interface SleepingEvent {
+  type: 'sleepingEvent';
+  playerId: number;
+  sleepingStartMs: number;
+  maxSleepingMs: number;
+}
+
+/** Client → server combat message union (includes wake command). */
+export type ClientCombatMessage = WeaponSelection | FireCommand | WakeCommand;
+
+/** Server → client combat event union (includes sleeping event). */
+export type ServerCombatEvent =
+  | ShotResult
+  | DamageEvent
+  | DeathEvent
+  | SleepingEvent
+  | RespawnEvent
+  | PickupEvent;

@@ -55,8 +55,9 @@ export interface PlayerSnapshot {
   playerId: number;
   position: { x: number; y: number; z: number };
   velocity: { x: number; y: number; z: number };
-  lifecycle: 'active' | 'dead';
+  lifecycle: 'active' | 'dead' | 'sleeping';
   health: number;
+  sleepingStartMs: number | null;
   lastInputSequence: number | null;
 }
 

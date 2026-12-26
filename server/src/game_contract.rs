@@ -45,6 +45,7 @@ pub struct PlayerId(pub u64);
 pub enum LifecycleState {
     Active,
     Dead,
+    Sleeping,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -55,6 +56,7 @@ pub struct PlayerState {
     pub lifecycle: LifecycleState,
     pub health: i32,
     pub last_input_sequence: Option<u64>,
+    pub sleeping_start_tick: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -511,3 +513,22 @@ pub const NAILGUN_DAMAGE: i32 = 5;
 
 /** Default health at spawn/respawn. */
 pub const DEFAULT_HEALTH: i32 = 100;
+
+/** Maximum sleeping duration in milliseconds (5 seconds). */
+pub const SLEEPING_MAX_MS: u64 = 5000;
+
+/** Client → server: wake/respawn intent from sleeping state. */
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct WakeCommand {
+    pub sequence: u64,
+}
+
+/** Server → client: player entered sleeping state. */
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct SleepingEvent {
+    pub player_id: PlayerId,
+    pub sleeping_start_tick: u64,
+    pub max_sleeping_ms: u64,
+}

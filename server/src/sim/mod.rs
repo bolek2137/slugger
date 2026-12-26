@@ -81,6 +81,7 @@ impl Simulation {
                     lifecycle: LifecycleState::Active,
                     health: crate::game_contract::DEFAULT_HEALTH,
                     last_input_sequence: None,
+                    sleeping_start_tick: None,
                 },
                 held_input: InputState::NEUTRAL,
                 spawn_heading: spawn.heading,
