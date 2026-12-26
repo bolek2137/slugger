@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SLUGGER WebGL 2 bootstrap</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #11161d;
+        color: #e6edf3;
+        font-family: system-ui, sans-serif;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #scene {
+        display: block;
+        width: 640px;
+        height: 360px;
+        border: 1px solid #3a4654;
+      }
+      #version {
+        padding: 8px 0;
+        font-size: 0.9rem;
+      }
+      #error {
+        margin: 8px 0;
+        padding: 10px 12px;
+        border: 1px solid #a33;
+        background: #3a1414;
+        color: #ffd7d7;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SLUGGER bootstrap</h1>
+    <span id="version">__SLUGGER_VERSION_DISPLAY__</span>
+    <div id="error" role="alert" hidden></div>
+    <canvas id="scene" width="640" height="360"></canvas>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
