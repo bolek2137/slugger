@@ -1,106 +1,135 @@
 # Agent Instructions — Mandatory Entry Point
 
-All agents and automated contributors MUST read this file before acting, then read the relevant documents listed below.
+This file is the mandatory entry point for every agent and automated contributor working on SLUGGER. Read it before doing any work.
 
-## Required reading
+## 1. Mandatory startup
 
-Always:
-- `docs/PROJECT.md`
-- `docs/AGENT_WORKFLOW.md`
-- `docs/GIT_WORKFLOW.md`
-- `docs/DEVELOPMENT.md`
+Before acting:
 
-Also read the subsystem documents relevant to the task:
-- Gameplay/simulation: `docs/GAME_RULES.md`, `docs/ARCHITECTURE.md`
-- Renderer: `docs/ARCHITECTURE.md`, `docs/RENDERER.md`
-- Networking: `docs/ARCHITECTURE.md`, `docs/NETWORK_PROTOCOL.md`
-- Testing: `docs/TESTING.md`
-- Deployment/release: `docs/DEPLOYMENT.md`, `docs/RELEASE.md`
-- Licensing/dependencies/assets: `LICENSE.md`
+1. Read `AGENTS.md` (this file).
+2. Read `docs/PROJECT_STATUS.md` and treat it as the authoritative execution ledger.
+3. Inspect actual Git state: `git status --short --branch`, `git worktree list`, `git branch -v`, recent commits.
+4. Read the assigned task spec under `docs/tasks/` (use `docs/tasks/TEMPLATE.md` for new tasks).
+5. Read the relevant project docs/ADRs for the subsystem you will touch.
+6. Verify recorded progress against the actual repository state before continuing.
 
-Read relevant ADRs under `docs/decisions/` and the assigned task specification under `docs/tasks/`.
+Required reading (always): `docs/PROJECT.md`, `docs/PROJECT_STATUS.md`, `docs/AGENT_WORKFLOW.md`, `docs/GIT_WORKFLOW.md`, `docs/DEVELOPMENT.md`, `docs/TESTING.md`.
 
-## Default autonomy
+Subsystem reading (as applicable): gameplay/simulation `docs/GAME_RULES.md` + `docs/ARCHITECTURE.md`; renderer `docs/RENDERER.md` + `docs/ARCHITECTURE.md`; networking `docs/NETWORK_PROTOCOL.md` + `docs/ARCHITECTURE.md`; deployment/release `docs/DEPLOYMENT.md` + `docs/RELEASE.md`; licensing/dependencies/assets `LICENSE.md`.
 
-Agents are autonomous by default. Do not interrupt the project owner for ordinary engineering decisions.
+Repository documentation takes precedence over assumptions from previous conversations or agent memory. Never assume an implementation, merge, test, or milestone is complete solely because an earlier agent reported it; verify evidence in Git, files, and command results.
 
-Agents may independently:
-- Implement assigned work and make reasonable local design decisions.
-- Refactor within their assigned subsystem.
-- Add justified dependencies, after checking maintenance, browser support, size and license.
-- Write/update tests and documentation.
-- Create and manage their assigned branches/worktrees.
-- Commit changes.
-- Fix CI failures and ordinary merge conflicts.
-- Integrate changes when the integration rules and automated gates pass.
-- Deploy to development/staging and run release-candidate verification, where configured.
+## 2. Session start / context recovery (Lead)
 
-Do not ask for approval for routine coding, testing, documentation, formatting, or non-destructive local Git operations.
+At the beginning of every new Lead session or after context loss:
 
-## Escalate only for material risks
+1. Read this file and `docs/PROJECT_STATUS.md`.
+2. Inspect actual Git branches/worktrees and relevant task specs.
+3. Verify recorded progress against the actual repository state.
+4. Identify the highest-priority outstanding work and blockers.
+5. Continue from the verified state.
 
-Stop and report with a recommended solution when:
-- Requirements are materially ambiguous or contradictory.
-- The change expands or materially changes product scope.
-- Security, credentials, user data, licensing or legal compliance is affected.
-- A destructive/irreversible operation or persistent-data migration is required.
-- Production deployment or public shipping is requested.
-- A significant recurring infrastructure cost is introduced.
-- A required quality gate cannot be passed safely.
+Update `docs/PROJECT_STATUS.md` whenever a task starts, a subagent is assigned or completes, a branch is integrated, acceptance criteria are verified, a blocker appears/resolves, a milestone changes, or a task is completed/deferred. Do not silently drop unfinished tasks.
 
-Production deployment and public shipping require explicit project-owner authorization. Staging is autonomous.
+## 3. Task lifecycle and ownership
 
-## Project decisions
-
-- Documented decisions are authoritative until changed through a recorded decision.
-- Do not repeatedly reopen settled decisions.
-- Do not replace core technology, transport, architecture or gameplay rules just because another option is personally preferred.
-- If implementation evidence justifies a change, propose it and record the rationale in an ADR. Routine internal decisions do not require a new ADR.
-- Do not silently change this file or project-wide procedures to make a task easier.
-
-## Scope and ownership
-
-- Work only on the assigned task and owned files/subsystem.
+- Every meaningful implementation task must have a spec under `docs/tasks/` using `docs/tasks/TEMPLATE.md`.
+- Each task must define objective, scope/non-goals, owner, file/subsystem ownership, dependencies, shared interfaces, acceptance criteria, required tests, documentation requirements, and expected completion report.
+- One task has one clearly accountable owner. The Lead owns assignment, dependencies, integration, and project continuity.
+- Work only on assigned/owned files. Do not make overlapping changes to files owned by another active agent without coordination.
+- Shared files (`VERSION`, root manifests, protocol schema, CI, release scripts, global config) require Lead/integrator coordination.
 - Do not perform unrelated cleanup or broad formatting.
-- Shared files (root manifests, `VERSION`, protocol schema, CI, release scripts and global configuration) require coordination with the integrator.
-- Do not overwrite another agent's worktree or modify its branch.
-- Do not disable, weaken or delete tests to get a green build.
 
-## Before implementation
+## 4. Autonomous operation and escalation
 
-1. Inspect `git status`, current branch and HEAD.
-2. Confirm the assigned worktree and base commit.
-3. Read the task, acceptance criteria and relevant docs.
-4. Identify owned files, dependencies and integration points.
-5. If the task is underspecified, make the smallest reasonable assumption and document it. Escalate only if it materially changes expected behavior.
+Agents work autonomously. Do not ask for routine approvals and do not create approval gates for ordinary technical decisions.
 
-## Before committing
+Agents may independently: implement assigned work; refactor within ownership boundaries; add justified dependencies after checking maintenance, license, browser support, and size; add/run tests; update docs; create isolated worktrees/branches; commit completed work; resolve ordinary merge conflicts; integrate when criteria/checks pass; fix CI; perform development/staging verification.
 
-1. Run the applicable commands in `docs/TESTING.md`.
-2. Review the full diff.
-3. Check for unrelated changes, secrets, generated files and license/attribution issues.
-4. Confirm the task acceptance criteria.
-5. Commit only task-related changes.
+Use safe, reversible defaults and document material decisions.
 
-## Completion report
+Escalate to the user only when a decision materially affects: agreed architecture or gameplay scope; security, credentials, or sensitive information; licensing/legal obligations; destructive/irreversible operations; persistent user data or migrations; production deployment or public release; significant recurring costs; or an unresolved ambiguity that cannot be safely resolved within agreed requirements. Production deployment and public shipping require explicit project-owner authorization.
 
-Every completed task must report:
-- Task ID and short title
-- Starting commit and final commit
-- Branch/worktree
-- Files changed
-- Summary of implementation
-- Commands/tests run and results
-- Known limitations or follow-up work
-- Whether documentation/protocol/ADR changed
+Avoid repetitive progress updates and coordination theatre. Communicate meaningful changes, blockers, and completed milestones.
 
-A task is not complete merely because code was written.
+## 5. Git and worktree discipline
 
-## Never
+Follow `docs/GIT_WORKFLOW.md` and ADR-0003.
 
+- One task = one task branch = one isolated worktree. Never share a writable checkout.
+- Task agents do not commit directly to `main`. Keep `main` buildable.
+- Inspect `git status`, branch, and HEAD before work. Do not modify another agent's uncommitted work or another worktree/branch.
+- The Lead coordinates integration; the Lead may merge completed task branches autonomously after review and required checks pass.
+- Do not discard unmerged work. Never force-push, rewrite shared history, or run destructive Git commands without explicit authorization.
+- Every completion report must identify branch, worktree, base commit, and final commit.
+
+## 6. Mandatory testing policy
+
+Testing is part of implementation, not a separate cleanup phase. Every implementation task that introduces, modifies, or fixes functionality MUST include appropriate tests.
+
+- Add appropriate unit tests; add integration tests where component interactions matter; add regression tests for fixed bugs.
+- Cover relevant edge cases and failure conditions.
+- Run targeted checks and the canonical `./scripts/check.sh` from the repository root (see `docs/TESTING.md`).
+- Report actual results. Never claim a test passed unless it was actually executed.
+- If automated testing is impractical, provide a repeatable manual verification procedure and document the limitation. Do not add meaningless tests for coverage metrics.
+
+`docs/TESTING.md` is the canonical testing reference. Whenever a task introduces or changes a test command, testing framework, fixture convention, browser verification procedure, CI check, or testing workflow, update `docs/TESTING.md` in the same task (and update `docs/tasks/TEMPLATE.md` when testing requirements change permanently).
+
+## 7. Documentation discipline
+
+Documentation is part of implementation.
+
+- Update docs when behavior or interfaces change. Keep commands/examples executable and verified.
+- Update relevant architecture docs and record material architectural decisions in ADRs (`docs/decisions/`).
+- Avoid duplicate or contradictory documentation; remove obsolete instructions when replacing procedures.
+- Never document unverified behavior as implemented.
+
+## 8. Subagent coordination
+
+The Lead may delegate to subagents. Before delegation define: task scope, owner, isolated worktree/branch, file ownership, shared interfaces, acceptance criteria, and test expectations. Subagents work independently within boundaries. The Lead owns integration and verifies combined behavior. Do not make agents wait unnecessarily when they can work against documented interfaces/test fixtures.
+
+## 9. Milestone-driven development
+
+Every major phase must have an explicit runnable milestone. Progress through working integrated results, not isolated modules.
+
+Current direction: Bootstrap (dev environment + testing framework) → Phase 1 (renderer, simulation, networking) → Milestone 001 (two bouncing players in one shared arena) → Phase 2 (railgun, nailgun, health, respawn) → Phase 3 (HUD, audio, playtesting, performance). Do not start later phases before milestone acceptance criteria are verified.
+
+## 10. Completion and handover
+
+Before marking a task complete: verify acceptance criteria; review the full diff; run required validation; verify integration where applicable; update `docs/PROJECT_STATUS.md`; record the final commit.
+
+Every completion report must include: task ID; summary; files modified; branch, worktree, base commit, final commit; tests added/changed; exact commands executed; actual results; documentation updated; known limitations; remaining blockers. Distinguish clearly between implemented, compiled, unit tested, integration tested, browser verified, performance tested, and production verified. A successful build does not prove runtime correctness.
+
+Never silently convert unfinished work into completed work.
+
+## 11. Priority of instructions
+
+When instructions conflict, apply this order:
+
+1. Explicit user decisions and constraints.
+2. Root `AGENTS.md`.
+3. Current approved project architecture and ADRs.
+4. Relevant subsystem documentation.
+5. Individual task specifications.
+6. Agent assumptions and preferences.
+
+If a genuine conflict remains, stop the affected work, document the conflict in the task/status record, and ask only the necessary question.
+
+## 12. Never
+
+- Invent successful test, build, deployment, or release results.
 - Commit directly to `main` as a task agent.
-- Force-push.
-- Rewrite shared history.
-- Run destructive Git commands without explicit authorization.
-- Deploy to production or publicly ship without explicit authorization.
-- Invent successful test, build, deployment or release results.
+- Force-push, rewrite shared history, or run destructive Git commands without explicit authorization.
+- Deploy to production or publicly ship without explicit project-owner authorization.
+- Disable/weaken/delete tests to get a green build.
+- Modify another agent's uncommitted work or shared worktree.
+- Document unverified behavior as implemented.
+
+## Key references
+
+- Execution ledger: `docs/PROJECT_STATUS.md`
+- Task template: `docs/tasks/TEMPLATE.md`
+- Testing (canonical): `docs/TESTING.md`
+- Workflow: `docs/AGENT_WORKFLOW.md`
+- Git/worktrees: `docs/GIT_WORKFLOW.md`
+- Architecture decisions: `docs/decisions/`

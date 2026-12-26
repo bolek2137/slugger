@@ -26,7 +26,7 @@ Roles can be combined for small tasks. Do not create agents merely for the sake 
 
 ## Task specification
 
-Every non-trivial task should have `docs/tasks/<TASK-ID>.md` with:
+Every non-trivial task should have `docs/tasks/<TASK-ID>.md` with (see `docs/tasks/TEMPLATE.md`):
 - Goal and context
 - Scope and explicit non-goals
 - Assigned owner/agent

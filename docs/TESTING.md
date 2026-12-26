@@ -1,6 +1,6 @@
 # Testing Policy and Procedures
 
-This is the canonical testing reference for SLUGGER. It describes the actual state of the repository. Any task that introduces or changes a testing procedure, test command, fixture convention, browser verification process, or CI check MUST update this document in the same task.
+This is the canonical testing reference for SLUGGER. It describes the actual state of the repository. See also `docs/PROJECT_STATUS.md` (execution ledger) and `docs/tasks/TEMPLATE.md` (task testing requirements). Any task that introduces or changes a testing procedure, test command, fixture convention, browser verification process, or CI check MUST update this document in the same task.
 
 ## Testing philosophy
 

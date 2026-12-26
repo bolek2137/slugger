@@ -51,5 +51,14 @@ Every task that introduces, modifies or fixes functionality MUST include appropr
 - **Other documentation:** list design docs, ADRs or task documents that must reflect the change.
 - **New fixtures/scripts/CI checks:** state whether the task adds test fixtures, scripts, or requires new CI checks; CI must execute the same canonical validation suite.
 
-## Handover
-Use the format in `docs/AGENT_WORKFLOW.md`, including tests added/modified, exact commands executed, actual results, untested behavior and rationale, documentation updated, and known regression risks.
+## Expected completion report
+Use the format in `docs/AGENT_WORKFLOW.md`. The report MUST include:
+- Task ID and summary
+- Files modified
+- Branch, worktree, base commit, final commit
+- Tests added/changed
+- Exact commands executed and actual results
+- Untested behavior and why it remains untested
+- Documentation updated (including `docs/TESTING.md` when applicable)
+- Known limitations and remaining blockers
+- Clear status: implemented/compiled/unit-tested/integration-tested/browser-verified/performance-tested/production-verified as applicable
