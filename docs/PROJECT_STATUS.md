@@ -64,6 +64,14 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 - **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; uses public simulation API without owning physics.
 - **Owned files:** client network/input, server network/protocol/runtime, server dependency manifests/notices.
 
+### WEAPON-002 — Nailgun
+
+- **Status:** Complete on `work/weapon-002-nailgun` (base `9f9cf00`), committed. Implements server-authoritative nailgun: per-player 4 shots/second cadence limiter (`nailgun.rs`), physical projectile simulation with movement/lifetime/collision (`projectile.rs`), centralized tuning constants (`constants.rs`), integration into `sim::Simulation` (`fire_nailgun`, `take_damage_events`, damage application), unit + integration tests, and `server/src/sim/README.md`.
+- **Owner:** Rust server agent (this task).
+- **Base/dependencies:** Phase 1 contract commit `9f9cf00`; `game_contract.rs` (Lead-owned) already declares `NAILGUN_DAMAGE=5`, `NAILGUN_FIRE_INTERVAL_MS=250`, `WeaponId::Nailgun`, `DamageEvent`, `ShotResult`. Depends on COMBAT-001 for the formal health/damage interface (not yet implemented); damage is applied to authoritative player health and emitted as `DamageEvent`s at the integration point.
+- **Owned files:** `server/src/sim/nailgun.rs`, `server/src/sim/projectile.rs`, `server/src/sim/constants.rs`, `server/src/sim/README.md`, `server/src/sim/mod.rs` (module declarations + integration), `server/tests/nailgun_cadence.rs`, `server/tests/projectile_sim.rs`.
+- **Checks:** `cargo test` (49 tests pass), `cargo clippy --all-targets -D warnings` PASS, `cargo fmt --check` PASS, `cargo build --release` PASS, `./scripts/check.sh` all 11 stages PASS.
+
 ## Integration status
 
 - Shared protocol contract: `shared/protocol/PHASE1.md`.
