@@ -2,7 +2,6 @@
 
 use crate::game_contract::{
     FixedStepAccumulator, InputCommand, PlayerId, SimulationApi, SimulationConfig, SimulationError,
-    DEFAULT_MAX_CATCH_UP_STEPS,
 };
 use crate::protocol::{PlayerSnapshotMessage, ServerMessage, WorldSnapshotMessage};
 use std::collections::HashMap;
@@ -16,6 +15,7 @@ use tracing::{debug, warn};
 #[derive(Clone, Debug)]
 pub(crate) enum BroadcastMessage {
     Event(Arc<str>),
+    #[allow(dead_code)]
     Snapshot {
         json: Arc<str>,
         server_tick: u64,
@@ -234,6 +234,7 @@ fn broadcast_event(broadcast_tx: &broadcast::Sender<BroadcastMessage>, message: 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game_contract::DEFAULT_MAX_CATCH_UP_STEPS;
 
     #[test]
     fn broadcast_message_exposes_json() {

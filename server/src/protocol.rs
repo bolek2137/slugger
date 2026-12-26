@@ -4,9 +4,7 @@
 //! text messages with a `type` discriminator. Inbound payloads are validated
 //! here before any gameplay state is touched.
 
-use crate::game_contract::{
-    InputState, InputValidationError, LifecycleState, PlayerState, Vec3, PROTOCOL_VERSION,
-};
+use crate::game_contract::{InputState, LifecycleState, PlayerState, Vec3, PROTOCOL_VERSION};
 use serde::{Deserialize, Serialize};
 
 /// Largest safe integer representable exactly by a JavaScript client.
@@ -47,7 +45,8 @@ impl ProtocolError {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
 pub enum ClientMessage {
     Hello(HelloMessage),
     Input(InputMessage),
@@ -140,6 +139,16 @@ impl From<LifecycleState> for LifecycleMessage {
     fn from(value: LifecycleState) -> Self {
         match value {
             LifecycleState::Active => Self::Active,
+        }
+    }
+}
+
+impl From<crate::game_contract::ArenaConfig> for ArenaMessage {
+    fn from(value: crate::game_contract::ArenaConfig) -> Self {
+        Self {
+            half_extent: value.half_extent,
+            height: value.height,
+            player_radius: value.player_radius,
         }
     }
 }
@@ -284,7 +293,7 @@ pub fn protocol_version() -> u16 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game_contract::MAX_CLIENT_MESSAGE_BYTES;
+    use crate::game_contract::{InputValidationError, MAX_CLIENT_MESSAGE_BYTES};
 
     #[test]
     fn decodes_valid_messages() {

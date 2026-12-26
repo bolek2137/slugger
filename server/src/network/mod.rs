@@ -11,11 +11,11 @@ mod world;
 
 pub use origin::is_origin_allowed;
 pub use session::SessionConfig;
-use world::{WorldCommand, WorldConfig};
+use world::WorldConfig;
 
 use crate::game_contract::{
-    ArenaConfig, SimulationApi, SimulationConfig, DEFAULT_LISTEN_ADDR, DEFAULT_SNAPSHOT_RATE_HZ,
-    DEFAULT_TICK_RATE_HZ,
+    ArenaConfig, SimulationApi, SimulationConfig, DEFAULT_LISTEN_ADDR, DEFAULT_MAX_CATCH_UP_STEPS,
+    DEFAULT_SNAPSHOT_RATE_HZ, DEFAULT_TICK_RATE_HZ,
 };
 use crate::version;
 use std::future::Future;
