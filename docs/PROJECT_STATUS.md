@@ -25,6 +25,7 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 
 | Path | Branch | Purpose |
 | --- | --- | --- |
+| `/home/aiagent/slugger-combat`       | `work/combat-001-health`   | COMBAT-001 (health, damage, lifecycle, pickup) |
 | `/home/aiagent/slugger` | `main` | Public landing page; no Phase 1 task commits |
 | `/home/aiagent/slugger-bootstrap` | `work/bootstrap-001-environment` | Accepted bootstrap baseline source |
 | `/home/aiagent/slugger-phase1` | `work/phase-1-integration` | Lead contracts and Phase 1 integration |
@@ -63,6 +64,14 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 - **Owner:** Networking subagent (now Lead).
 - **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; uses public simulation API without owning physics.
 - **Owned files:** client network/input, server network/protocol/runtime, server dependency manifests/notices.
+
+### COMBAT-001 — Health and Player Lifecycle
+
+- **Status:** Implementation complete, committed on `work/combat-001-health`. Server files written: `server/src/sim/health.rs`, `damage.rs`, `lifecycle.rs`, `pickup.rs`; `server/src/sim/mod.rs` wired the new modules and processes respawn/pickups each tick; `server/src/sim/README.md` created. Test files written: `server/tests/health.rs`, `damage.rs`, `pickup.rs`.
+- **Owner:** Rust server agent (COMBAT-001).
+- **Base/dependencies:** Base commit `9f9cf00`; builds on `game_contract.rs` (Lead-owned: `health: i32`, `Dead` variant, `DEFAULT_HEALTH=100`, combat event types) and `sim/mod.rs`/`spawn.rs` (SIMULATION-001).
+- **Owned files:** `server/src/sim/health.rs`, `damage.rs`, `lifecycle.rs`, `pickup.rs`, `server/src/sim/mod.rs`, `server/src/sim/README.md`; `server/tests/health_*.rs`, `damage_*.rs`, `pickup_*.rs`.
+- **Game rules applied (Part 2 correction / ADR-0008):** spawn health exactly 100 HP; each pickup heals exactly 1 HP with no maximum cap (health accumulates 100, 101, 102, ...); pickups collectable repeatedly; respawn resets to exactly 100 HP; `i32` health; all server-authoritative.
 
 ## Integration status
 

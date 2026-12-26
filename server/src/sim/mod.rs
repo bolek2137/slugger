@@ -11,21 +11,30 @@
 //! - [`spawn`]: deterministic golden-angle/radial spawn sequence.
 //! - [`motion`]: steering, gravity, integration and speed limits.
 //! - [`collision`]: positional correction and reflection against the arena.
+//! - [`health`]: current hit points, healing and the damage application interface.
+//! - [`damage`]: damage subtraction and death detection.
+//! - [`lifecycle`]: death state and automatic respawn at a valid spawn point.
+//! - [`pickup`]: server-authoritative health pickup spawning, collection and +1 HP healing.
 //!
 //! All distances are metres, times are seconds, and world space is
 //! right-handed with +Y up (see `shared/protocol/PHASE1.md`).
 
 mod collision;
+pub mod damage;
+pub mod health;
+pub mod lifecycle;
 mod motion;
+pub mod pickup;
 mod spawn;
 
 use std::collections::BTreeMap;
 
-pub use crate::game_contract::{FixedStepAccumulator, SimulationApi, StepAdvance};
 use crate::game_contract::{
-    InputCommand, InputState, LifecycleState, PlayerId, PlayerState, SimulationConfig,
-    SimulationError, SimulationSnapshot,
+    DeathEvent, InputCommand, InputState, LifecycleState, PickupEvent, PlayerId, PlayerState,
+    RespawnEvent, SimulationConfig, SimulationError, SimulationSnapshot,
 };
+pub use crate::game_contract::{FixedStepAccumulator, SimulationApi, StepAdvance};
+use crate::sim::pickup::HealthPickup;
 
 /// Authoritative fixed-timestep simulation for any number of sphere players.
 ///
@@ -38,6 +47,9 @@ pub struct Simulation {
     tick: u64,
     players: BTreeMap<PlayerId, PlayerRecord>,
     next_spawn_ordinal: u64,
+    pickups: BTreeMap<u64, HealthPickup>,
+    next_pickup_id: u64,
+    pickup_timer: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -55,6 +67,9 @@ impl Simulation {
             tick: 0,
             players: BTreeMap::new(),
             next_spawn_ordinal: 0,
+            pickups: BTreeMap::new(),
+            next_pickup_id: 0,
+            pickup_timer: 0,
         }
     }
 
@@ -144,6 +159,13 @@ impl Simulation {
         }
 
         self.tick = self.tick.wrapping_add(1);
+
+        // Players who died this tick automatically respawn at a valid spawn
+        // point with exactly DEFAULT_HEALTH.
+        self.respawn_dead_players(self.tick);
+
+        // Health pickup spawning, collection and despawn.
+        self.update_pickups(self.tick);
     }
 
     /// Accumulates elapsed real time and runs only whole fixed steps.
@@ -184,6 +206,156 @@ impl Simulation {
                 .map(|player| player.state.clone())
                 .collect(),
         }
+    }
+
+    /// Applies `damage` to `target`, reducing health and detecting death.
+    /// Returns a [`DeathEvent`] when the player was killed; the player is
+    /// transitioned to Dead and will respawn on the next tick.
+    pub fn apply_damage(
+        &mut self,
+        target: PlayerId,
+        damage: i32,
+        tick: u64,
+    ) -> Result<Option<DeathEvent>, SimulationError> {
+        let player = self
+            .players
+            .get_mut(&target)
+            .ok_or(SimulationError::PlayerNotFound(target))?;
+
+        if player.state.lifecycle == LifecycleState::Dead {
+            return Ok(None);
+        }
+
+        let outcome = damage::apply_damage(&mut player.state, damage);
+        if outcome.killed {
+            lifecycle::mark_dead(&mut player.state);
+            return Ok(Some(DeathEvent {
+                player_id: target,
+                server_tick: tick,
+            }));
+        }
+        Ok(None)
+    }
+
+    /// Respawns a dead player at the next valid spawn point with exactly
+    /// [`DEFAULT_HEALTH`](crate::game_contract::DEFAULT_HEALTH). Returns a
+    /// [`RespawnEvent`].
+    pub fn respawn_player(
+        &mut self,
+        id: PlayerId,
+        tick: u64,
+    ) -> Result<RespawnEvent, SimulationError> {
+        let player = self
+            .players
+            .get_mut(&id)
+            .ok_or(SimulationError::PlayerNotFound(id))?;
+
+        if player.state.lifecycle != LifecycleState::Dead {
+            return Err(SimulationError::PlayerNotFound(id));
+        }
+
+        let spawn = lifecycle::spawn_for_player(self.next_spawn_ordinal, &self.config);
+        self.next_spawn_ordinal = self.next_spawn_ordinal.wrapping_add(1);
+        lifecycle::respawn(&mut player.state, &spawn);
+
+        Ok(RespawnEvent {
+            player_id: id,
+            server_tick: tick,
+        })
+    }
+
+    /// Automatically respawns every dead player, returning their respawn
+    /// events. Called at the end of each tick.
+    pub fn respawn_dead_players(&mut self, tick: u64) -> Vec<RespawnEvent> {
+        let dead: Vec<PlayerId> = self
+            .players
+            .iter()
+            .filter(|(_, record)| lifecycle::should_respawn(&record.state))
+            .map(|(id, _)| *id)
+            .collect();
+
+        dead.into_iter()
+            .filter_map(|id| self.respawn_player(id, tick).ok())
+            .collect()
+    }
+
+    /// Runs health pickup spawning, collection and despawn for this tick,
+    /// returning collection events. Called at the end of each tick.
+    pub fn update_pickups(&mut self, tick: u64) -> Vec<PickupEvent> {
+        let mut events = Vec::new();
+
+        // Spawn a new pickup when the interval elapses and we are under the cap.
+        self.pickup_timer = self.pickup_timer.saturating_add(1);
+        if self.pickup_timer >= pickup::SPAWN_INTERVAL_TICKS
+            && (self.pickups.len() as u64) < pickup::MAX_PICKUPS
+        {
+            self.pickup_timer = 0;
+            let id = self.next_pickup_id;
+            self.next_pickup_id = self.next_pickup_id.wrapping_add(1);
+            let seed = id.wrapping_mul(31).wrapping_add(tick);
+            let mut rng = pickup::SimpleRng::new(seed);
+            let pickup = pickup::spawn_pickup(&mut rng, id, tick, &self.config);
+            self.pickups.insert(id, pickup);
+        }
+
+        // Find collections: overlapping, not-yet-collected, not-expired pickups.
+        let player_radius = self.config.arena.player_radius;
+        let mut collections: Vec<(u64, PlayerId)> = Vec::new();
+        for (pickup_id, pickup) in &self.pickups {
+            if pickup.collected || pickup::is_expired(pickup, tick) {
+                continue;
+            }
+            for player in self.players.values() {
+                if player.state.lifecycle == LifecycleState::Dead {
+                    continue;
+                }
+                if pickup::player_in_range(&player.state, pickup, player_radius) {
+                    collections.push((*pickup_id, player.state.id));
+                    break;
+                }
+            }
+        }
+
+        // Apply collections (heal +1 HP, no cap).
+        for (pickup_id, player_id) in &collections {
+            let pickup = match self.pickups.get_mut(pickup_id) {
+                Some(pickup) => pickup,
+                None => continue,
+            };
+            let player = match self.players.get_mut(player_id) {
+                Some(player) => &mut player.state,
+                None => continue,
+            };
+            if pickup.collected {
+                continue;
+            }
+            if let Some(event) = pickup::try_collect(pickup, *player_id, player, tick) {
+                events.push(event);
+            }
+        }
+
+        // Despawn collected or expired pickups.
+        let mut to_remove = Vec::new();
+        for (id, pickup) in &self.pickups {
+            if pickup.collected || pickup::is_expired(pickup, tick) {
+                to_remove.push(*id);
+            }
+        }
+        for id in to_remove {
+            self.pickups.remove(&id);
+        }
+
+        events
+    }
+
+    /// Returns a health pickup by ID, if present (collected or not).
+    pub fn pickup(&self, id: u64) -> Option<&HealthPickup> {
+        self.pickups.get(&id)
+    }
+
+    /// Returns all health pickups currently tracked by the simulation.
+    pub fn pickups(&self) -> &BTreeMap<u64, HealthPickup> {
+        &self.pickups
     }
 }
 
