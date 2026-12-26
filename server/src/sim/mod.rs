@@ -15,6 +15,9 @@
 //! - [`damage`]: damage subtraction and death detection.
 //! - [`lifecycle`]: death state and automatic respawn at a valid spawn point.
 //! - [`pickup`]: server-authoritative health pickup spawning, collection and +1 HP healing.
+//! - [`weapon`]: per-player weapon state and selection.
+//! - [`hitscan`]: ray-vs-sphere hitscan collision with arena wall occlusion.
+//! - [`railgun`]: railgun charge timing, fire validation and knockback.
 //!
 //! All distances are metres, times are seconds, and world space is
 //! right-handed with +Y up (see `shared/protocol/PHASE1.md`).
@@ -26,6 +29,10 @@ pub mod lifecycle;
 mod motion;
 pub mod pickup;
 mod spawn;
+
+pub mod hitscan;
+pub mod railgun;
+pub mod weapon;
 
 use std::collections::BTreeMap;
 
