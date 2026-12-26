@@ -53,10 +53,12 @@ export interface ServerHello {
 
 export interface PlayerSnapshot {
   playerId: number;
+  name: string;
   position: { x: number; y: number; z: number };
   velocity: { x: number; y: number; z: number };
   lifecycle: 'active' | 'dead' | 'sleeping';
   health: number;
+  score: number;
   sleepingStartMs: number | null;
   lastInputSequence: number | null;
 }

@@ -71,15 +71,18 @@ impl Simulation {
 
         let spawn = spawn::spawn_for(self.next_spawn_ordinal, &self.config);
         self.next_spawn_ordinal = self.next_spawn_ordinal.wrapping_add(1);
+        let player_number = self.next_spawn_ordinal; // 1-based join order
         self.players.insert(
             id,
             PlayerRecord {
                 state: PlayerState {
                     id,
+                    name: format!("PLAYER{}", player_number),
                     position: spawn.position,
                     velocity: spawn.velocity,
                     lifecycle: LifecycleState::Active,
                     health: crate::game_contract::DEFAULT_HEALTH,
+                    score: 0,
                     last_input_sequence: None,
                     sleeping_start_tick: None,
                 },

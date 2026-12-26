@@ -74,20 +74,24 @@ export function createSnapshotInterpolator(options?: {
       if (beforeIndex === -1) {
         return buffer[afterIndex].snapshot.players.map((p) => ({
           playerId: p.playerId,
+          name: p.name,
           position: { ...p.position },
           velocity: { ...p.velocity },
           lifecycle: p.lifecycle,
           health: p.health,
+          score: p.score,
           sleepingStartMs: p.sleepingStartMs,
         }));
       }
       if (afterIndex === -1) {
         return buffer[beforeIndex].snapshot.players.map((p) => ({
           playerId: p.playerId,
+          name: p.name,
           position: { ...p.position },
           velocity: { ...p.velocity },
           lifecycle: p.lifecycle,
           health: p.health,
+          score: p.score,
           sleepingStartMs: p.sleepingStartMs,
         }));
       }
@@ -115,16 +119,19 @@ export function createSnapshotInterpolator(options?: {
           // Player left between snapshots; use last known position.
           result.push({
             playerId,
+            name: beforePlayer.name,
             position: { ...beforePlayer.position },
             velocity: { ...beforePlayer.velocity },
             lifecycle: beforePlayer.lifecycle,
             health: beforePlayer.health,
+            score: beforePlayer.score,
             sleepingStartMs: beforePlayer.sleepingStartMs,
           });
           continue;
         }
         result.push({
           playerId,
+          name: afterPlayer.name,
           position: {
             x:
               beforePlayer.position.x +
@@ -139,6 +146,7 @@ export function createSnapshotInterpolator(options?: {
           velocity: { ...afterPlayer.velocity },
           lifecycle: afterPlayer.lifecycle,
           health: afterPlayer.health,
+          score: afterPlayer.score,
           sleepingStartMs: afterPlayer.sleepingStartMs,
         });
       }
@@ -148,10 +156,12 @@ export function createSnapshotInterpolator(options?: {
         if (!beforePlayers.has(playerId)) {
           result.push({
             playerId,
+            name: afterPlayer.name,
             position: { ...afterPlayer.position },
             velocity: { ...afterPlayer.velocity },
             lifecycle: afterPlayer.lifecycle,
             health: afterPlayer.health,
+            score: afterPlayer.score,
             sleepingStartMs: afterPlayer.sleepingStartMs,
           });
         }

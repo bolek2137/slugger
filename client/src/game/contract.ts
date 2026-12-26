@@ -29,10 +29,12 @@ export type LifecycleState = 'active' | 'dead' | 'sleeping';
 
 export interface PlayerSnapshot {
   playerId: number;
+  name: string;
   position: Vec3;
   velocity: Vec3;
   lifecycle: LifecycleState;
   health: number;
+  score: number;
   sleepingStartMs: number | null;
   lastInputSequence: number | null;
 }
@@ -55,10 +57,12 @@ export interface SessionInfo {
 
 export interface SampledPlayer {
   playerId: number;
+  name: string;
   position: Vec3;
   velocity: Vec3;
   lifecycle: LifecycleState;
   health: number;
+  score: number;
   sleepingStartMs: number | null;
 }
 

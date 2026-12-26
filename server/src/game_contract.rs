@@ -51,10 +51,12 @@ pub enum LifecycleState {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PlayerState {
     pub id: PlayerId,
+    pub name: String,
     pub position: Vec3,
     pub velocity: Vec3,
     pub lifecycle: LifecycleState,
     pub health: i32,
+    pub score: i32,
     pub last_input_sequence: Option<u64>,
     pub sleeping_start_tick: Option<u64>,
 }
