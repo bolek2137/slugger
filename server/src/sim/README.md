@@ -20,6 +20,10 @@ with +Y up (see `shared/protocol/PHASE1.md`).
 - [`weapon`]: per-player weapon state and selection.
 - [`hitscan`]: ray-vs-sphere hitscan collision with arena wall occlusion.
 - [`railgun`]: railgun charge timing, fire validation and knockback.
+- [`nailgun`]: per-player firing cadence (4 shots/second) and aim validation.
+- [`projectile`]: server-authoritative physical nailgun projectiles
+  (movement, lifetime, collision, damage).
+- [`constants`]: centralized gameplay tuning values for weapons and projectiles.
 
 ## Health and combat (COMBAT-001 / WEAPON-001 / WEAPON-002)
 

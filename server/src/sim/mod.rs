@@ -18,11 +18,14 @@
 //! - [`weapon`]: per-player weapon state and selection.
 //! - [`hitscan`]: ray-vs-sphere hitscan collision with arena wall occlusion.
 //! - [`railgun`]: railgun charge timing, fire validation and knockback.
+//! - [`nailgun`]: per-player firing cadence (4 shots/second) and aim validation.
+//! - [`projectile`]: server-authoritative physical nailgun projectiles (movement,
+//!   lifetime, collision, damage).
+//! - [`constants`]: centralized gameplay tuning values for weapons and projectiles.
 //!
 //! All distances are metres, times are seconds, and world space is
 //! right-handed with +Y up (see `shared/protocol/PHASE1.md`).
 
-mod collision;
 pub mod damage;
 pub mod health;
 pub mod lifecycle;
@@ -34,20 +37,33 @@ pub mod hitscan;
 pub mod railgun;
 pub mod weapon;
 
+pub mod constants;
+pub mod collision;
+pub mod nailgun;
+pub mod projectile;
+
 use std::collections::BTreeMap;
 
 use crate::game_contract::{
-    DeathEvent, InputCommand, InputState, LifecycleState, PickupEvent, PlayerId, PlayerState,
-    RespawnEvent, SimulationConfig, SimulationError, SimulationSnapshot,
+    DamageEvent, DeathEvent, InputCommand, InputState, LifecycleState, PickupEvent, PlayerId,
+    PlayerState, RespawnEvent, SimulationConfig, SimulationError,
+    SimulationSnapshot,
 };
 pub use crate::game_contract::{FixedStepAccumulator, SimulationApi, StepAdvance};
 use crate::sim::pickup::HealthPickup;
+use crate::sim::nailgun::Nailgun;
+use crate::sim::projectile::{ProjectileConfig, ProjectileSystem};
+
+
 
 /// Authoritative fixed-timestep simulation for any number of sphere players.
 ///
 /// Players are stored in a [`BTreeMap`] so both update order and snapshots are
 /// deterministic and sorted by ascending [`PlayerId`]. Held input persists
 /// until replaced; neutral input does not damp momentum.
+///
+/// The simulation also owns the nailgun subsystem: per-player firing cadence
+/// ([`Nailgun`]) and the active projectile set ([`ProjectileSystem`]).
 #[derive(Clone, Debug)]
 pub struct Simulation {
     config: SimulationConfig,
@@ -57,10 +73,15 @@ pub struct Simulation {
     pickups: BTreeMap<u64, HealthPickup>,
     next_pickup_id: u64,
     pickup_timer: u64,
+    nailguns: BTreeMap<PlayerId, Nailgun>,
+    projectiles: ProjectileSystem,
+    nailgun_fire_interval_ticks: u64,
+    pending_damage_events: Vec<DamageEvent>,
+    next_damage_event_id: u64,
 }
 
 #[derive(Clone, Debug)]
-struct PlayerRecord {
+pub(crate) struct PlayerRecord {
     state: PlayerState,
     held_input: InputState,
     spawn_heading: crate::game_contract::Vec3,
@@ -69,6 +90,8 @@ struct PlayerRecord {
 impl Simulation {
     /// Creates an empty simulation at tick zero.
     pub fn new(config: SimulationConfig) -> Self {
+        let timestep = config.timestep_seconds;
+        let nailgun_fire_interval_ticks = crate::sim::nailgun::fire_interval_ticks(timestep);
         Self {
             config,
             tick: 0,
@@ -77,6 +100,11 @@ impl Simulation {
             pickups: BTreeMap::new(),
             next_pickup_id: 0,
             pickup_timer: 0,
+            nailguns: BTreeMap::new(),
+            projectiles: ProjectileSystem::new(ProjectileConfig::default()),
+            nailgun_fire_interval_ticks,
+            pending_damage_events: Vec::new(),
+            next_damage_event_id: 1,
         }
     }
 
@@ -112,6 +140,8 @@ impl Simulation {
                 spawn_heading: spawn.heading,
             },
         );
+        self.nailguns
+            .insert(id, Nailgun::new(self.nailgun_fire_interval_ticks));
         Ok(())
     }
 
@@ -120,7 +150,9 @@ impl Simulation {
         self.players
             .remove(&id)
             .map(|_| ())
-            .ok_or(SimulationError::PlayerNotFound(id))
+            .ok_or(SimulationError::PlayerNotFound(id))?;
+        self.nailguns.remove(&id);
+        Ok(())
     }
 
     /// Accepts a strictly newer input sequence and stores it as held input.
@@ -151,7 +183,7 @@ impl Simulation {
     pub fn step(&mut self) {
         let timestep = self.config.timestep_seconds;
         let movement = self.config.movement;
-        let arena = self.config.arena;
+        let arena = self.config.arena; // Clone (Copy type) to allow mutable borrows later
 
         for player in self.players.values_mut() {
             motion::apply_steering_and_gravity(
@@ -173,6 +205,28 @@ impl Simulation {
 
         // Health pickup spawning, collection and despawn.
         self.update_pickups(self.tick);
+
+        let current_tick = self.tick;
+
+        // Advance server-authoritative projectiles and apply any damage they
+        // dealt this tick to the authoritative player state.
+        let hits = self.projectiles.step(&self.players, &arena, current_tick, timestep);
+        self.pending_damage_events.clear();
+        for hit in hits {
+            if let Some(record) = self.players.get_mut(&hit.target_id) {
+                record.state.health = record.state.health.saturating_sub(hit.damage).max(0);
+                self.pending_damage_events.push(DamageEvent {
+                    event_id: self.next_damage_event_id,
+                    attacker_id: hit.attacker_id,
+                    target_id: hit.target_id,
+                    damage: hit.damage,
+                    remaining_health: record.state.health,
+                    knockback: crate::game_contract::Vec3::ZERO,
+                    server_tick: current_tick,
+                });
+                self.next_damage_event_id = self.next_damage_event_id.saturating_add(1);
+            }
+        }
     }
 
     /// Accumulates elapsed real time and runs only whole fixed steps.
