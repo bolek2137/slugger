@@ -4,9 +4,11 @@
 
 - Local development
 - Staging
-- Production at the planned `blaze.pl/slugger` route
+- Production at `https://blaze.pl/slugger` (already live)
 
-Actual hosts, service names, ports, TLS, reverse proxy, process manager and deployment commands must be documented by the infrastructure bootstrap task. Never guess production details.
+The public `https://blaze.pl/slugger` route is already deployed and serves the repository root `index.html` as a static landing page through the host's nginx configuration. BOOTSTRAP-001 does not modify hosting or public routing; the landing page must be preserved by every task.
+
+Runtime deployment of the future browser client and authoritative server pair is a separate infrastructure task to be documented when game artifacts exist. Never guess production details.
 
 ## Staging
 
