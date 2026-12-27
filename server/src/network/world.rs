@@ -120,7 +120,10 @@ impl<S: SimulationApi> World<S> {
                 self.next_player_id = self.next_player_id.saturating_add(1);
                 let result = self.simulation.add_player(player_id).map(|()| {
                     self.sessions.insert(player_id, ());
-                    self.weapon_states.insert(player_id, DEFAULT_WEAPON_STATE);
+                    let mut ws = DEFAULT_WEAPON_STATE;
+                    // Start initial railgun charge so first shot can fire after charge duration.
+                    self.railgun.start_charge(&mut ws, self.simulation.tick());
+                    self.weapon_states.insert(player_id, ws);
                     RegisterResponse {
                         player_id,
                         server_tick: self.simulation.tick(),
@@ -171,6 +174,12 @@ impl<S: SimulationApi> World<S> {
                         state.selected = weapon_id;
                         // Selecting a weapon clears in-progress railgun charge.
                         state.railgun_charge_start_tick = None;
+                        // Re-arm railgun charge when selecting railgun.
+                        if weapon_id == WeaponId::Railgun
+                            && !self.railgun.is_in_recovery(state, self.simulation.tick())
+                        {
+                            self.railgun.start_charge(state, self.simulation.tick());
+                        }
                     }
                     debug!(
                         player_id = player_id.0,
@@ -253,6 +262,15 @@ impl<S: SimulationApi> World<S> {
                         };
                         // Ensure selected weapon matches command.
                         weapon_state.selected = WeaponId::Railgun;
+
+                        // Lazy charge start: first fire intent begins charging when not
+                        // in recovery and no charge is in progress. This preserves the
+                        // 2s charge mechanic without a separate charge input message.
+                        if weapon_state.railgun_charge_start_tick.is_none()
+                            && !self.railgun.is_in_recovery(weapon_state, tick)
+                        {
+                            self.railgun.start_charge(weapon_state, tick);
+                        }
 
                         let Some(shooter) = self.simulation.player(player_id) else {
                             let _ = response.send(Err(SimulationError::PlayerNotFound(player_id)));
@@ -456,6 +474,16 @@ pub(crate) async fn run<S>(
                 for _ in 0..advance.steps {
                     world.simulation.step();
                     shared_tick.store(world.simulation.tick(), Ordering::Relaxed);
+                }
+                // Keep railgun charging whenever ready (not in recovery, no charge in progress).
+                let tick = world.simulation.tick();
+                for state in world.weapon_states.values_mut() {
+                    if state.selected == WeaponId::Railgun
+                        && state.railgun_charge_start_tick.is_none()
+                        && !world.railgun.is_in_recovery(state, tick)
+                    {
+                        world.railgun.start_charge(state, tick);
+                    }
                 }
                 while let Ok(command) = commands.try_recv() {
                     world.handle(command, &broadcast_tx);
