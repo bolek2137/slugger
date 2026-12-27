@@ -215,7 +215,7 @@ export class GameSocket {
       return;
     }
     this.inputSequence += 1;
-    ws.send(encodeClientInput(this.inputSequence, input.moveX, input.moveZ));
+    ws.send(encodeClientInput(this.inputSequence, input.moveX, input.moveZ, input.jump));
   }
 
   sendWeaponSelection(weaponId: WeaponId): void {
