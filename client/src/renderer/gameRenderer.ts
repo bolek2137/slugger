@@ -18,6 +18,7 @@ import {
 } from './geometry';
 import { createWebGL2Context, WEBGL2_CONTEXT_ATTRIBUTES } from './context';
 import { CLEAR_COLOR, formatInitError } from './scene';
+import { HumanoidRenderer } from './humanoid';
 
 const STATIC_VERTEX_SHADER = `#version 300 es
 precision highp float;
@@ -67,33 +68,6 @@ void main() {
 }
 `;
 
-const SPHERE_VERTEX_SHADER = `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 aPosition;
-layout(location = 1) in vec3 aNormal;
-uniform mat4 uViewProjection;
-uniform vec3 uPosition;
-uniform vec3 uColor;
-uniform float uRadius;
-uniform float uAnimState; // 0=idle, 1=walking, 2=jumping, 3=falling, 4=landing, 5=dead, 6=sleeping
-uniform float uAnimTime;  // seconds, for bobbing/walking cycle
-uniform vec3 uAnimScale;  // per-axis scale for stretch/squash effects
-out vec3 vNormal;
-out vec3 vColor;
-void main() {
-  // Apply per-axis animation scale (stretch/squash).
-  vec3 scaled = aPosition * uAnimScale;
-  // Walking bob: offset Y by sin wave.
-  if (uAnimState == 1.0) {
-    scaled.y += sin(uAnimTime * 10.0) * 0.08;
-  }
-  vec3 world = (scaled * uRadius) + uPosition;
-  gl_Position = uViewProjection * vec4(world, 1.0);
-  vNormal = aNormal * uAnimScale;
-  vColor = uColor;
-}
-`;
-
 const BEAM_VERTEX_SHADER = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPosition;
@@ -135,19 +109,8 @@ void main() {
 
 const LIGHT_DIRECTION: [number, number, number] = [-0.35, -1, -0.25];
 
-type ReglBuffer = ReturnType<Regl['buffer']>;
-
 interface ViewProjectionProps {
   viewProjection: Float32Array;
-}
-
-interface PlayerDrawProps extends ViewProjectionProps {
-  position: [number, number, number];
-  color: [number, number, number];
-  radius: number;
-  animState: number;
-  animTime: number;
-  animScale: [number, number, number];
 }
 
 /** Transient railgun beam drawn from shooter to confirmed hit point. */
@@ -187,39 +150,8 @@ const HIT_EFFECT_COLOR: Record<'kill' | 'wound', [number, number, number]> = {
   wound: [1.0, 0.9, 0.3],
 };
 
-function createPlayerDraw(regl: Regl, sphereBuffer: ReglBuffer): DrawCommand {
-  return regl({
-    vert: SPHERE_VERTEX_SHADER,
-    frag: STATIC_FRAGMENT_SHADER,
-    attributes: {
-      aPosition: {
-        buffer: sphereBuffer,
-        stride: SPHERE_VERTEX_FLOATS * 4,
-        offset: 0,
-      },
-      aNormal: {
-        buffer: sphereBuffer,
-        stride: SPHERE_VERTEX_FLOATS * 4,
-        offset: 3 * 4,
-      },
-    },
-    uniforms: {
-      uViewProjection: regl.prop<ViewProjectionProps, 'viewProjection'>(
-        'viewProjection',
-      ),
-      uPosition: regl.prop<PlayerDrawProps, 'position'>('position'),
-      uColor: regl.prop<PlayerDrawProps, 'color'>('color'),
-      uLightDirection: LIGHT_DIRECTION,
-      uRadius: regl.prop<PlayerDrawProps, 'radius'>('radius'),
-      uAnimState: regl.prop<PlayerDrawProps, 'animState'>('animState'),
-      uAnimTime: regl.prop<PlayerDrawProps, 'animTime'>('animTime'),
-      uAnimScale: regl.prop<PlayerDrawProps, 'animScale'>('animScale'),
-    },
-    count: sphereVertexCount(),
-    primitive: 'triangles',
-    depth: { enable: true },
-  });
-}
+// SPHERE_VERTEX_SHADER and PLAYER_DRAW_PROPS are no longer used by the
+// humanoid renderer but kept for reference if needed in future.
 
 /** Creates the full Phase 1 arena renderer with Phase 2 combat effects. */
 export function createGameRenderer(
@@ -243,7 +175,6 @@ export function createGameRenderer(
   try {
     const arenaData = createArenaGeometry(arena);
     const gridData = createArenaGrid(arena);
-    const sphereData = createSphereGeometry();
     const staticBuffer = regl.buffer({
       data: arenaData,
       usage: 'static',
@@ -252,10 +183,13 @@ export function createGameRenderer(
       data: gridData,
       usage: 'static',
     });
+    // Sphere buffer retained for hit-effect flashes (cosmetic only).
+    const sphereData = createSphereGeometry();
     const sphereBuffer = regl.buffer({
       data: sphereData,
       usage: 'static',
     });
+    const humanoidRenderer = new HumanoidRenderer(regl);
 
     const drawArena: DrawCommand = regl({
       vert: STATIC_VERTEX_SHADER,
@@ -314,7 +248,7 @@ export function createGameRenderer(
       depth: { enable: true },
     });
 
-    const drawPlayer = createPlayerDraw(regl, sphereBuffer);
+    // HumanoidRenderer handles all player rendering (head, torso, arms, legs).
 
     // Combat cosmetic effects (railgun beams, nailgun projectiles, hit flashes).
     // These are client-side predictions only; the server decides outcomes.
@@ -531,46 +465,9 @@ export function createGameRenderer(
         drawArena(viewProjectionProps);
         drawGrid(viewProjectionProps);
         drawCalls = 2;
-        const animStateMap: Record<string, number> = {
-          idle: 0,
-          walking: 1,
-          jumping: 2,
-          falling: 3,
-          landing: 4,
-          dead: 5,
-          sleeping: 6,
-        };
         const animTimeSeconds = now() / 1000; // seconds for animation cycle
-        for (const player of frame.players) {
-          const animState = animStateMap[player.animationState] ?? 0;
-          // Animation scale per state: stretch vertically for jumping/falling,
-          // squash for landing/dead, normal for idle/walking/sleeping.
-          let animScale: [number, number, number] = [1, 1, 1];
-          if (
-            player.animationState === 'jumping' ||
-            player.animationState === 'falling'
-          ) {
-            animScale = [0.85, 1.25, 0.85];
-          } else if (player.animationState === 'landing') {
-            animScale = [1.15, 0.7, 1.15];
-          } else if (player.animationState === 'dead') {
-            animScale = [1.3, 0.4, 1.3];
-          }
-          // Sleeping players are drawn slightly smaller and at rest.
-          if (player.animationState === 'sleeping') {
-            animScale = [0.9, 0.9, 0.9];
-          }
-          drawPlayer({
-            viewProjection,
-            position: [player.position.x, player.position.y, player.position.z],
-            color: player.color,
-            radius: arena.playerRadius,
-            animState,
-            animTime: animTimeSeconds,
-            animScale,
-          });
-          drawCalls += 1;
-        }
+        humanoidRenderer.render(viewProjection, frame.players, animTimeSeconds);
+        drawCalls += humanoidRenderer.getDrawCalls();
 
         diagnostics.drawCalls = drawCalls;
         diagnostics.playerInstances = frame.players.length;
@@ -625,7 +522,7 @@ export function createGameRenderer(
         destroyed = true;
         staticBuffer.destroy();
         gridBuffer.destroy();
-        sphereBuffer.destroy();
+        humanoidRenderer.destroy();
         beamBuffer.destroy();
         regl.destroy();
       },

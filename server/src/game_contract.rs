@@ -48,6 +48,16 @@ pub enum LifecycleState {
     Sleeping,
 }
 
+/// Where a server-authoritative hitscan beam or projectile struck a player:
+/// head or body. The client never decides this; it is computed on the server
+/// from the separate head and body hitboxes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HitLocation {
+    Head,
+    Body,
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PlayerState {
     pub id: PlayerId,
@@ -178,11 +188,39 @@ impl Default for MovementConfig {
     }
 }
 
+/// Separate head and body hitbox dimensions, configurable via the simulation
+/// config. Hitboxes are separate from the visible character geometry; they
+/// drive all server-authoritative hit registration.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HitboxConfig {
+    /// Head hitbox radius in metres, centred above the torso.
+    pub head_radius_m: f32,
+    /// Body hitbox radius in metres, centred on the torso.
+    pub body_radius_m: f32,
+    /// Vertical offset from the player's feet position to the head hitbox centre
+    /// (up axis +Y).
+    pub head_offset_y_m: f32,
+    /// Vertical offset from the player's feet position to the body hitbox centre.
+    pub body_offset_y_m: f32,
+}
+
+impl Default for HitboxConfig {
+    fn default() -> Self {
+        Self {
+            head_radius_m: HITBOX_HEAD_RADIUS_M,
+            body_radius_m: HITBOX_BODY_RADIUS_M,
+            head_offset_y_m: HITBOX_HEAD_OFFSET_Y_M,
+            body_offset_y_m: HITBOX_BODY_OFFSET_Y_M,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SimulationConfig {
     pub timestep_seconds: f32,
     pub arena: ArenaConfig,
     pub movement: MovementConfig,
+    pub hitbox: HitboxConfig,
 }
 
 impl Default for SimulationConfig {
@@ -191,6 +229,7 @@ impl Default for SimulationConfig {
             timestep_seconds: 1.0 / DEFAULT_TICK_RATE_HZ as f32,
             arena: ArenaConfig::default(),
             movement: MovementConfig::default(),
+            hitbox: HitboxConfig::default(),
         }
     }
 }
@@ -456,6 +495,8 @@ pub struct DamageEvent {
     pub remaining_health: i32,
     pub knockback: Vec3,
     pub server_tick: u64,
+    /// Which hitbox was struck: head or body. Server-authoritative.
+    pub hit_location: HitLocation,
 }
 
 /** Server → client: player death. */
@@ -530,6 +571,9 @@ pub const RAILGUN_DAMAGE: i32 = 100;
 
 /** Nailgun damage per hit. */
 pub const NAILGUN_DAMAGE: i32 = 5;
+
+/** Nailgun headshot damage in HP (a body hit is `NAILGUN_DAMAGE` = 5 HP). */
+pub const NAILGUN_HEADSHOT_DAMAGE: i32 = 30;
 
 /** Default health at spawn/respawn. */
 pub const DEFAULT_HEALTH: i32 = 100;

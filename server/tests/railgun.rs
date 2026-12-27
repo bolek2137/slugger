@@ -4,28 +4,49 @@
 //! fire validation, knockback and duplicate-command protection.
 
 use slugger_server::game_contract::{
-    ArenaConfig, FireCommand, PlayerId, Vec3, WeaponId, RAILGUN_DAMAGE,
+    ArenaConfig, FireCommand, HitLocation, HitboxConfig, PlayerId, Vec3, WeaponId, RAILGUN_DAMAGE,
 };
-use slugger_server::sim::hitscan::{trace_beam, SphereTarget};
+use slugger_server::sim::hitbox::{Hitbox, PlayerHitboxes};
+use slugger_server::sim::hitscan::{trace_beam, PlayerHitboxTarget};
 use slugger_server::sim::railgun::{Railgun, RailgunError};
 use slugger_server::sim::weapon::{WeaponError, WeaponInventory};
-
-const PLAYER_RADIUS: f32 = 0.75;
 
 fn arena() -> ArenaConfig {
     ArenaConfig::default()
 }
 
-fn target(id: u64, x: f32, y: f32, z: f32) -> SphereTarget {
-    SphereTarget {
+fn hitbox_config() -> HitboxConfig {
+    HitboxConfig::default()
+}
+
+fn target(id: u64, x: f32, y: f32, z: f32) -> PlayerHitboxTarget {
+    let config = hitbox_config();
+    PlayerHitboxTarget {
         id: PlayerId(id),
-        position: Vec3::new(x, y, z),
-        radius: PLAYER_RADIUS,
+        head: Hitbox {
+            position: Vec3::new(x, y + config.head_offset_y_m, z),
+            radius: config.head_radius_m,
+        },
+        body: Hitbox {
+            position: Vec3::new(x, y + config.body_offset_y_m, z),
+            radius: config.body_radius_m,
+        },
     }
 }
 
-fn railgun_player(id: u64, x: f32, y: f32, z: f32, health: i32) -> (PlayerId, Vec3, i32) {
-    (PlayerId(id), Vec3::new(x, y, z), health)
+fn railgun_player(id: u64, x: f32, y: f32, z: f32, health: i32) -> (PlayerId, PlayerHitboxes, i32) {
+    let config = hitbox_config();
+    let hitboxes = PlayerHitboxes {
+        head: Hitbox {
+            position: Vec3::new(x, y + config.head_offset_y_m, z),
+            radius: config.head_radius_m,
+        },
+        body: Hitbox {
+            position: Vec3::new(x, y + config.body_offset_y_m, z),
+            radius: config.body_radius_m,
+        },
+    };
+    (PlayerId(id), hitboxes, health)
 }
 
 fn fire_cmd(sequence: u64, aim: Vec3, view_tick: u64) -> FireCommand {
@@ -38,36 +59,63 @@ fn fire_cmd(sequence: u64, aim: Vec3, view_tick: u64) -> FireCommand {
 }
 
 #[test]
-fn hitscan_hits_player_in_front() {
-    let origin = Vec3::new(0.0, PLAYER_RADIUS, 0.0);
+fn hitscan_hits_player_body_in_front() {
+    let origin = Vec3::new(0.0, 0.90, 0.0);
     let direction = Vec3::new(1.0, 0.0, 0.0);
-    let targets = vec![target(2, 5.0, PLAYER_RADIUS, 0.0)];
+    // Target feet at y=0.0, body hitbox centre at y=0.90.
+    let targets = vec![target(2, 5.0, 0.0, 0.0)];
     let result = trace_beam(origin, direction, &targets, &arena(), PlayerId(1));
 
     assert!(result.hit);
     assert_eq!(result.target_id, Some(PlayerId(2)));
+    assert_eq!(result.hit_location, Some(HitLocation::Body));
     assert!(!result.wall_blocked);
 }
 
 #[test]
-fn hitscan_misses_when_player_off_path() {
-    let origin = Vec3::new(0.0, PLAYER_RADIUS, 0.0);
+fn hitscan_hits_player_head_when_aimed_at_head() {
+    let origin = Vec3::new(0.0, 1.45, 0.0);
     let direction = Vec3::new(1.0, 0.0, 0.0);
-    let targets = vec![target(2, 0.0, PLAYER_RADIUS, 30.0)];
+    // Target feet at y=0.0, head hitbox centre at y=1.45.
+    let targets = vec![target(2, 5.0, 0.0, 0.0)];
+    let result = trace_beam(origin, direction, &targets, &arena(), PlayerId(1));
+
+    assert!(result.hit);
+    assert_eq!(result.target_id, Some(PlayerId(2)));
+    assert_eq!(result.hit_location, Some(HitLocation::Head));
+    assert!(!result.wall_blocked);
+}
+
+#[test]
+fn head_takes_priority_over_body() {
+    let origin = Vec3::new(0.0, 1.45, 0.0);
+    let direction = Vec3::new(1.0, 0.0, 0.0);
+    // Aim at head height; ray passes through both head and body hitboxes.
+    let targets = vec![target(2, 5.0, 0.0, 0.0)];
+    let result = trace_beam(origin, direction, &targets, &arena(), PlayerId(1));
+
+    assert!(result.hit);
+    assert_eq!(result.target_id, Some(PlayerId(2)));
+    assert_eq!(result.hit_location, Some(HitLocation::Head));
+}
+
+#[test]
+fn hitscan_misses_when_player_off_path() {
+    let origin = Vec3::new(0.0, 0.90, 0.0);
+    let direction = Vec3::new(1.0, 0.0, 0.0);
+    let targets = vec![target(2, 0.0, 0.0, 30.0)];
     let result = trace_beam(origin, direction, &targets, &arena(), PlayerId(1));
 
     assert!(!result.hit);
+    assert_eq!(result.hit_location, None);
     assert!(result.wall_blocked);
 }
 
 #[test]
 fn hitscan_excludes_shooter() {
-    let origin = Vec3::new(0.0, PLAYER_RADIUS, 0.0);
+    let origin = Vec3::new(0.0, 0.90, 0.0);
     let direction = Vec3::new(1.0, 0.0, 0.0);
-    let targets = vec![
-        target(1, 0.0, PLAYER_RADIUS, 0.0),
-        target(2, 6.0, PLAYER_RADIUS, 0.0),
-    ];
+    let targets = vec![target(1, 0.0, 0.0, 0.0), target(2, 6.0, 0.0, 0.0)];
     let result = trace_beam(origin, direction, &targets, &arena(), PlayerId(1));
 
     assert!(result.hit);
@@ -76,12 +124,9 @@ fn hitscan_excludes_shooter() {
 
 #[test]
 fn hitscan_closest_player_wins() {
-    let origin = Vec3::new(0.0, PLAYER_RADIUS, 0.0);
+    let origin = Vec3::new(0.0, 0.90, 0.0);
     let direction = Vec3::new(1.0, 0.0, 0.0);
-    let targets = vec![
-        target(3, 12.0, PLAYER_RADIUS, 0.0),
-        target(2, 6.0, PLAYER_RADIUS, 0.0),
-    ];
+    let targets = vec![target(3, 12.0, 0.0, 0.0), target(2, 6.0, 0.0, 0.0)];
     let result = trace_beam(origin, direction, &targets, &arena(), PlayerId(1));
 
     assert!(result.hit);
@@ -90,12 +135,13 @@ fn hitscan_closest_player_wins() {
 
 #[test]
 fn hitscan_wall_blocks_beyond_arena() {
-    let origin = Vec3::new(0.0, PLAYER_RADIUS, 0.0);
+    let origin = Vec3::new(0.0, 0.90, 0.0);
     let direction = Vec3::new(1.0, 0.0, 0.0);
-    let targets = vec![target(2, 100.0, PLAYER_RADIUS, 0.0)];
+    let targets = vec![target(2, 100.0, 0.0, 0.0)];
     let result = trace_beam(origin, direction, &targets, &arena(), PlayerId(1));
 
     assert!(!result.hit);
+    assert_eq!(result.hit_location, None);
     assert!(result.wall_blocked);
 }
 
@@ -119,14 +165,16 @@ fn railgun_charge_timing() {
 }
 
 #[test]
-fn railgun_fire_hit_and_damage() {
+fn railgun_fire_hit_and_damage_body() {
     let mut railgun = Railgun::with_defaults();
     let mut state = slugger_server::game_contract::WeaponState {
         selected: WeaponId::Railgun,
         railgun_charge_start_tick: Some(0),
     };
-    let shooter = Vec3::new(0.0, 0.75, 0.0);
-    let others = vec![railgun_player(2, 10.0, 0.75, 0.0, 100)];
+    // Shooter at body-hitbox height (y = 0.90).
+    let shooter = Vec3::new(0.0, 0.90, 0.0);
+    // Target feet on floor (y = 0.0); body hitbox centre at y = 0.90.
+    let others = vec![railgun_player(2, 10.0, 0.0, 0.0, 100)];
 
     let result = railgun
         .fire(
@@ -145,8 +193,41 @@ fn railgun_fire_hit_and_damage() {
     let event = result.damage_event.unwrap();
     assert_eq!(event.damage, RAILGUN_DAMAGE);
     assert_eq!(event.remaining_health, 0);
+    assert_eq!(event.hit_location, HitLocation::Body);
     assert!((result.knockback.x - 8.0).abs() < 1e-3);
     assert!(state.railgun_charge_start_tick.is_none());
+}
+
+#[test]
+fn railgun_fire_hit_records_headshot() {
+    let mut railgun = Railgun::with_defaults();
+    let mut state = slugger_server::game_contract::WeaponState {
+        selected: WeaponId::Railgun,
+        railgun_charge_start_tick: Some(0),
+    };
+    // Shooter at head-hitbox height (y = 1.45).
+    let shooter = Vec3::new(0.0, 1.45, 0.0);
+    // Target feet on floor (y = 0.0); head hitbox centre at y = 1.45.
+    let others = vec![railgun_player(2, 10.0, 0.0, 0.0, 100)];
+
+    let result = railgun
+        .fire(
+            &mut state,
+            shooter,
+            PlayerId(1),
+            &others,
+            &arena(),
+            &fire_cmd(1, Vec3::new(1.0, 0.0, 0.0), 100),
+            300,
+        )
+        .unwrap();
+
+    assert!(result.shot_result.hit);
+    assert_eq!(result.shot_result.target_id, Some(PlayerId(2)));
+    let event = result.damage_event.unwrap();
+    assert_eq!(event.hit_location, HitLocation::Head);
+    assert_eq!(event.damage, RAILGUN_DAMAGE);
+    assert_eq!(event.remaining_health, 0);
 }
 
 #[test]
@@ -156,8 +237,8 @@ fn railgun_duplicate_sequence_rejected() {
         selected: WeaponId::Railgun,
         railgun_charge_start_tick: Some(0),
     };
-    let shooter = Vec3::new(0.0, 0.75, 0.0);
-    let others = vec![railgun_player(2, 10.0, 0.75, 0.0, 100)];
+    let shooter = Vec3::new(0.0, 0.90, 0.0);
+    let others = vec![railgun_player(2, 10.0, 0.0, 0.0, 100)];
 
     railgun
         .fire(
@@ -198,7 +279,7 @@ fn railgun_charge_not_complete_rejected() {
         selected: WeaponId::Railgun,
         railgun_charge_start_tick: Some(100),
     };
-    let shooter = Vec3::new(0.0, 0.75, 0.0);
+    let shooter = Vec3::new(0.0, 0.90, 0.0);
 
     let err = railgun
         .fire(

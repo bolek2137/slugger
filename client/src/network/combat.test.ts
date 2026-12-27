@@ -189,6 +189,7 @@ describe('combat network', () => {
       remainingHealth: 0,
       knockback: { x: 0, y: 0, z: 0 },
       serverTick: 11,
+      hitLocation: 'body',
     };
     const deathEvent: DeathEvent = {
       type: 'deathEvent',

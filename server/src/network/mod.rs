@@ -16,8 +16,8 @@ pub use session::SessionConfig;
 use world::WorldConfig;
 
 use crate::game_contract::{
-    ArenaConfig, SimulationApi, SimulationConfig, DEFAULT_LISTEN_ADDR, DEFAULT_MAX_CATCH_UP_STEPS,
-    DEFAULT_SNAPSHOT_RATE_HZ, DEFAULT_TICK_RATE_HZ,
+    ArenaConfig, HitboxConfig, SimulationApi, SimulationConfig, DEFAULT_LISTEN_ADDR,
+    DEFAULT_MAX_CATCH_UP_STEPS, DEFAULT_SNAPSHOT_RATE_HZ, DEFAULT_TICK_RATE_HZ,
 };
 use crate::version;
 use std::future::Future;
@@ -140,6 +140,7 @@ impl ServerConfig {
             timestep_seconds: 1.0 / self.tick_rate_hz as f32,
             arena: ArenaConfig::default(),
             movement: Default::default(),
+            hitbox: HitboxConfig::default(),
         }
     }
 

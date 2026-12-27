@@ -52,17 +52,18 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 | WEAPON-002 | ✅ Integrated | 25a2267 | work/weapon-002-nailgun |
 | NETWORK-002 | ✅ Integrated | ad5e20f | work/network-002-combat |
 | CLIENT-002 | ✅ Integrated | 240b568 | work/client-002-combat-ui |
-| CHARACTER-001 | ⚠️ Blocked | — | work/renderer-002-character |
+| CHARACTER-001 | ✅ Integrated | — | work/renderer-002-character |
 | PROJECTILE-001 | ⚠️ Blocked | — | work/server-002-projectile |
 | AUDIO-001 | ⏳ Waiting | — | work/client-003-audio |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
 
-- **Status:** ⚠️ Blocked by provider HTTP 429 rate limits. Task spec and worktree ready; subagent cannot run.
+- **Status:** ✅ Implemented, compiled, unit-tested, integration-tested
 - **Task spec:** `docs/tasks/CHARACTER-001.md`
-- **Worktree:** `/home/aiagent/slugger-character` (branch `work/renderer-002-character`, base `4e6a098`)
+- **Worktree:** `/home/aiagent/slugger-character` (branch `work/renderer-002-character`, base `63389dd`)
 - **Dependencies:** RENDERER-001, SIMULATION-001 (both complete).
-- **Subagent sessions attempted:** ses_d4ab5b4e4ffeQ1pxfoXH3I7EM7 (429), ses_d4ab0f391ffeWLXNhbRGBv6sN7 (429)
+- **Checks:** `cargo test` 230+ pass, `cargo clippy --all-targets -D warnings` PASS, `cargo fmt --check` PASS, `cargo build --release` PASS; `npm test` 57 pass, `format:check` PASS, `lint` PASS, `build` PASS; `./scripts/check.sh` 11/11 PASS.
+- **Key changes:** Server: `HitLocation` enum, `HitboxConfig` (configurable via `constants.rs`), `compute_player_hitboxes()`, head/body hitscan tracing with `hit_location`, railgun headshot hit_location, nailgun headshot (30 HP) / body (5 HP) damage differentiation, sleeping/dead players have no hitboxes. Client: `hitLocation` on `DamageEvent`, `NAILGUN_HEADSHOT_DAMAGE` constant, `HumanoidRenderer` (head/torso/arms/legs as blocks), `PlayerColor` stable per ID, sleeping players not rendered.
 
 ### PROJECTILE-001 — Server-Authoritative Projectile System with Swept Collision
 

@@ -329,6 +329,8 @@ export interface DamageEvent {
   remainingHealth: number;
   knockback: Vec3;
   serverTick: number;
+  /** Which hitbox was struck: head or body. Server-authoritative. */
+  hitLocation: 'head' | 'body';
 }
 
 /** Server → client: player death. */
@@ -391,6 +393,9 @@ export const RAILGUN_DAMAGE = 100;
 
 /** Nailgun damage per hit. */
 export const NAILGUN_DAMAGE = 5;
+
+/** Nailgun headshot damage in HP (a body hit is `NAILGUN_DAMAGE` = 5 HP). */
+export const NAILGUN_HEADSHOT_DAMAGE = 30;
 
 /** Maximum sleeping duration in milliseconds (5 seconds). */
 export const SLEEPING_MAX_MS = 5000;

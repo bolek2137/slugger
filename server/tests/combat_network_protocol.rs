@@ -2,7 +2,7 @@
 //! fire-command message serialization, validation, and duplicate-command
 //! suppression.
 
-use slugger_server::game_contract::{PlayerId, Vec3, WeaponId};
+use slugger_server::game_contract::{HitLocation, PlayerId, Vec3, WeaponId};
 use slugger_server::network::combat::FireCommandDedup;
 use slugger_server::protocol::{
     decode_client_message, validate_fire_command, ClientMessage, DamageEventMessage,
@@ -103,10 +103,12 @@ fn serializes_server_combat_events() {
         remaining_health: 150, // health is a number, supports values above 100
         knockback: Vec3::new(1.0, 0.0, 0.0),
         server_tick: 120,
+        hit_location: HitLocation::Body,
     })
     .encode()
     .unwrap();
-    assert!(damage.contains(r#""type":"damageEvent","eventId":1,"attackerId":1,"targetId":2,"damage":100,"remainingHealth":150,"knockback":{"x":1.0,"y":0.0,"z":0.0},"serverTick":120"#));
+    assert!(damage
+        .contains(r#""type":"damageEvent","eventId":1,"attackerId":1,"targetId":2,"damage":100,"remainingHealth":150,"knockback":{"x":1.0,"y":0.0,"z":0.0},"serverTick":120,"hitLocation":"body""#));
 
     let death = ServerMessage::DeathEvent(DeathEventMessage {
         player_id: 2,
