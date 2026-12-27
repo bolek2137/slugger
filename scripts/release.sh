@@ -159,6 +159,7 @@ log "running ./scripts/check.sh"
 # path so remote users load the current game build.
 log "deploying client to slugger project root"
 cp client/dist/index.html index.html
+rm -rf assets
 cp -r client/dist/assets assets/
 
 # Render and reload the blaze-server nginx config so /slugger/ and /assets/

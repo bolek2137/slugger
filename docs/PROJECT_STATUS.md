@@ -23,7 +23,8 @@
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
-| 0.2.0 | ✅ Released to `origin/main` | 98d49e4 | main | Version bumped 0.1.0 → 0.2.0 via `scripts/release.sh --ship`; all 11 `check.sh` stages passed; client/server version parity verified. Production deployment to blaze.pl/slugger is pending owner-provided deployment procedure (see `docs/DEPLOYMENT.md`). |
+| 0.3.0 | ✅ Released to `origin/main` | 498d3a1 | main | Version bumped 0.2.0 → 0.3.0 via `scripts/release.sh --ship`; all 11 `check.sh` stages passed; client deployed to `https://blaze.pl/slugger/` via integrated release.sh deploy step (copies client/dist to slugger root, renders + reloads nginx); client/server version parity verified. |
+| 0.2.0 | ✅ Released to `origin/main` | 98d49e4 | main | Version bumped 0.1.0 → 0.2.0 via `scripts/release.sh --ship`; all 11 `check.sh` stages passed; client deployed to `https://blaze.pl/slugger/` (manual deploy, later automated in release.sh); client/server version parity verified. |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
 
