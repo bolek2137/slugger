@@ -287,7 +287,7 @@ export function createGameRenderer(
         },
       },
       count: regl.prop<{ count: number }, 'count'>('count'),
-      primitive: 'lines',
+      primitive: 'triangles',
       depth: { enable: false },
     });
 
@@ -356,31 +356,89 @@ export function createGameRenderer(
         if (alpha <= 0) {
           continue;
         }
-        beamBuffer({
-          data: new Float32Array([
-            beam.start[0],
-            beam.start[1],
-            beam.start[2],
-            beam.end[0],
-            beam.end[1],
-            beam.end[2],
-          ]),
-        });
-        // Subtle outer glow pass.
-        drawBeam({
-          viewProjection,
-          uColor: [0.45, 0.9, 1.0],
-          uAlpha: alpha * 0.25,
-          count: 2,
-        });
-        // Bright core pass.
-        drawBeam({
-          viewProjection,
-          uColor: [0.9, 1.0, 1.0],
-          uAlpha: alpha,
-          count: 2,
-        });
-        drawCalls += 2;
+        const sx = beam.start[0];
+        const sy = beam.start[1];
+        const sz = beam.start[2];
+        const ex = beam.end[0];
+        const ey = beam.end[1];
+        const ez = beam.end[2];
+        let dx = ex - sx;
+        let dy = ey - sy;
+        let dz = ez - sz;
+        const len = Math.hypot(dx, dy, dz) || 1;
+        dx /= len;
+        dy /= len;
+        dz /= len;
+        // Perpendicular for beam thickness.
+        let px = -dz;
+        let py = 0;
+        let pz = dx;
+        let plen = Math.hypot(px, py, pz);
+        if (plen < 1e-4) {
+          px = 1;
+          py = 0;
+          pz = 0;
+          plen = 1;
+        }
+        px /= plen;
+        py /= plen;
+        pz /= plen;
+
+        // Second perpendicular (cross dir x perp) for a cross-shaped beam visible from any angle.
+        let qx = dy * pz - dz * py;
+        let qy = dz * px - dx * pz;
+        let qz = dx * py - dy * px;
+        const qlen = Math.hypot(qx, qy, qz) || 1;
+        qx /= qlen;
+        qy /= qlen;
+        qz /= qlen;
+
+        const makeQuad = (
+          halfWidth: number,
+          ax: number,
+          ay: number,
+          az: number,
+        ): Float32Array => {
+          const ox = ax * halfWidth;
+          const oy = ay * halfWidth;
+          const oz = az * halfWidth;
+          return new Float32Array([
+            sx - ox,
+            sy - oy,
+            sz - oz,
+            sx + ox,
+            sy + oy,
+            sz + oz,
+            ex + ox,
+            ey + oy,
+            ez + oz,
+            sx - ox,
+            sy - oy,
+            sz - oz,
+            ex + ox,
+            ey + oy,
+            ez + oz,
+            ex - ox,
+            ey - oy,
+            ez - oz,
+          ]);
+        };
+
+        const drawPass = (
+          halfWidth: number,
+          color: [number, number, number],
+          a: number,
+        ): void => {
+          beamBuffer({ data: makeQuad(halfWidth, px, py, pz) });
+          drawBeam({ viewProjection, uColor: color, uAlpha: a, count: 6 });
+          beamBuffer({ data: makeQuad(halfWidth, qx, qy, qz) });
+          drawBeam({ viewProjection, uColor: color, uAlpha: a, count: 6 });
+          drawCalls += 2;
+        };
+
+        // Outer blue glow (thicker) + bright blue core.
+        drawPass(0.14, [0.1, 0.35, 1.0], alpha * 0.22);
+        drawPass(0.04, [0.55, 0.9, 1.0], alpha * 0.95);
       }
 
       // --- Nailgun projectiles (spheres) ---
