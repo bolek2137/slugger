@@ -9,6 +9,7 @@
 | PROJECTILE-001 | ✅ Integrated | 6b4f92f | work/server-002-projectile |
 | PROJECTILE-HITBOX-001 | ✅ Integrated | e979014 | work/server-005-projectile-hitbox |
 | AUDIO-001 | ✅ Integrated | 146e8cc | work/client-003-audio |
+| PLAYTEST-001 | 🔄 Running | — | work/test-003-playtest |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
 

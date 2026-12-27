@@ -301,6 +301,11 @@ impl Simulation {
         self.players.get(&id).map(|player| &player.state)
     }
 
+    /// Returns a mutable player state by ID.
+    pub fn player_mut(&mut self, id: PlayerId) -> Option<&mut PlayerState> {
+        self.players.get_mut(&id).map(|player| &mut player.state)
+    }
+
     /// Returns all active players sorted by ascending ID at the current tick.
     pub fn snapshot(&self) -> SimulationSnapshot {
         SimulationSnapshot {

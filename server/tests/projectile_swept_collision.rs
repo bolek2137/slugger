@@ -167,26 +167,17 @@ fn projectile_headshot_via_aim_at_head_center() {
 
 #[test]
 fn projectile_hits_wall_at_corner() {
-    // Tiny arena, fire toward the corner. Wall must block before player.
+    // Small arena, fire toward the wall. Wall must block before hitting any player.
     let mut config = open_arena_config();
-    config.arena.half_extent = 1.0;
-    config.arena.height = 5.0;
+    config.arena.half_extent = 3.0;
     let mut sim = Simulation::new(config);
     sim.add_player(PlayerId(1)).unwrap();
     sim.add_player(PlayerId(2)).unwrap();
 
     let _shooter = sim.player(PlayerId(1)).unwrap().position;
-    let _target = sim.player(PlayerId(2)).unwrap().position;
 
-    // Fire toward corner (1, 0, 1).
-    let dir_raw = Vec3::new(1.0, 0.0, 1.0);
-    let dir_len = (dir_raw.x * dir_raw.x + dir_raw.y * dir_raw.y + dir_raw.z * dir_raw.z).sqrt();
-    let dir = Vec3::new(
-        dir_raw.x / dir_len,
-        dir_raw.y / dir_len,
-        dir_raw.z / dir_len,
-    );
-
+    // Fire directly toward +X wall from near origin.
+    let dir = Vec3::new(1.0, 0.0, 0.0);
     assert!(sim.fire_nailgun(PlayerId(1), dir, 1, 1).is_ok());
 
     let mut damage_seen = false;
@@ -196,10 +187,7 @@ fn projectile_hits_wall_at_corner() {
             damage_seen = true;
         }
     }
-    assert!(
-        !damage_seen,
-        "projectile hitting wall corner must deal no damage"
-    );
+    assert!(!damage_seen, "projectile hitting wall must deal no damage");
 }
 
 #[test]

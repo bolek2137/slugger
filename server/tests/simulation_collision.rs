@@ -188,6 +188,11 @@ fn floor_contact_stops_downward_motion_without_bounce_and_marks_grounded() {
     simulation.add_player(PlayerId(1)).unwrap();
 
     let radius = simulation.config().arena.player_radius;
+    // Spawn player above the floor so they fall and land.
+    let start_height = radius + 5.0;
+    let player = simulation.player_mut(PlayerId(1)).unwrap();
+    player.position.y = start_height;
+
     let mut landed = false;
     for _ in 0..600 {
         let before = simulation.player(PlayerId(1)).unwrap().clone();

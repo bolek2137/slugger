@@ -38,12 +38,11 @@ pub(crate) fn spawn_for(ordinal: u64, config: &SimulationConfig) -> Spawn {
     let spawn_radius = (radial_step * (ordinal as f32).sqrt()).min(max_spawn_radius);
 
     let floor_y = radius;
-    let ceiling_y = (arena.height - radius).max(floor_y);
-    let spawn_y = if ceiling_y > floor_y {
-        (floor_y + ceiling_y) * 0.5
-    } else {
-        floor_y
-    };
+    let _ceiling_y = (arena.height - radius).max(floor_y);
+    // Spawn on the floor, not mid-air. Spawning at mid-height causes players
+    // to fall through the air on join, which corrupts jump-height measurement
+    // and prevents immediate jumping (players are airborne, not grounded).
+    let spawn_y = floor_y;
 
     let horizontal_speed = movement
         .spawn_horizontal_speed
