@@ -230,9 +230,9 @@ impl Simulation {
 
         self.tick = self.tick.wrapping_add(1);
 
-        // Players who died this tick automatically respawn at a valid spawn
-        // point with exactly DEFAULT_HEALTH.
-        self.respawn_dead_players(self.tick);
+        // Players who died this tick transition to Sleeping. Sleeping players
+        // whose maximum sleeping duration has elapsed auto-respawn.
+        self.process_lifecycle(self.tick);
 
         // Health pickup spawning, collection and despawn.
         self.update_pickups(self.tick);
@@ -347,33 +347,6 @@ impl Simulation {
         Ok(None)
     }
 
-    /// Respawns a dead player at the next valid spawn point with exactly
-    /// [`DEFAULT_HEALTH`](crate::game_contract::DEFAULT_HEALTH). Returns a
-    /// [`RespawnEvent`].
-    pub fn respawn_player(
-        &mut self,
-        id: PlayerId,
-        tick: u64,
-    ) -> Result<RespawnEvent, SimulationError> {
-        let player = self
-            .players
-            .get_mut(&id)
-            .ok_or(SimulationError::PlayerNotFound(id))?;
-
-        if player.state.lifecycle != LifecycleState::Dead {
-            return Err(SimulationError::PlayerNotFound(id));
-        }
-
-        let spawn = lifecycle::spawn_for_player(self.next_spawn_ordinal, &self.config);
-        self.next_spawn_ordinal = self.next_spawn_ordinal.wrapping_add(1);
-        lifecycle::respawn(&mut player.state, &spawn);
-
-        Ok(RespawnEvent {
-            player_id: id,
-            server_tick: tick,
-        })
-    }
-
     /// Fires the railgun for `player_id` with the given aim direction at the
     /// given tick and sequence. Returns a [`ShotResult`] indicating whether
     /// the shot hit, the target if any, and the server tick. Rejects if the
@@ -449,19 +422,79 @@ impl Simulation {
         std::mem::take(&mut self.pending_damage_events)
     }
 
-    /// Automatically respawns every dead player, returning their respawn
-    /// events. Called at the end of each tick.
-    pub fn respawn_dead_players(&mut self, tick: u64) -> Vec<RespawnEvent> {
+    /// Processes the player lifecycle at the end of each tick:
+    ///
+    /// - Dead players transition to `Sleeping`, recording `sleeping_start_tick`.
+    /// - Sleeping players whose maximum sleeping duration (`SLEEPING_MAX_MS`)
+    ///   has elapsed auto-respawn at a valid spawn point.
+    ///
+    /// Returns any respawn events. Called at the end of each tick.
+    pub fn process_lifecycle(&mut self, tick: u64) -> Vec<RespawnEvent> {
+        let sleeping_ticks = crate::game_contract::SLEEPING_MAX_MS
+            * u64::from(crate::game_contract::DEFAULT_TICK_RATE_HZ)
+            / 1000;
+
+        // Dead -> Sleeping: mark all dead players as sleeping this tick.
         let dead: Vec<PlayerId> = self
             .players
             .iter()
-            .filter(|(_, record)| lifecycle::should_respawn(&record.state))
+            .filter(|(_, record)| record.state.lifecycle == LifecycleState::Dead)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in dead {
+            if let Some(player) = self.players.get_mut(&id) {
+                player.state.lifecycle = LifecycleState::Sleeping;
+                player.state.sleeping_start_tick = Some(tick);
+            }
+        }
+
+        // Sleeping -> auto-respawn after the maximum sleeping duration.
+        let ready: Vec<PlayerId> = self
+            .players
+            .iter()
+            .filter(|(_, record)| {
+                record.state.lifecycle == LifecycleState::Sleeping
+                    && record
+                        .state
+                        .sleeping_start_tick
+                        .is_some_and(|start| tick.saturating_sub(start) >= sleeping_ticks)
+            })
             .map(|(id, _)| *id)
             .collect();
 
-        dead.into_iter()
+        ready
+            .into_iter()
             .filter_map(|id| self.respawn_player(id, tick).ok())
             .collect()
+    }
+
+    /// Respawns a dead or sleeping player at the next valid spawn point with
+    /// exactly [`DEFAULT_HEALTH`](crate::game_contract::DEFAULT_HEALTH).
+    /// Returns a [`RespawnEvent`].
+    pub fn respawn_player(
+        &mut self,
+        id: PlayerId,
+        tick: u64,
+    ) -> Result<RespawnEvent, SimulationError> {
+        let player = self
+            .players
+            .get_mut(&id)
+            .ok_or(SimulationError::PlayerNotFound(id))?;
+
+        if player.state.lifecycle != LifecycleState::Dead
+            && player.state.lifecycle != LifecycleState::Sleeping
+        {
+            return Err(SimulationError::PlayerNotFound(id));
+        }
+
+        let spawn = lifecycle::spawn_for_player(self.next_spawn_ordinal, &self.config);
+        self.next_spawn_ordinal = self.next_spawn_ordinal.wrapping_add(1);
+        lifecycle::respawn(&mut player.state, &spawn);
+
+        Ok(RespawnEvent {
+            player_id: id,
+            server_tick: tick,
+        })
     }
 
     /// Runs health pickup spawning, collection and despawn for this tick,
@@ -576,9 +609,82 @@ impl SimulationApi for Simulation {
     fn snapshot(&self) -> SimulationSnapshot {
         Simulation::snapshot(self)
     }
+
+    fn respawn_player(&mut self, id: PlayerId, tick: u64) -> Result<RespawnEvent, SimulationError> {
+        Simulation::respawn_player(self, id, tick)
+    }
 }
 
 fn validate_input(state: InputState) -> Result<(), SimulationError> {
     InputState::try_new(state.move_x(), state.move_z())?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game_contract::{PlayerId, SimulationConfig};
+
+    fn simulation_with_player() -> (Simulation, PlayerId) {
+        let mut sim = Simulation::new(SimulationConfig::default());
+        sim.add_player(PlayerId(1)).unwrap();
+        (sim, PlayerId(1))
+    }
+
+    #[test]
+    fn dead_player_transitions_to_sleeping_after_death_tick() {
+        let (mut sim, id) = simulation_with_player();
+        sim.apply_damage(id, 100, 0).unwrap();
+        assert_eq!(sim.player(id).unwrap().lifecycle, LifecycleState::Dead);
+        // End of tick: dead -> sleeping.
+        sim.process_lifecycle(0);
+        assert_eq!(sim.player(id).unwrap().lifecycle, LifecycleState::Sleeping);
+        assert!(sim.player(id).unwrap().sleeping_start_tick.is_some());
+    }
+
+    #[test]
+    fn sleeping_player_auto_respawns_after_max_sleeping_duration() {
+        let (mut sim, id) = simulation_with_player();
+        sim.apply_damage(id, 100, 0).unwrap();
+        sim.process_lifecycle(0);
+        assert_eq!(sim.player(id).unwrap().lifecycle, LifecycleState::Sleeping);
+
+        // Not yet ready to respawn (less than SLEEPING_TICKS elapsed).
+        let events_before = sim.process_lifecycle(1);
+        assert!(events_before.is_empty());
+        assert_eq!(sim.player(id).unwrap().lifecycle, LifecycleState::Sleeping);
+
+        // Advance past the maximum sleeping duration: auto-respawn.
+        let sleeping_ticks = crate::game_contract::SLEEPING_MAX_MS
+            * u64::from(crate::game_contract::DEFAULT_TICK_RATE_HZ)
+            / 1000;
+        let events_after = sim.process_lifecycle(sleeping_ticks);
+        assert_eq!(events_after.len(), 1);
+        assert_eq!(events_after[0].player_id, id);
+        assert_eq!(sim.player(id).unwrap().lifecycle, LifecycleState::Active);
+        assert_eq!(
+            sim.player(id).unwrap().health,
+            crate::game_contract::DEFAULT_HEALTH
+        );
+    }
+
+    #[test]
+    fn respawn_player_accepts_sleeping() {
+        let (mut sim, id) = simulation_with_player();
+        sim.apply_damage(id, 100, 0).unwrap();
+        sim.process_lifecycle(0);
+        assert_eq!(sim.player(id).unwrap().lifecycle, LifecycleState::Sleeping);
+
+        let event = sim.respawn_player(id, 10).unwrap();
+        assert_eq!(event.player_id, id);
+        assert_eq!(sim.player(id).unwrap().lifecycle, LifecycleState::Active);
+    }
+
+    #[test]
+    fn respawn_player_rejects_active_player() {
+        let (mut sim, id) = simulation_with_player();
+        // Player is active, not dead or sleeping.
+        let result = sim.respawn_player(id, 0);
+        assert!(result.is_err());
+    }
 }

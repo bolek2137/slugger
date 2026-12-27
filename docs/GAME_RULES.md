@@ -8,8 +8,9 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Players walk on the arena floor using conventional WASD ground movement.
 - WASD accelerates the player; ground friction brings the player to a complete
   stop when no input is held (there is no minimum speed).
-- SPACE triggers a single jump when the player is grounded. Holding SPACE does
-  not cause repeated jumps; the jump must be released and pressed again.
+- Mouse 2 (right button) triggers a single jump when the player is grounded.
+  Holding Mouse 2 does not cause repeated jumps; the button must be released
+  and pressed again.
 - Jump apex reaches 20 × the character's standing height (36 m for a 1.8 m
   character). Gravity pulls the player back down naturally.
 - Landing stops downward motion cleanly (no bounce). Ceiling collision stops
@@ -76,7 +77,8 @@ This document is the gameplay contract. Implementations and tests must follow it
 ## Controls
 
 - WASD: ground movement (walk).
-- SPACE: jump (one jump per press, only when grounded).
+- Mouse 2 (right button): jump (one jump per press, only when grounded).
+- Space: wake/respawn (sleeping or dead only; does nothing while active).
 - Mouse: aim.
 - Left mouse button: fire.
 - `1`: railgun.

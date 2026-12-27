@@ -171,6 +171,29 @@ Use this when Playwright/browser automation is unavailable or when validating a 
 6. Confirm WebGL2 failure path: in DevTools, run `HTMLCanvasElement.prototype.getContext = () => null` before reload (or disable WebGL2), reload, and confirm a readable error appears in `#error`.
 7. Record browser name/version, OS, command, and observed result.
 
+### Browser input verification (INPUT-001)
+
+Verifies the canonical control scheme (Mouse 1 = fire, Mouse 2 = jump, Space = wake/respawn) in real browsers against a locally running server.
+
+**Prerequisites:** Rust server built (`cargo build --manifest-path server/Cargo.toml`), client built (`npm --prefix client run build`), server running on `127.0.0.1:7777` (or configured port).
+
+**Procedure (Chromium and Firefox, two clients):**
+
+1. Open two browser windows to the client URL.
+2. Confirm both players connect and appear in the arena.
+3. **Mouse 1 fire:** Left-click on the canvas while active → a fire command is sent; the server responds with `shotResult` (railgun charge preserved, nailgun cadence preserved).
+4. **Mouse 2 jump:** Right-click on the canvas while active and grounded → player jumps (vertical velocity becomes positive). Holding right-click does not repeat jumps.
+5. **Space while alive:** Press Space while active → nothing happens (no jump, no fire).
+6. **Space wake after death:** Wait for player to die → press Space → player respawns at a server-selected valid spawn point.
+7. **Other players see same result:** Both clients observe the same authoritative jump/respawn events.
+8. **Pointer-lock loss:** Lose pointer lock (Esc) and reacquire → controls continue working (no stuck movement/firing).
+9. **Focus loss:** Switch tabs/windows → all input state clears (no stuck keys/mouse buttons).
+10. **Context menu:** Right-click on the canvas does not open the browser context menu.
+11. **Space scroll:** Pressing Space does not scroll the page while the game has focus.
+
+Record browser name/version, OS, and observed result for each check.
+
+
 ### Bootstrap browser verification record (2026-12-26)
 
 Environment: Linux (headless), Playwright Python, Chromium 159.0.8154.6, Firefox 159.0, SwiftShader/llvmpipe software rendering flags.

@@ -379,6 +379,25 @@ async fn handle_text(
             });
             send_server_message(sink, &pong).await.is_ok()
         }
+        Ok(ClientMessage::WakeCommand(command)) => {
+            let (response_tx, response_rx) = oneshot::channel();
+            if command_tx
+                .send(WorldCommand::WakeCommand {
+                    player_id,
+                    sequence: command.sequence,
+                    response: response_tx,
+                })
+                .await
+                .is_err()
+            {
+                return false;
+            }
+            match response_rx.await {
+                Ok(Ok(())) => true,
+                Ok(Err(error)) => handle_simulation_error(sink, &error).await,
+                Err(_) => false,
+            }
+        }
         Ok(ClientMessage::Hello(_)) => {
             send_error(
                 sink,

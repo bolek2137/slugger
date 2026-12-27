@@ -30,13 +30,17 @@
 ## Movement and collision
 
 - Movement is server-authoritative at 120 Hz. Players walk on the arena floor
-  using WASD and jump with SPACE (one jump per press, only when grounded).
+  using WASD and jump with Mouse 2 (one jump per press, only when grounded).
+  Space wakes/respawns sleeping or dead players; it does not jump while active.
 - `PlayerState` tracks `grounded` (contact with the arena floor) and
   `jump_ready` (whether a jump may be performed). Both are server-owned;
   clients never decide grounded/airborne state.
-- Jump input is a discrete boolean in `InputCommand`. A jump is performed when
-  the player is `grounded && jump_ready`; `jump_ready` is cleared on jump and
-  re-armed when the client sends `jump=false` (release).
+- Jump input is a discrete boolean in `InputCommand` (Mouse 2 press). A jump
+  is performed when the player is `grounded && jump_ready`; `jump_ready` is
+  cleared on jump and re-armed when the client sends `jump=false` (release).
+- Players who die transition to `Sleeping` and auto-respawn after
+  `SLEEPING_MAX_MS` (5 seconds). Space can request an early wake/respawn while
+  sleeping or dead.
 - Floor contact snaps the player to the floor, kills downward velocity, and
   sets `grounded = true` (no bounce). Ceiling contact kills upward velocity
   (no bounce). Walls reflect with `wall_restitution`.

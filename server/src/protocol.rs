@@ -57,6 +57,8 @@ pub enum ClientMessage {
     WeaponSelection(WeaponSelectionMessage),
     #[serde(rename = "fireCommand")]
     FireCommand(FireCommandMessage),
+    #[serde(rename = "wakeCommand")]
+    WakeCommand(WakeCommandMessage),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
@@ -281,6 +283,13 @@ pub struct FireCommandMessage {
     pub view_tick: u64,
 }
 
+/// Client → server: wake/respawn intent from sleeping or dead state.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WakeCommandMessage {
+    pub sequence: u64,
+}
+
 /// Server → client: confirmed shot result.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -450,6 +459,10 @@ pub fn decode_client_message(payload: &str) -> Result<ClientMessage, ProtocolErr
             // Weapon selection is an enum-constrained intent; deserialization
             // already validates the weapon identifier.
         }
+        ClientMessage::WakeCommand(_) => {
+            // Wake command is sequence-constrained; deserialization already
+            // validates the sequence field.
+        }
         ClientMessage::FireCommand(command) => {
             validate_fire_command(command)?;
         }
@@ -561,7 +574,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             hello,
-            r#"{"type":"hello","productVersion":"0.1.0","protocolVersion":2,"playerId":7,"tickRate":60,"snapshotRate":30,"arena":{"halfExtent":24.0,"height":10.0,"playerRadius":0.75},"serverTick":12}"#
+            r#"{"type":"hello","productVersion":"0.1.0","protocolVersion":3,"playerId":7,"tickRate":60,"snapshotRate":30,"arena":{"halfExtent":24.0,"height":10.0,"playerRadius":0.75},"serverTick":12}"#
         );
 
         let snapshot = ServerMessage::Snapshot(WorldSnapshotMessage {
@@ -615,5 +628,21 @@ mod tests {
             input.validate().unwrap().1,
             InputState::try_new(0.6, 0.8).unwrap()
         );
+    }
+
+    #[test]
+    fn wake_command_decodes() {
+        let message = decode_client_message(r#"{"type":"wakeCommand","sequence":7}"#).unwrap();
+        assert_eq!(
+            message,
+            ClientMessage::WakeCommand(WakeCommandMessage { sequence: 7 })
+        );
+    }
+
+    #[test]
+    fn wake_command_rejects_unknown_fields() {
+        let error =
+            decode_client_message(r#"{"type":"wakeCommand","sequence":7,"bogus":1}"#).unwrap_err();
+        assert!(error.close);
     }
 }

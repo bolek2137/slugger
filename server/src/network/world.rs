@@ -5,7 +5,9 @@ use crate::game_contract::{
     Vec3, WeaponId,
 };
 use crate::network::combat::FireCommandDedup;
-use crate::protocol::{PlayerSnapshotMessage, ServerMessage, WorldSnapshotMessage};
+use crate::protocol::{
+    PlayerSnapshotMessage, RespawnEventMessage, ServerMessage, WorldSnapshotMessage,
+};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -55,6 +57,11 @@ pub(crate) enum WorldCommand {
         weapon_id: WeaponId,
         response: oneshot::Sender<Result<(), SimulationError>>,
     },
+    WakeCommand {
+        player_id: PlayerId,
+        sequence: u64,
+        response: oneshot::Sender<Result<(), SimulationError>>,
+    },
     FireCommand {
         player_id: PlayerId,
         sequence: u64,
@@ -79,6 +86,7 @@ struct World<S> {
     snapshot_sequence: u64,
     last_snapshot_tick: Option<u64>,
     fire_dedup: FireCommandDedup,
+    wake_dedup: HashMap<PlayerId, u64>,
 }
 
 impl<S: SimulationApi> World<S> {
@@ -90,6 +98,7 @@ impl<S: SimulationApi> World<S> {
             snapshot_sequence: 0,
             last_snapshot_tick: None,
             fire_dedup: FireCommandDedup::new(),
+            wake_dedup: HashMap::new(),
         }
     }
 
@@ -160,6 +169,40 @@ impl<S: SimulationApi> World<S> {
                 } else {
                     Err(SimulationError::PlayerNotFound(player_id))
                 });
+            }
+            WorldCommand::WakeCommand {
+                player_id,
+                sequence,
+                response,
+            } => {
+                let tick = self.simulation.tick();
+                let session_exists = self.sessions.contains_key(&player_id);
+                let not_duplicate = self
+                    .wake_dedup
+                    .get(&player_id)
+                    .is_none_or(|&last| sequence > last);
+
+                let result = if session_exists && not_duplicate {
+                    self.wake_dedup.insert(player_id, sequence);
+                    match self.simulation.respawn_player(player_id, tick) {
+                        Ok(event) => {
+                            let message = ServerMessage::RespawnEvent(RespawnEventMessage {
+                                player_id: event.player_id.0,
+                                server_tick: event.server_tick,
+                            });
+                            broadcast_event(broadcast_tx, &message);
+                            debug!(player_id = player_id.0, sequence, "wake command applied");
+                            Ok(())
+                        }
+                        Err(error) => Err(error),
+                    }
+                } else {
+                    Err(SimulationError::StaleInput {
+                        last: Some(self.wake_dedup.get(&player_id).copied().unwrap_or(0)),
+                        received: sequence,
+                    })
+                };
+                let _ = response.send(result);
             }
             WorldCommand::FireCommand {
                 player_id,

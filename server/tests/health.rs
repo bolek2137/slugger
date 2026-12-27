@@ -94,12 +94,12 @@ fn respawn_resets_health_to_exactly_default() {
         LifecycleState::Dead
     );
 
-    sim.respawn_dead_players(6);
+    sim.process_lifecycle(5); // dead -> sleeping
+    sim.respawn_player(PlayerId(1), 6).unwrap(); // sleeping -> active
     let player = sim.player(PlayerId(1)).unwrap();
     assert_eq!(player.lifecycle, LifecycleState::Active);
     assert_eq!(player.health, DEFAULT_HEALTH);
 }
-
 #[test]
 fn damage_application_interface_floors_at_zero() {
     let mut state = PlayerState {

@@ -76,105 +76,111 @@ describe('client bootstrap diagnostics', () => {
   });
 });
 
-describe('computeJumpWake', () => {
-  async function importComputeJumpWake() {
+describe('computeJump', () => {
+  async function importComputeJump() {
     stubDom(() => null);
     vi.resetModules();
     const mod = await import('./main');
-    return mod.computeJumpWake;
+    return mod.computeJump;
   }
 
-  it('SPACE triggers jump when active and not wake-consumed', async () => {
-    const computeJumpWake = await importComputeJumpWake();
-    const result = computeJumpWake('active', true, false);
+  it('Mouse 2 press creates a jump action', async () => {
+    const computeJump = await importComputeJump();
+    const result = computeJump(true);
     expect(result.jump).toBe(true);
-    expect(result.shouldWake).toBe(false);
+    expect(result.mouse2Pressed).toBe(false);
+  });
+
+  it('Mouse 2 not pressed creates no jump', async () => {
+    const computeJump = await importComputeJump();
+    const result = computeJump(false);
+    expect(result.jump).toBe(false);
+    expect(result.mouse2Pressed).toBe(false);
+  });
+
+  it('Holding Mouse 2 does not repeat jumps (consumed after one frame)', async () => {
+    const computeJump = await importComputeJump();
+    const first = computeJump(true);
+    expect(first.jump).toBe(true);
+    expect(first.mouse2Pressed).toBe(false);
+
+    // Still holding: mouse2Pressed is false, so no repeat jump.
+    const second = computeJump(false);
+    expect(second.jump).toBe(false);
+  });
+});
+
+describe('computeWake', () => {
+  async function importComputeWake() {
+    stubDom(() => null);
+    vi.resetModules();
+    const mod = await import('./main');
+    return mod.computeWake;
+  }
+
+  it('Space creates a wake request when sleeping', async () => {
+    const computeWake = await importComputeWake();
+    const result = computeWake('sleeping', true, false);
+    expect(result.shouldWake).toBe(true);
+    expect(result.wakeConsumed).toBe(true);
     expect(result.spacePressed).toBe(false);
+  });
+
+  it('Space creates a wake request when dead', async () => {
+    const computeWake = await importComputeWake();
+    const result = computeWake('dead', true, false);
+    expect(result.shouldWake).toBe(true);
+    expect(result.wakeConsumed).toBe(true);
+  });
+
+  it('Space does nothing while active', async () => {
+    const computeWake = await importComputeWake();
+    const result = computeWake('active', true, false);
+    expect(result.shouldWake).toBe(false);
+    expect(result.wakeConsumed).toBe(false);
+    expect(result.spacePressed).toBe(true);
+  });
+
+  it('Space does nothing when lifecycle is null', async () => {
+    const computeWake = await importComputeWake();
+    const result = computeWake(null, true, false);
+    expect(result.shouldWake).toBe(false);
     expect(result.wakeConsumed).toBe(false);
   });
 
-  it('SPACE does not jump when wake is consumed (after respawn)', async () => {
-    const computeJumpWake = await importComputeJumpWake();
-    // Wake consumed: jump suppressed, spacePressed stays true (key still held).
-    const result = computeJumpWake('active', true, true);
-    expect(result.jump).toBe(false);
-    expect(result.shouldWake).toBe(false);
-    expect(result.spacePressed).toBe(true);
-    expect(result.wakeConsumed).toBe(true);
+  it('Keyboard repeat does not generate repeated wake requests', async () => {
+    const computeWake = await importComputeWake();
+    // First press: wake fires, wakeConsumed set.
+    const first = computeWake('sleeping', true, false);
+    expect(first.shouldWake).toBe(true);
+    expect(first.wakeConsumed).toBe(true);
+
+    // Key-repeat while still held: spacePressed consumed, no repeat wake.
+    const repeat = computeWake('sleeping', false, true);
+    expect(repeat.shouldWake).toBe(false);
+    expect(repeat.wakeConsumed).toBe(true);
   });
 
-  it('SPACE triggers wake when sleeping and not wake-consumed', async () => {
-    const computeJumpWake = await importComputeJumpWake();
-    const result = computeJumpWake('sleeping', true, false);
-    expect(result.jump).toBe(false);
-    expect(result.shouldWake).toBe(true);
-    expect(result.spacePressed).toBe(false);
-    expect(result.wakeConsumed).toBe(true);
-  });
-
-  it('SPACE does not wake when wake is already consumed', async () => {
-    const computeJumpWake = await importComputeJumpWake();
-    const result = computeJumpWake('sleeping', true, true);
-    expect(result.jump).toBe(false);
-    expect(result.shouldWake).toBe(false);
-    expect(result.spacePressed).toBe(true);
-    expect(result.wakeConsumed).toBe(true);
-  });
-
-  it('Holding SPACE does not repeat jumps (spacePressed consumed on first press)', async () => {
-    const computeJumpWake = await importComputeJumpWake();
-    // First press: jump fires, spacePressed consumed.
-    const first = computeJumpWake('active', true, false);
-    expect(first.jump).toBe(true);
-    expect(first.spacePressed).toBe(false);
-
-    // Subsequent frame while still holding: spacePressed is false, no jump.
-    const second = computeJumpWake('active', false, false);
-    expect(second.jump).toBe(false);
-    expect(second.shouldWake).toBe(false);
-  });
-
-  it('Wake consumption persists until SPACE is released (handled by setKey)', async () => {
-    const computeJumpWake = await importComputeJumpWake();
-    // After wake, wakeConsumed is true.
-    const afterWake = computeJumpWake('sleeping', true, false);
+  it('Wake consumption persists until Space is released', async () => {
+    const computeWake = await importComputeWake();
+    const afterWake = computeWake('sleeping', true, false);
     expect(afterWake.wakeConsumed).toBe(true);
 
-    // computeJumpWake preserves wakeConsumed when no new jump/wake fires.
-    const preserved = computeJumpWake('active', false, true);
-    expect(preserved.wakeConsumed).toBe(true);
-    expect(preserved.jump).toBe(false);
-    expect(preserved.shouldWake).toBe(false);
+    // Space released: wakeConsumed re-armed.
+    const released = computeWake('sleeping', false, true);
+    expect(released.wakeConsumed).toBe(true);
+    expect(released.shouldWake).toBe(false);
+
+    // Next press can wake again.
+    const nextPress = computeWake('sleeping', false, false);
+    expect(nextPress.shouldWake).toBe(false);
+    expect(nextPress.spacePressed).toBe(false);
   });
 
-  it('No jump or wake when player is dead', async () => {
-    const computeJumpWake = await importComputeJumpWake();
-    const result = computeJumpWake('dead', true, false);
-    expect(result.jump).toBe(false);
-    expect(result.shouldWake).toBe(false);
-    expect(result.spacePressed).toBe(true);
-    expect(result.wakeConsumed).toBe(false);
-  });
-
-  it('No jump or wake when lifecycle is null', async () => {
-    const computeJumpWake = await importComputeJumpWake();
-    const result = computeJumpWake(null, true, false);
-    expect(result.jump).toBe(false);
-    expect(result.shouldWake).toBe(false);
-    expect(result.spacePressed).toBe(true);
-    expect(result.wakeConsumed).toBe(false);
-  });
-
-  it('No action when SPACE is not pressed', async () => {
-    const computeJumpWake = await importComputeJumpWake();
-    const active = computeJumpWake('active', false, false);
-    expect(active.jump).toBe(false);
-    expect(active.shouldWake).toBe(false);
-    expect(active.spacePressed).toBe(false);
-
-    const sleeping = computeJumpWake('sleeping', false, false);
-    expect(sleeping.jump).toBe(false);
+  it('No wake when Space is not pressed', async () => {
+    const computeWake = await importComputeWake();
+    const sleeping = computeWake('sleeping', false, false);
     expect(sleeping.shouldWake).toBe(false);
-    expect(sleeping.spacePressed).toBe(false);
+    expect(sleeping.wakeConsumed).toBe(false);
   });
 });

@@ -4,7 +4,7 @@
 //! these types; transport serialization stays outside the simulation boundary.
 
 /// Compatibility identifier for the Phase 2 client/server protocol.
-pub const PROTOCOL_VERSION: u16 = 2;
+pub const PROTOCOL_VERSION: u16 = 3;
 pub const DEFAULT_TICK_RATE_HZ: u32 = 120;
 pub const DEFAULT_SNAPSHOT_RATE_HZ: u32 = 30;
 pub const DEFAULT_INPUT_RATE_HZ: u32 = 60;
@@ -385,6 +385,7 @@ pub trait SimulationApi {
     fn tick(&self) -> u64;
     fn player(&self, id: PlayerId) -> Option<&PlayerState>;
     fn snapshot(&self) -> SimulationSnapshot;
+    fn respawn_player(&mut self, id: PlayerId, tick: u64) -> Result<RespawnEvent, SimulationError>;
 }
 
 #[cfg(test)]
@@ -581,7 +582,7 @@ pub const DEFAULT_HEALTH: i32 = 100;
 /** Maximum sleeping duration in milliseconds (5 seconds). */
 pub const SLEEPING_MAX_MS: u64 = 5000;
 
-/** Client → server: wake/respawn intent from sleeping state. */
+/** Client → server: wake/respawn intent from sleeping or dead state. */
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct WakeCommand {

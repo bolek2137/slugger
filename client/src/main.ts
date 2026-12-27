@@ -118,50 +118,63 @@ function createDebugState(serverUrl: string): SluggerDebugState {
 }
 
 /**
- * Computes jump/wake intent from SPACE input and player lifecycle.
+ * Computes jump intent from a Mouse 2 press.
  *
- * - SLEEPING: SPACE sends a wake command (consumed so it won't jump right
- *   after respawn).
- * - ACTIVE: SPACE sends a jump intent (one jump per press; holding does not
- *   repeat).
- * - DEAD or null: no intent.
+ * Mouse 2 is edge-detected: `true` only on the frame it transitions from
+ * released to pressed, so holding Mouse 2 does not repeat jumps. The server
+ * validates that the player is active, grounded and jump-ready before applying
+ * the jump.
  *
- * Returns the updated `jump`, `shouldWake`, `wakeConsumed` and
- * `spacePressed` state.
+ * Returns `jump` (true for exactly one frame on press) and the consumed
+ * `mouse2Pressed` state.
  */
-export function computeJumpWake(
+export function computeJump(mouse2Pressed: boolean): {
+  jump: boolean;
+  mouse2Pressed: boolean;
+} {
+  if (mouse2Pressed) {
+    return { jump: true, mouse2Pressed: false };
+  }
+  return { jump: false, mouse2Pressed: false };
+}
+
+/**
+ * Computes wake/respawn intent from SPACE input and player lifecycle.
+ *
+ * - SLEEPING or DEAD: SPACE sends a wake/respawn command (consumed so it does
+ *   not repeat until Space is released).
+ * - ACTIVE or null: no intent.
+ *
+ * Returns `shouldWake` (true for exactly one frame on press), the consumed
+ * `spacePressed` state and the updated `wakeConsumed` state.
+ */
+export function computeWake(
   lifecycle: LifecycleState | null,
   spacePressed: boolean,
   wakeConsumed: boolean,
 ): {
-  jump: boolean;
   shouldWake: boolean;
-  wakeConsumed: boolean;
   spacePressed: boolean;
+  wakeConsumed: boolean;
 } {
-  let jump = false;
   let shouldWake = false;
-  let nextWakeConsumed = wakeConsumed;
   let nextSpacePressed = spacePressed;
+  let nextWakeConsumed = wakeConsumed;
 
-  if (lifecycle === 'sleeping') {
-    if (spacePressed && !wakeConsumed) {
-      shouldWake = true;
-      nextWakeConsumed = true;
-      nextSpacePressed = false;
-    }
-  } else if (lifecycle === 'active') {
-    if (spacePressed && !wakeConsumed) {
-      jump = true;
-      nextSpacePressed = false;
-    }
+  if (
+    (lifecycle === 'sleeping' || lifecycle === 'dead') &&
+    spacePressed &&
+    !wakeConsumed
+  ) {
+    shouldWake = true;
+    nextWakeConsumed = true;
+    nextSpacePressed = false;
   }
 
   return {
-    jump,
     shouldWake,
-    wakeConsumed: nextWakeConsumed,
     spacePressed: nextSpacePressed,
+    wakeConsumed: nextWakeConsumed,
   };
 }
 
@@ -227,15 +240,18 @@ function start(): void {
   const FIRE_COOLDOWN_MS = 100; // client-side spam guard; server validates cadence.
 
   // Jump / wake input state.
-  // spacePressed is edge-detected: true only on the frame SPACE transitions
-  // from released to pressed, so holding SPACE does not repeat jumps.
+  // mouse2Pressed is edge-detected: true only on the frame Mouse 2 transitions
+  // from released to pressed, so holding Mouse 2 does not repeat jumps.
+  let mouse2Pressed = false;
+  // spacePressed is edge-detected: true only on the frame Space transitions
+  // from released to pressed, so holding Space does not repeat wake requests.
   let spacePressed = false;
-  // wakeConsumed suppresses a jump on the frame immediately after a wake
-  // command is sent (prevents jumping straight after respawn).
+  // wakeConsumed suppresses a wake on the frame immediately after a wake
+  // command is sent (prevents duplicate respawns). Releasing Space re-arms it.
   let wakeConsumed = false;
 
   const keyBindings: Readonly<
-    Record<string, keyof MovementKeys | 'weapon' | 'jump'>
+    Record<string, keyof MovementKeys | 'weapon' | 'wake'>
   > = {
     KeyW: 'forward',
     ArrowUp: 'forward',
@@ -247,7 +263,7 @@ function start(): void {
     ArrowRight: 'right',
     Digit1: 'weapon',
     Digit2: 'weapon',
-    Space: 'jump',
+    Space: 'wake',
   };
 
   // Tracks which weapon key maps to which weapon id.
@@ -270,12 +286,12 @@ function start(): void {
       }
       return;
     }
-    if (binding === 'jump') {
+    if (binding === 'wake') {
       if (pressed) {
         spacePressed = true;
       } else {
         spacePressed = false;
-        // Releasing SPACE re-arms jump after a wake has been consumed.
+        // Releasing Space re-arms wake after it has been consumed.
         wakeConsumed = false;
       }
       return;
@@ -367,14 +383,29 @@ function start(): void {
     keys.backward = false;
     keys.left = false;
     keys.right = false;
+    mouse2Pressed = false;
+    spacePressed = false;
   });
 
   // Left mouse button fires the selected weapon (replaces SPACE as fire).
+  // Right mouse button (button 2) jumps; its press is edge-detected in the
+  // frame loop so holding does not repeat jumps.
   canvas.addEventListener('mousedown', (event) => {
     if (event.button === 0) {
       event.preventDefault();
       handleFire();
+    } else if (event.button === 2) {
+      event.preventDefault(); // suppress context menu on right-click
+      mouse2Pressed = true;
     }
+  });
+  canvas.addEventListener('mouseup', (event) => {
+    if (event.button === 2) {
+      mouse2Pressed = false;
+    }
+  });
+  canvas.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
   });
 
   const stop = (): void => {
@@ -540,13 +571,27 @@ function start(): void {
     }
     const cameraState = camera.update(local?.position ?? null, deltaSeconds);
 
-    // Compute jump / wake intent from SPACE input.
-    let jump: boolean;
-    let shouldWake: boolean;
-    const jumpWake = local
-      ? computeJumpWake(local.lifecycle, spacePressed, wakeConsumed)
-      : { jump: false, shouldWake: false, wakeConsumed, spacePressed };
-    ({ jump, shouldWake, wakeConsumed, spacePressed } = jumpWake);
+    // Jump from Mouse 2 (edge-detected press, consumed after one frame).
+    // The server validates grounded + jump_ready; holding Mouse 2 does not
+    // repeat jumps.
+    const jump = mouse2Pressed;
+    if (jump) {
+      mouse2Pressed = false;
+    }
+
+    // Wake / respawn from Space (only when sleeping or dead).
+    // Active players pressing Space do nothing.
+    let shouldWake = false;
+    if (
+      local &&
+      (local.lifecycle === 'sleeping' || local.lifecycle === 'dead') &&
+      spacePressed &&
+      !wakeConsumed
+    ) {
+      shouldWake = true;
+      wakeConsumed = true;
+      spacePressed = false;
+    }
 
     const baseInput = client.session
       ? inputForCameraYaw(keys, cameraState.yaw)

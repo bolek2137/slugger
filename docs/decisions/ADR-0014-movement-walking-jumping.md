@@ -13,8 +13,9 @@ stopping. This does not match conventional FPS gameplay. The arena ceiling
 (height 10 m) was also too low for a meaningful jump.
 
 Phase 3 gameplay requires conventional walking and manual jumping: players walk
-on the arena floor with WASD, jump with SPACE, land cleanly without automatic
-bouncing, and can stop completely.
+on the arena floor with WASD, jump with Mouse 2 (right button), land cleanly
+without automatic bouncing, and can stop completely. Space wakes/respawns
+sleeping or dead players; it does not jump while active.
 
 ## Decision
 
@@ -24,9 +25,9 @@ Replace continuous bouncing physics with walking and jumping physics:
   Ground friction decelerates toward zero when no input is held, so players can
   stop completely (no minimum speed). Horizontal speed clamps to
   `max_walk_speed`.
-- **Jumping**: SPACE performs a single jump when `grounded && jump_ready`.
+- **Jumping**: Mouse 2 performs a single jump when `grounded && jump_ready`.
   `jump_ready` is cleared on jump and re-armed when the client sends
-  `jump=false` (release). Holding SPACE does not repeat jumps.
+  `jump=false` (release). Holding Mouse 2 does not repeat jumps.
 - **Jump height**: apex reaches 20 × character standing height. With
   `H_character = 1.8 m`, `H_jump = 36 m`, `gravity = 18 m/s²`,
   `jump_velocity = sqrt(2 × 18 × 36) = 36 m/s`. Time to apex: 2 s = 240 ticks
@@ -74,5 +75,5 @@ Replace continuous bouncing physics with walking and jumping physics:
   bounce-based tests (floor/ceiling restitution, min speed) are replaced.
 - `docs/GAME_RULES.md` movement section updated to walking/jumping.
 - `docs/SIMULATION.md` documents grounded/airborne state and jump input.
-- Client input mapping (SPACE → jump) is owned by client tasks (CAMERA-001,
-  NETWORK-003) and not changed here.
+- Client input mapping (Mouse 2 → jump, Space → wake/respawn) is owned by
+  client tasks (INPUT-001) and documented here.

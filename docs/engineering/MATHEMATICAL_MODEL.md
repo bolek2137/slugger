@@ -100,7 +100,7 @@ grounded = false
 jump_ready = false
 ```
 
-`jump_ready` is re-armed to `true` when the client releases SPACE
+`jump_ready` is re-armed to `true` when the client releases Mouse 2
 (`jump = false` in the input command).
 
 **Jump apex calculation:**

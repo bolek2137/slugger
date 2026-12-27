@@ -86,7 +86,8 @@ export interface InputState {
   /** World-space XZ intention. Each axis is in [-1, 1], magnitude <= 1. */
   moveX: number;
   moveZ: number;
-  /** Discrete jump intent (true on press frame; server validates grounded). */
+  /** Discrete jump intent from Mouse 2 (true on press frame; server
+   *  validates grounded). One jump per press; holding does not repeat. */
   jump: boolean;
 }
 

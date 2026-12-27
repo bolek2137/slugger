@@ -14,7 +14,7 @@ import type {
   ServerCombatEvent,
 } from '../game/contract';
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 export const DEFAULT_SERVER_URL = 'ws://127.0.0.1:7777';
 export const MAX_CLIENT_MESSAGE_BYTES = 4096;
 

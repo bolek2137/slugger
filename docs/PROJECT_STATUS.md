@@ -17,6 +17,7 @@
 | FIX-006 | ✅ Integrated | 882f774 | work/fix-006-player-snapshot-hud |
 | PERF-001 | ✅ Integrated | ab834b3 | work/test-004-perf |
 | PLAYTEST-001 | ✅ Integrated | 559d713 | work/test-003-playtest |
+| INPUT-001 | ✅ Integrated | — | work/input-001-controls |
 
 ## Release
 
@@ -130,3 +131,12 @@
 - **Dependencies:** MOVEMENT-001, CAMERA-001, NETWORK-003, BALANCE-001, VISUAL-001 (all complete).
 - **Checks:** Included in `main`'s green `./scripts/check.sh` run; playtest harness `scripts/playtest.py` added (local/manual, not a CI gate).
 - **Key changes:** Two-real-browser playtest harness measuring movement and combat metrics (walking speed, jump apex, hit rates, lifespan, tick overruns); `scripts/playtest_test.py` unit tests; `docs/TESTING.md` playtest procedures; results written to `playtest_results.json`.
+
+### INPUT-001 — Correct SLUGGER Controls and End-to-End Input Handling
+
+- **Status:** ✅ Integrated on branch `work/input-001-controls` (not yet merged to `main`).
+- **Task spec:** `docs/tasks/INPUT-001.md`
+- **Worktree:** `/home/aiagent/slugger-input` (branch `work/input-001-controls`, base `bb699af`)
+- **Dependencies:** COMBAT-001, WEAPON-001, WEAPON-002, MOVEMENT-001, NETWORK-002, NETWORK-003 (all complete).
+- **Checks:** `./scripts/check.sh` 11/11 PASS; `cargo test` 140 pass; `cargo clippy -D warnings` PASS; `cargo fmt --check` PASS; `cargo build --release` PASS; `npm run test` 68 pass; `npm run typecheck` PASS; `npm run format:check` PASS; `npm run lint` PASS; `npm run build` PASS.
+- **Key changes:** Canonical controls: Mouse 1 = fire, Mouse 2 = jump, Space = wake/respawn (sleeping/dead only), WASD = movement. Removed Space-as-jump binding. Protocol version bumped 2→3 (new `wakeCommand` message). Server: Dead→Sleeping transition on death, auto-respawn after SLEEPING_MAX_MS (5 s), wake command respawns early with dedup, `respawn_player` accepts Sleeping. Client: edge-detected Mouse 2 jump, edge-detected Space wake, context menu suppression, focus loss clears all input state. Tests: client unit tests for input mapping, server unit tests for jump/wake/sleeping lifecycle, protocol tests for wake command decode, browser verification procedure added to docs/TESTING.md.
