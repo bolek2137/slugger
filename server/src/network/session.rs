@@ -16,15 +16,14 @@ use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::net::TcpStream;
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::time::{timeout, Instant};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 use tracing::{debug, warn};
 
-type WsSink = SplitSink<WebSocketStream<TcpStream>, Message>;
-type WsStream = SplitStream<WebSocketStream<TcpStream>>;
+type WsSink<S> = SplitSink<WebSocketStream<S>, Message>;
+type WsStream<S> = SplitStream<WebSocketStream<S>>;
 
 #[derive(Clone, Debug)]
 pub struct SessionConfig {
@@ -36,14 +35,16 @@ pub struct SessionConfig {
     pub allowed_origins: Vec<String>,
 }
 
-pub(crate) async fn run(
-    stream: TcpStream,
+pub(crate) async fn run<S>(
+    stream: S,
     peer: SocketAddr,
     config: SessionConfig,
     command_tx: mpsc::Sender<WorldCommand>,
     broadcast_tx: broadcast::Sender<BroadcastMessage>,
     shared_tick: Arc<AtomicU64>,
-) {
+) where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     let ws = match super::accept_websocket(stream, &config).await {
         Ok(ws) => ws,
         Err(error) => {
@@ -192,11 +193,14 @@ pub(crate) async fn run(
     debug!(player_id = player_id.0, "session closed");
 }
 
-async fn read_hello(
-    sink: &mut WsSink,
-    stream: &mut WsStream,
+async fn read_hello<S>(
+    sink: &mut WsSink<S>,
+    stream: &mut WsStream<S>,
     handshake_timeout: Duration,
-) -> Option<crate::protocol::HelloMessage> {
+) -> Option<crate::protocol::HelloMessage>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     let deadline = Instant::now() + handshake_timeout;
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
@@ -244,14 +248,17 @@ async fn read_hello(
     }
 }
 
-async fn handle_text(
-    sink: &mut WsSink,
+async fn handle_text<S>(
+    sink: &mut WsSink<S>,
     command_tx: &mpsc::Sender<WorldCommand>,
     shared_tick: &Arc<AtomicU64>,
     player_id: PlayerId,
     last_input_sequence: &mut Option<u64>,
     text: &str,
-) -> bool {
+) -> bool
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     match crate::protocol::decode_client_message(text) {
         Ok(ClientMessage::Input(input)) => {
             let (sequence, state) = match input.validate() {
@@ -420,10 +427,13 @@ async fn handle_text(
 
 /// Maps a simulation error to a protocol error and sends it to the client.
 /// Returns whether the connection should stay open.
-async fn handle_simulation_error(
-    sink: &mut WsSink,
+async fn handle_simulation_error<S>(
+    sink: &mut WsSink<S>,
     error: &crate::game_contract::SimulationError,
-) -> bool {
+) -> bool
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     let protocol_error = match error {
         crate::game_contract::SimulationError::PlayerNotFound(_) => ProtocolError {
             code: ERROR_UNKNOWN_PLAYER,
@@ -453,11 +463,14 @@ async fn handle_simulation_error(
 
 /// Drains currently queued broadcasts, coalescing obsolete snapshots so a
 /// slow client skips state it has not sent yet while preserving event order.
-async fn forward_broadcast(
-    sink: &mut WsSink,
+async fn forward_broadcast<S>(
+    sink: &mut WsSink<S>,
     broadcast_rx: &mut broadcast::Receiver<BroadcastMessage>,
     first: BroadcastMessage,
-) -> bool {
+) -> bool
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     let mut latest_snapshot: Option<BroadcastMessage> = None;
     let mut current = Some(first);
     loop {
@@ -486,7 +499,10 @@ async fn forward_broadcast(
     true
 }
 
-async fn send_server_message(sink: &mut WsSink, message: &ServerMessage) -> Result<(), ()> {
+async fn send_server_message<S>(sink: &mut WsSink<S>, message: &ServerMessage) -> Result<(), ()>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     match message.encode() {
         Ok(json) => send_json(sink, &Arc::from(json)).await,
         Err(error) => {
@@ -496,7 +512,10 @@ async fn send_server_message(sink: &mut WsSink, message: &ServerMessage) -> Resu
     }
 }
 
-async fn send_json(sink: &mut WsSink, json: &Arc<str>) -> Result<(), ()> {
+async fn send_json<S>(sink: &mut WsSink<S>, json: &Arc<str>) -> Result<(), ()>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     sink.send(Message::Text(json.to_string().into()))
         .await
         .map_err(|error| {
@@ -504,7 +523,10 @@ async fn send_json(sink: &mut WsSink, json: &Arc<str>) -> Result<(), ()> {
         })
 }
 
-async fn send_error(sink: &mut WsSink, error: &ProtocolError) {
+async fn send_error<S>(sink: &mut WsSink<S>, error: &ProtocolError)
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     let message = ServerMessage::Error(ErrorMessage {
         code: error.code,
         message: error.message.clone(),

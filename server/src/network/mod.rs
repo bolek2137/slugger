@@ -21,15 +21,16 @@ use crate::game_contract::{
 };
 use crate::version;
 use std::future::Future;
-use std::io;
+use std::io::{self, BufReader};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpListener;
 use tokio::sync::{broadcast, mpsc};
 use tokio::task::{JoinHandle, JoinSet};
+use tokio_rustls::TlsAcceptor;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tokio_tungstenite::tungstenite::http::StatusCode;
 use tracing::{info, warn};
@@ -71,6 +72,10 @@ pub struct ServerConfig {
     /// Local development origins are always accepted; empty Origin headers
     /// are accepted for non-browser test clients.
     pub allowed_origins: Vec<String>,
+    /// Path to TLS certificate chain (PEM). When set, the server uses WSS.
+    pub tls_cert_path: Option<PathBuf>,
+    /// Path to TLS private key (PEM). Required when `tls_cert_path` is set.
+    pub tls_key_path: Option<PathBuf>,
 }
 
 impl Default for ServerConfig {
@@ -84,6 +89,8 @@ impl Default for ServerConfig {
             max_catch_up_steps: DEFAULT_MAX_CATCH_UP_STEPS,
             handshake_timeout: DEFAULT_HANDSHAKE_TIMEOUT,
             allowed_origins: Vec::new(),
+            tls_cert_path: None,
+            tls_key_path: None,
         }
     }
 }
@@ -155,6 +162,8 @@ impl ServerConfig {
     fn parse_config_file(content: &str) -> ServerConfig {
         let mut listen_addr: Option<SocketAddr> = None;
         let mut allowed_origins: Vec<String> = Vec::new();
+        let mut tls_cert_path: Option<PathBuf> = None;
+        let mut tls_key_path: Option<PathBuf> = None;
 
         for line in content.lines() {
             let line = line.trim();
@@ -180,6 +189,12 @@ impl ServerConfig {
                         .map(str::to_owned)
                         .collect();
                 }
+                "tls_cert" => {
+                    tls_cert_path = Some(PathBuf::from(value));
+                }
+                "tls_key" => {
+                    tls_key_path = Some(PathBuf::from(value));
+                }
                 _ => {}
             }
         }
@@ -191,6 +206,8 @@ impl ServerConfig {
         if !allowed_origins.is_empty() {
             config.allowed_origins = allowed_origins;
         }
+        config.tls_cert_path = tls_cert_path;
+        config.tls_key_path = tls_key_path;
         config
     }
 
@@ -202,6 +219,54 @@ impl ServerConfig {
         let content = std::fs::read_to_string(&path)
             .map_err(|error| ConfigError::new(format!("failed to read {path:?}: {error}")))?;
         Ok(Self::parse_config_file(&content))
+    }
+
+    /// Creates a rustls `TlsAcceptor` from the configured certificate and key
+    /// paths. Returns `None` when neither path is set (plain WS mode).
+    #[allow(deprecated)]
+    pub fn create_tls_acceptor(&self) -> Result<Option<TlsAcceptor>, ConfigError> {
+        let Some(cert_path) = &self.tls_cert_path else {
+            return Ok(None);
+        };
+        let Some(key_path) = &self.tls_key_path else {
+            return Err(ConfigError::new(
+                "tls_cert is set but tls_key is missing".to_owned(),
+            ));
+        };
+
+        // Load certificate chain.
+        let cert_file = std::fs::File::open(cert_path)
+            .map_err(|error| ConfigError::new(format!("failed to open {cert_path:?}: {error}")))?;
+        let mut cert_reader = BufReader::new(cert_file);
+        let certs: Vec<rustls::pki_types::CertificateDer<'static>> =
+            rustls_pemfile::certs(&mut cert_reader)
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|error| {
+                    ConfigError::new(format!("failed to parse certificates: {error}"))
+                })?;
+
+        // Load private key.
+        let key_file = std::fs::File::open(key_path)
+            .map_err(|error| ConfigError::new(format!("failed to open {key_path:?}: {error}")))?;
+        let mut key_reader = BufReader::new(key_file);
+        let keys: Vec<_> = rustls_pemfile::pkcs8_private_keys(&mut key_reader)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| ConfigError::new(format!("failed to parse private key: {error}")))?;
+
+        if keys.is_empty() {
+            return Err(ConfigError::new("no private keys found".to_owned()));
+        }
+
+        // Build rustls server config.
+        let config = rustls::ServerConfig::builder()
+            .with_no_client_auth()
+            .with_single_cert(
+                certs,
+                rustls::pki_types::PrivateKeyDer::from(keys[0].clone_key()),
+            )
+            .map_err(|error| ConfigError::new(format!("failed to build TLS config: {error}")))?;
+
+        Ok(Some(TlsAcceptor::from(Arc::new(config))))
     }
 
     pub fn validate(&self) -> Result<(), ConfigError> {
@@ -299,6 +364,15 @@ where
     config
         .validate()
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error.message.clone()))?;
+
+    // Create TLS acceptor when certificate paths are configured (WSS mode).
+    let tls_acceptor = config
+        .create_tls_acceptor()
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error.message))?;
+    if tls_acceptor.is_some() {
+        info!("WSS (TLS) enabled for WebSocket connections");
+    }
+
     let listener = TcpListener::bind(config.listen_addr).await?;
     let local_addr = listener.local_addr()?;
     info!(
@@ -308,7 +382,7 @@ where
         snapshot_rate = config.snapshot_rate_hz,
         "slugger-server listening"
     );
-    serve_listener::<S, F>(listener, config, shutdown).await
+    serve_listener::<S, F>(listener, config, tls_acceptor, shutdown).await
 }
 
 /// Runs the world and accepts WebSocket sessions on an already-bound listener.
@@ -316,6 +390,7 @@ where
 pub async fn serve_listener<S, F>(
     listener: TcpListener,
     config: ServerConfig,
+    tls_acceptor: Option<TlsAcceptor>,
     shutdown: F,
 ) -> io::Result<()>
 where
@@ -366,14 +441,36 @@ where
                         let command_tx = command_tx.clone();
                         let broadcast_tx = broadcast_tx.clone();
                         let shared_tick = Arc::clone(&shared_tick);
-                        sessions.spawn(session::run(
-                            stream,
-                            peer,
-                            session_config,
-                            command_tx,
-                            broadcast_tx,
-                            shared_tick,
-                        ));
+                        if let Some(tls_acceptor) = &tls_acceptor {
+                            let tls_acceptor = tls_acceptor.clone();
+                            sessions.spawn(async move {
+                                match tls_acceptor.accept(stream).await {
+                                    Ok(tls_stream) => {
+                                        session::run(
+                                            tls_stream,
+                                            peer,
+                                            session_config,
+                                            command_tx,
+                                            broadcast_tx,
+                                            shared_tick,
+                                        )
+                                        .await;
+                                    }
+                                    Err(error) => {
+                                        warn!(%peer, %error, "TLS handshake failed");
+                                    }
+                                }
+                            });
+                        } else {
+                            sessions.spawn(session::run(
+                                stream,
+                                peer,
+                                session_config,
+                                command_tx,
+                                broadcast_tx,
+                                shared_tick,
+                            ));
+                        }
                     }
                     Err(error) => {
                         warn!(%error, "failed to accept connection");
@@ -428,10 +525,13 @@ fn error_response(status: StatusCode, message: &str) -> ErrorResponse {
     response
 }
 
-pub(crate) async fn accept_websocket(
-    stream: TcpStream,
+pub(crate) async fn accept_websocket<S>(
+    stream: S,
     config: &SessionConfig,
-) -> Result<tokio_tungstenite::WebSocketStream<TcpStream>, String> {
+) -> Result<tokio_tungstenite::WebSocketStream<S>, String>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
     let callback = origin_callback(&config.allowed_origins);
     let mut ws_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default();
     ws_config.max_message_size = Some(crate::game_contract::MAX_CLIENT_MESSAGE_BYTES);

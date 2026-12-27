@@ -24,6 +24,9 @@ path = "src/main.rs"
 [dependencies]
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "time", "sync", "net", "io-util"] }
 tokio-tungstenite = "0.26.2"
+tokio-rustls = "0.26.0"
+rustls = "0.23.0"
+rustls-pemfile = "2.1.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
