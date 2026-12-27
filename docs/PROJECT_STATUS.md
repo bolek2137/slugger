@@ -97,7 +97,7 @@ Phase 3 task specs created:
 |------|--------|--------|--------|
 | MOVEMENT-001 | ✅ Integrated | f777315 | work/server-003-movement |
 | CAMERA-001 | ✅ Integrated | 5d402d0 | work/client-004-camera |
-| NETWORK-003 | ⚠️ Blocked | — | work/network-003-movement |
+| NETWORK-003 | 🔄 Running | — | work/network-003-movement |
 | BALANCE-001 | ✅ Integrated | 9a3a12c | work/server-004-balance |
 | VISUAL-001 | ⏳ Waiting | — | (worktree not created) |
 | PLAYTEST-001 | ⏳ Waiting | — | (worktree not created) |
