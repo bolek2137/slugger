@@ -9,7 +9,7 @@ pub const DEFAULT_TICK_RATE_HZ: u32 = 120;
 pub const DEFAULT_SNAPSHOT_RATE_HZ: u32 = 30;
 pub const DEFAULT_INPUT_RATE_HZ: u32 = 60;
 pub const DEFAULT_MAX_CATCH_UP_STEPS: u32 = 8;
-pub const DEFAULT_LISTEN_ADDR: &str = "127.0.0.1:7777";
+pub const DEFAULT_LISTEN_ADDR: &str = "127.0.0.1:10003";
 pub const MAX_CLIENT_MESSAGE_BYTES: usize = 4096;
 
 pub const ARENA_HALF_EXTENT: f32 = 24.0;

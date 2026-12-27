@@ -72,7 +72,7 @@ Do not edit `server/src/game_contract.rs`, `server/src/sim/**`, `client/src/game
 - Export `createMultiplayerClient(): MultiplayerClient` from `client/src/network/index.ts`.
 - Export `createSnapshotInterpolator(options?): SnapshotInterpolator` from the same entry point.
 - The client sends world-space input only. It owns sequence increment and reconnect-as-new-identity behavior; no session resume is required.
-- Server config: defaults `127.0.0.1:7777`, 120 Hz simulation, 30 Hz snapshots, 60 Hz client input transmission. Support `SLUGGER_LISTEN` and `--listen ADDR`; retain `--version`.
+- Server config: defaults `127.0.0.1:10003`, 120 Hz simulation, 30 Hz snapshots, 60 Hz client input transmission. Port configured via `server/server.cfg` (`listen = HOST:PORT`), `SLUGGER_LISTEN` environment variable, or `--listen ADDR` CLI flag (CLI > env > config file > default); retain `--version`.
 - Use `FixedStepAccumulator` for catch-up (max 8) and report overruns; snapshot scheduling must use a separate timer/cadence, not every simulation tick.
 - World/simulation should be owned by one task and receive session/input/disconnect commands through bounded channels; use bounded broadcast for outbound snapshots.
 - Preserve server-authoritative state: input messages never carry position/velocity.

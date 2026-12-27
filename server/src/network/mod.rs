@@ -23,6 +23,7 @@ use crate::version;
 use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
 use std::time::Duration;
@@ -88,9 +89,18 @@ impl Default for ServerConfig {
 }
 
 impl ServerConfig {
-    /// Reads `SLUGGER_LISTEN` and `SLUGGER_ALLOWED_ORIGINS` over defaults.
+    /// Reads `SLUGGER_LISTEN` and `SLUGGER_ALLOWED_ORIGINS` over defaults, and
+    /// `listen`/`allowed_origins` from `server.cfg` (if present) over
+    /// compile-time defaults. Priority: CLI flag > env var > config file >
+    /// compile-time default.
     pub fn from_env() -> Result<Self, ConfigError> {
         let mut config = Self::default();
+        // Config file overrides compile-time defaults.
+        if let Ok(file_config) = Self::from_file() {
+            config.listen_addr = file_config.listen_addr;
+            config.allowed_origins = file_config.allowed_origins;
+        }
+        // Environment variables override the config file.
         if let Some(addr) = std::env::var_os("SLUGGER_LISTEN") {
             let raw = addr.to_string_lossy();
             config.listen_addr = parse_listen_addr(&raw)?;
@@ -106,6 +116,86 @@ impl ServerConfig {
         }
         config.validate()?;
         Ok(config)
+    }
+
+    /// Finds the server configuration file.
+    ///
+    /// Priority:
+    /// 1. `SLUGGER_CONFIG` environment variable, if set.
+    /// 2. `server.cfg` in the current working directory.
+    /// 3. `server.cfg` next to the executable.
+    fn config_file_path() -> Option<PathBuf> {
+        if let Some(path) = std::env::var_os("SLUGGER_CONFIG") {
+            return Some(PathBuf::from(path));
+        }
+        if let Ok(cwd) = std::env::current_dir() {
+            let cwd_cfg = cwd.join("server.cfg");
+            if cwd_cfg.is_file() {
+                return Some(cwd_cfg);
+            }
+        }
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                let exe_cfg = dir.join("server.cfg");
+                if exe_cfg.is_file() {
+                    return Some(exe_cfg);
+                }
+            }
+        }
+        None
+    }
+
+    /// Parses a simple `key = value` config file. Unknown keys are ignored.
+    fn parse_config_file(content: &str) -> ServerConfig {
+        let mut listen_addr: Option<SocketAddr> = None;
+        let mut allowed_origins: Vec<String> = Vec::new();
+
+        for line in content.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let key = key.trim();
+            let value = value.trim();
+            match key {
+                "listen" => {
+                    if let Ok(addr) = value.parse::<SocketAddr>() {
+                        listen_addr = Some(addr);
+                    }
+                }
+                "allowed_origins" => {
+                    allowed_origins = value
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|origin| !origin.is_empty())
+                        .map(str::to_owned)
+                        .collect();
+                }
+                _ => {}
+            }
+        }
+
+        let mut config = ServerConfig::default();
+        if let Some(addr) = listen_addr {
+            config.listen_addr = addr;
+        }
+        if !allowed_origins.is_empty() {
+            config.allowed_origins = allowed_origins;
+        }
+        config
+    }
+
+    /// Loads configuration from `server.cfg` if present.
+    fn from_file() -> Result<ServerConfig, ConfigError> {
+        let Some(path) = Self::config_file_path() else {
+            return Err(ConfigError::new("no server.cfg found"));
+        };
+        let content = std::fs::read_to_string(&path)
+            .map_err(|error| ConfigError::new(format!("failed to read {path:?}: {error}")))?;
+        Ok(Self::parse_config_file(&content))
     }
 
     pub fn validate(&self) -> Result<(), ConfigError> {
@@ -352,12 +442,49 @@ mod tests {
     #[test]
     fn defaults_match_phase1_contract() {
         let config = ServerConfig::default();
-        assert_eq!(config.listen_addr.to_string(), "127.0.0.1:7777");
+        assert_eq!(config.listen_addr.to_string(), "127.0.0.1:10003");
         assert_eq!(config.tick_rate_hz, 120);
         assert_eq!(config.snapshot_rate_hz, 30);
         assert_eq!(config.max_catch_up_steps, 8);
         assert_eq!(config.ticks_per_snapshot(), 4);
         assert_eq!(config.handshake_timeout, Duration::from_secs(5));
+    }
+
+    #[test]
+    fn parses_config_file_listen() {
+        let config = ServerConfig::parse_config_file("listen = 127.0.0.1:10003\n");
+        assert_eq!(config.listen_addr.to_string(), "127.0.0.1:10003");
+    }
+
+    #[test]
+    fn parses_config_file_with_comments_and_blank_lines() {
+        let content = r#"
+# SLUGGER server configuration
+listen = 127.0.0.1:10003
+
+allowed_origins = https://blaze.pl, https://example.com
+"#;
+        let config = ServerConfig::parse_config_file(content);
+        assert_eq!(config.listen_addr.to_string(), "127.0.0.1:10003");
+        assert_eq!(
+            config.allowed_origins,
+            vec![
+                "https://blaze.pl".to_owned(),
+                "https://example.com".to_owned()
+            ]
+        );
+    }
+
+    #[test]
+    fn parses_config_file_ignores_unknown_keys() {
+        let config = ServerConfig::parse_config_file("listen = 127.0.0.1:10003\nbogus = 1\n");
+        assert_eq!(config.listen_addr.to_string(), "127.0.0.1:10003");
+    }
+
+    #[test]
+    fn parses_config_file_invalid_listen_keeps_default() {
+        let config = ServerConfig::parse_config_file("listen = not-an-address\n");
+        assert_eq!(config.listen_addr.to_string(), "127.0.0.1:10003");
     }
 
     #[test]

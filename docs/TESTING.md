@@ -175,7 +175,7 @@ Use this when Playwright/browser automation is unavailable or when validating a 
 
 Verifies the canonical control scheme (Mouse 1 = fire, Mouse 2 = jump, Space = wake/respawn) in real browsers against a locally running server.
 
-**Prerequisites:** Rust server built (`cargo build --manifest-path server/Cargo.toml`), client built (`npm --prefix client run build`), server running on `127.0.0.1:7777` (or configured port).
+**Prerequisites:** Rust server built (`cargo build --manifest-path server/Cargo.toml`), client built (`npm --prefix client run build`), server running on `127.0.0.1:10003` (or configured port).
 
 **Procedure (Chromium and Firefox, two clients):**
 

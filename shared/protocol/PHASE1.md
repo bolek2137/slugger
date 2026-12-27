@@ -13,7 +13,7 @@ Use WebSocket (RFC 6455), JSON text messages, and reliable ordered delivery for 
 - WebTransport is deferred until browser support, TLS/operational cost and measured benefit justify it.
 - No voice transport is part of this protocol.
 
-Default endpoint: `ws://127.0.0.1:7777`. The browser client may override it with `?server=ws://host:port`.
+Default endpoint: `ws://127.0.0.1:10003`. The browser client may override it with `?server=ws://host:port`.
 
 ## Coordinate, units and arena
 
