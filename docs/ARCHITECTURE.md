@@ -116,3 +116,12 @@ Snapshots are associated with authoritative simulation ticks. Snapshot schedulin
 - Root `VERSION` is the single source of truth.
 - Both artifacts are built and released together, even if only one component changed.
 - Protocol compatibility identifier is distinct from product version.
+
+## Audio policy
+
+- All sound is cosmetic and synthesised with the Web Audio API (oscillators and noise); no external audio assets.
+- The `AudioContext` is created lazily and resumed on first use, since browsers require a user gesture before audio can play.
+- Audio feedback reflects only server-confirmed events (`ShotResult`, `DamageEvent`, `DeathEvent`, `RespawnEvent`, `PickupEvent`); the client never decides authoritative outcomes.
+- A server-confirmed headshot (`DamageEvent.hitLocation === 'head'`) plays a bone-crunch sound: a low, rapidly descending oscillator sweep layered with a short noise burst, at moderate volume and pitch so it is impactful but not painful.
+- The headshot sound plays on any authoritative headshot (railgun kill or nailgun wound), never on body hits (`hitLocation === 'body'`) and never on client-side prediction.
+- Volume and pitch are kept reasonable and deterministic; multiple rapid headshots may overlap/retrigger safely.

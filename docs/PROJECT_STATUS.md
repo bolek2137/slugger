@@ -7,7 +7,7 @@
 | CLIENT-002 | ✅ Integrated | 240b568 | work/client-002-combat-ui |
 | CHARACTER-001 | ✅ Integrated | 383e94a | work/renderer-002-character |
 | PROJECTILE-001 | ✅ Integrated | 6b4f92f | work/server-002-projectile |
-| AUDIO-001 | 🔄 Running | — | work/client-003-audio |
+| AUDIO-001 | ✅ Integrated | 146e8cc | work/client-003-audio |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
 
@@ -29,8 +29,9 @@
 
 ### AUDIO-001 — Headshot Bone-Crunch Sound
 
-- **Status:** ⏳ Waiting — depends on CHARACTER-001 (head hitbox) + PROJECTILE-001 (hit_location on DamageEvent), both now integrated.
+- **Status:** ✅ Integrated into `main` at commit `146e8cc` (merge from `work/client-003-audio`).
 - **Task spec:** `docs/tasks/AUDIO-001.md`
-- **Worktree:** `/home/aiagent/slugger-audio` (branch `work/client-003-audio`, base needs rebase onto main)
+- **Worktree:** `/home/aiagent/slugger-audio` (branch `work/client-003-audio`)
 - **Dependencies:** CHARACTER-001 ✅, PROJECTILE-001 ✅, NETWORK-002 ✅, CLIENT-002 ✅ — all complete.
-- **Will launch next.**
+- **Checks:** `npm --prefix client run test` passes, `cargo test` passes, `./scripts/check.sh` 11/11 PASS.
+- **Key changes:** `playHeadshotSound()` added to combat audio; Web Audio API synthesis (oscillator + noise burst, no external assets); `DamageEvent.hit_location = Head` triggers bone-crunch sound; purely cosmetic; server decides all outcomes.
