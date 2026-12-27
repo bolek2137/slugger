@@ -6,10 +6,10 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 
 ## Current phase / milestone
 
-- **Phase:** Phase 2 — Gameplay and Character (humanoid hitboxes, projectiles, headshot audio).
-- **Milestone:** MILESTONE-001 (verified) → MILESTONE-002 (in progress: two-client combat).
-- **Status:** Phase 2 combat tasks (COMBAT-001, WEAPON-001, WEAPON-002, NETWORK-002, CLIENT-002) all merged into `main` at `4e6a098`. CHARACTER-001 and PROJECTILE-001 subagents launched. AUDIO-001 waiting on both.
-- **Integration worktree:** `/home/aiagent/slugger-phase1` (at `4e6a098`, clean).
+- **Phase:** Phase 3 — Movement Redesign, Game Feel, Combat Balancing & Optimization (MILESTONE-003).
+- **Milestone:** MILESTONE-001 (verified) → MILESTONE-002 (blocked: CHARACTER-001, PROJECTILE-001, AUDIO-001 incomplete due to subagent HTTP 429 rate limits) → MILESTONE-003 (in progress).
+- **Status:** MOVEMENT-001 (server movement: walking + jumping) INTEGRATED into `main` at `983fae6`. All 11/11 check.sh stages pass, 211 server tests pass. CAMERA-001 blocked by HTTP 429. NETWORK-003 and BALANCE-001 ready to launch.
+- **Integration worktree:** `/home/aiagent/slugger-phase1` merged into `main` at `983fae6`; push to origin/main blocked by GitHub authentication (no credentials in environment).
 
 ## Bootstrap acceptance baseline
 
@@ -77,9 +77,9 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 - **Task spec:** `docs/tasks/AUDIO-001.md`
 - **Worktree:** `/home/aiagent/slugger-audio` (branch `work/client-003-audio`, base `4e6a098`)
 
-## Phase 3 — Preparation in Progress
+## Phase 3 — In Progress
 
-Per the Phase 3 Execution Directive, Phase 2 MILESTONE-002 acceptance cannot be claimed until CHARACTER-001, PROJECTILE-001 and AUDIO-001 are complete (blocked by provider HTTP 429 rate limits on subagents).
+Per the Phase 3 Execution Directive, Phase 2 MILESTONE-002 acceptance cannot be claimed until CHARACTER-001, PROJECTILE-001 and AUDIO-001 are complete (blocked by provider HTTP 429 rate limits on subagents). Phase 3 proceeds independently since MOVEMENT-001 does not depend on Phase 2 character/projectile tasks.
 
 Phase 3 task specs created:
 - `docs/tasks/MOVEMENT-001.md` — Server movement redesign: walking and jumping
@@ -90,24 +90,53 @@ Phase 3 task specs created:
 - `docs/tasks/PLAYTEST-001.md` — Playtest scenarios and measurement
 - `docs/tasks/PERF-001.md` — Performance profiling
 
-Phase 3 worktrees created (all at `main` `4e6a098`):
-- `/home/aiagent/slugger-movement` → `work/server-003-movement` (MOVEMENT-001) — ✅ COMPLETE at commit `f777315`. All 11/11 check.sh stages pass, 211 server tests pass. Ready for integration.
-- `/home/aiagent/slugger-camera` → `work/client-004-camera` (CAMERA-001) — subagent session ses_d4aa60c73ffeS7pxaZhXokGE7Z: HTTP 429 rate limit (no changes committed).
-- `/home/aiagent/slugger-balance` → `work/server-004-balance` (BALANCE-001) — waiting for MOVEMENT-001 integration.
-- `/home/aiagent/slugger-network-003` → `work/network-003-movement` (NETWORK-003) — waiting for MOVEMENT-001 integration.
+## Phase 3 task status (on `main` at `983fae6`)
 
-MOVEMENT-001 key changes (commit f777315):
-- ARENA_HEIGHT 10 → 45 m; PlayerState gains grounded + jump_ready; InputCommand gains jump
-- MovementConfig: jump_velocity=36, air_control=0.4, ground_friction=10, max_walk_speed=6; steering=12, wall_restitution=0.3, floor_restitution=0
-- Floor stops + grounded=true (no bounce); ceiling stops upward (no bounce); walls reflect with restitution
-- Jump only when grounded && jump_ready; jump_ready cleared on jump, re-armed on release
-- 22 new tests, all 211 server tests pass, clippy/fmt/build all PASS, ./scripts/check.sh 11/11 PASS
+| Task | Status | Commit | Branch |
+|------|--------|--------|--------|
+| MOVEMENT-001 | ✅ Integrated | f777315 | work/server-003-movement |
+| CAMERA-001 | ⚠️ Blocked | — | work/client-004-camera |
+| NETWORK-003 | 🔄 Launching | — | work/network-003-movement |
+| BALANCE-001 | 🔄 Launching | — | work/server-004-balance |
+| VISUAL-001 | ⏳ Waiting | — | (worktree not created) |
+| PLAYTEST-001 | ⏳ Waiting | — | (worktree not created) |
+| PERF-001 | ⏳ Waiting | — | (worktree not created) |
+
+### MOVEMENT-001 — Server Movement Redesign: Walking and Jumping
+
+- **Status:** ✅ Integrated into `main` at commit `f777315` (merge commit `e8833a0`).
+- **Worktree:** `/home/aiagent/slugger-movement` (branch `work/server-003-movement`, base `4e6a098`)
+- **Subagent session:** ses_d4aa6598cffeoPhMfwXolbhtob — COMPLETE
+- **Checks:** All 11/11 `./scripts/check.sh` stages PASS; 211 server tests pass; clippy PASS; fmt PASS; release build PASS.
+- **Key changes:** ARENA_HEIGHT 10→45m; PlayerState gains grounded+jump_ready; InputCommand gains jump; MovementConfig gains jump_velocity=36, air_control=0.4, ground_friction=10, max_walk_speed=6; floor_restitution=0 (no bounce); wall_restitution=0.3; steering=12; 22 new tests; ADR-0014 created.
+
+### CAMERA-001 — Client Camera and Controls for Walking/Jumping
+
+- **Status:** ⚠️ Blocked by provider HTTP 429 rate limit. Task spec and worktree ready; subagent cannot run.
+- **Task spec:** `docs/tasks/CAMERA-001.md`
+- **Worktree:** `/home/aiagent/slugger-camera` (branch `work/client-004-camera`, base `4e6a098`)
+- **Subagent session:** ses_d4aa60c73ffeS7pxaZhXokGE7Z — HTTP 429 (no changes committed)
+- **Dependencies:** MOVEMENT-001 (complete, integrated into main)
+
+### NETWORK-003 — Network Interfaces for Movement and Jump Commands
+
+- **Status:** 🔄 Ready to launch. Depends on MOVEMENT-001 (complete).
+- **Task spec:** `docs/tasks/NETWORK-003.md`
+- **Worktree:** `/home/aiagent/slugger-network-003` (branch `work/network-003-movement`, base `4e6a098` — needs rebase onto main `983fae6`)
+- **Dependencies:** MOVEMENT-001 (complete)
+
+### BALANCE-001 — Gameplay Configuration and Combat Balancing
+
+- **Status:** 🔄 Ready to launch. Depends on MOVEMENT-001 (complete).
+- **Task spec:** `docs/tasks/BALANCE-001.md`
+- **Worktree:** `/home/aiagent/slugger-balance` (branch `work/server-004-balance`, base `4e6a098` — needs rebase onto main `983fae6`)
+- **Dependencies:** MOVEMENT-001 (complete)
 
 Phase 3 dependency order:
-1. MOVEMENT-001 (server movement) ✅ COMPLETE — needs integration to main
+1. MOVEMENT-001 (server movement) ✅ COMPLETE — integrated into main
 2. CAMERA-001 (client camera) — BLOCKED (HTTP 429), depends on MOVEMENT-001
-3. NETWORK-003 (jump commands over network) — depends on MOVEMENT-001 — ready to launch
-4. BALANCE-001 (tuning values) — depends on MOVEMENT-001 — ready to launch
+3. NETWORK-003 (jump commands over network) — depends on MOVEMENT-001 — launching now
+4. BALANCE-001 (tuning values) — depends on MOVEMENT-001 — launching now
 5. VISUAL-001 (character animation) — depends on MOVEMENT-001 + CHARACTER-001
 6. PLAYTEST-001 (playtest scenarios) — depends on all above
 7. PERF-001 (performance profiling) — depends on all above
