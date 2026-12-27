@@ -236,6 +236,30 @@ if [[ $DO_BUMP -eq 1 && "$VERSION" == "$CURRENT_VERSION" ]]; then
   die "version $VERSION is already current; use --no-bump to rebuild it"
 fi
 
+# Bump PRODUCT_VERSION in client and server source files to match new VERSION.
+# PROTOCOL_VERSION is NOT touched here (it's a separate protocol compatibility version).
+if [[ $DO_BUMP -eq 1 ]]; then
+  # Find current PRODUCT_VERSION across client and server source files.
+  CURRENT_PRODUCT_VERSION=""
+  for f in client/src/game/contract.ts server/src/game_contract.rs; do
+    if [[ -f "$f" ]]; then
+      val=$(grep -oP 'PRODUCT_VERSION[^=]*=\s*"\K[0-9]+\.[0-9]+\.[0-9]+' "$f" 2>/dev/null || true)
+      if [[ -n "$val" ]] && [[ -z "$CURRENT_PRODUCT_VERSION" ]]; then
+        CURRENT_PRODUCT_VERSION="$val"
+      fi
+    fi
+  done
+  if [[ -z "$CURRENT_PRODUCT_VERSION" ]]; then
+    die "could not find PRODUCT_VERSION in client/server source files"
+  fi
+  log "bumping PRODUCT_VERSION from $CURRENT_PRODUCT_VERSION to $VERSION"
+  for f in client/src/game/contract.ts server/src/game_contract.rs; do
+    if [[ -f "$f" ]]; then
+      sed -i "s/\(PRODUCT_VERSION[^=]*=\s*\"\)[0-9]\+\.[0-9]\+\.[0-9]\+/\1$VERSION/" "$f"
+    fi
+  done
+fi
+
 if [[ $PRINT_VERSION -eq 1 ]]; then
   printf '%s\n' "$VERSION"
   exit 0
