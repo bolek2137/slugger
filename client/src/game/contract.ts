@@ -35,7 +35,7 @@ export interface PlayerSnapshot {
   lifecycle: LifecycleState;
   health: number;
   score: number;
-  sleepingStartMs: number | null;
+  sleepingStartTick: number | null;
   lastInputSequence: number | null;
 }
 
@@ -63,7 +63,7 @@ export interface SampledPlayer {
   lifecycle: LifecycleState;
   health: number;
   score: number;
-  sleepingStartMs: number | null;
+  sleepingStartTick: number | null;
   /** Cosmetic animation state (computed by main.ts from velocity/lifecycle). */
   animationState?:
     | 'idle'

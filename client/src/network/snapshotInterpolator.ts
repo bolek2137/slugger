@@ -80,7 +80,7 @@ export function createSnapshotInterpolator(options?: {
           lifecycle: p.lifecycle,
           health: p.health,
           score: p.score,
-          sleepingStartMs: p.sleepingStartMs,
+          sleepingStartTick: p.sleepingStartTick,
         }));
       }
       if (afterIndex === -1) {
@@ -92,7 +92,7 @@ export function createSnapshotInterpolator(options?: {
           lifecycle: p.lifecycle,
           health: p.health,
           score: p.score,
-          sleepingStartMs: p.sleepingStartMs,
+          sleepingStartTick: p.sleepingStartTick,
         }));
       }
 
@@ -125,7 +125,7 @@ export function createSnapshotInterpolator(options?: {
             lifecycle: beforePlayer.lifecycle,
             health: beforePlayer.health,
             score: beforePlayer.score,
-            sleepingStartMs: beforePlayer.sleepingStartMs,
+            sleepingStartTick: beforePlayer.sleepingStartTick,
           });
           continue;
         }
@@ -147,7 +147,7 @@ export function createSnapshotInterpolator(options?: {
           lifecycle: afterPlayer.lifecycle,
           health: afterPlayer.health,
           score: afterPlayer.score,
-          sleepingStartMs: afterPlayer.sleepingStartMs,
+          sleepingStartTick: afterPlayer.sleepingStartTick,
         });
       }
       // Players that joined after the "before" snapshot but exist in "after"
@@ -162,7 +162,7 @@ export function createSnapshotInterpolator(options?: {
             lifecycle: afterPlayer.lifecycle,
             health: afterPlayer.health,
             score: afterPlayer.score,
-            sleepingStartMs: afterPlayer.sleepingStartMs,
+            sleepingStartTick: afterPlayer.sleepingStartTick,
           });
         }
       }
