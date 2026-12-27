@@ -1,10 +1,10 @@
 import {
-  DEFAULT_SERVER_URL,
   computeAnimationState,
   inputForCameraYaw,
   playerColor,
   RAILGUN_DAMAGE,
 } from './game/contract';
+import { DEFAULT_SERVER_URL } from './network/protocol';
 import type {
   InputState,
   LifecycleState,
