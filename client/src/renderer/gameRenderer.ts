@@ -73,19 +73,23 @@ precision highp float;
 layout(location = 0) in vec3 aPosition;
 uniform mat4 uViewProjection;
 uniform vec3 uColor;
+uniform float uAlpha;
 out vec3 vColor;
+out float vAlpha;
 void main() {
   gl_Position = uViewProjection * vec4(aPosition, 1.0);
   vColor = uColor;
+  vAlpha = uAlpha;
 }
 `;
 
 const BEAM_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 in vec3 vColor;
+in float vAlpha;
 out vec4 outColor;
 void main() {
-  outColor = vec4(vColor, 1.0);
+  outColor = vec4(vColor, vAlpha);
 }
 `;
 
@@ -117,6 +121,7 @@ interface ViewProjectionProps {
 interface ActiveBeam {
   start: [number, number, number];
   end: [number, number, number];
+  startTime: number;
   endTime: number;
 }
 
@@ -134,9 +139,6 @@ interface ActiveHitEffect {
   type: 'kill' | 'wound';
   endTime: number;
 }
-
-/** Railgun beam colour. */
-const BEAM_COLOR: [number, number, number] = [1.0, 0.6, 0.1];
 
 /** Nailgun projectile colours by weapon. */
 const PROJECTILE_COLOR: Record<WeaponId, [number, number, number]> = {
@@ -273,6 +275,16 @@ export function createGameRenderer(
         uColor: regl.prop<{ uColor: [number, number, number] }, 'uColor'>(
           'uColor',
         ),
+        uAlpha: regl.prop<{ uAlpha: number }, 'uAlpha'>('uAlpha'),
+      },
+      blend: {
+        enable: true,
+        func: {
+          srcRGB: 'src alpha',
+          srcAlpha: 1,
+          dstRGB: 'one minus src alpha',
+          dstAlpha: 1,
+        },
       },
       count: 0,
       primitive: 'lines',
@@ -327,28 +339,48 @@ export function createGameRenderer(
       time: number,
     ): void {
       // --- Railgun beams (lines) ---
-      let beamVertexCount = 0;
-      const beamVertices: number[] = [];
       const liveBeams: ActiveBeam[] = [];
       for (const beam of activeBeams) {
         if (time >= beam.endTime) {
           continue;
         }
         liveBeams.push(beam);
-        beamVertices.push(...beam.start, ...beam.end);
-        beamVertexCount += 2;
       }
       activeBeams.length = 0;
       activeBeams.push(...liveBeams);
 
-      if (beamVertexCount > 0) {
-        beamBuffer({ data: new Float32Array(beamVertices) });
+      for (const beam of activeBeams) {
+        const lifetime = Math.max(1, beam.endTime - beam.startTime);
+        const t = (time - beam.startTime) / lifetime;
+        const alpha = Math.max(0, Math.min(1, 1 - t));
+        if (alpha <= 0) {
+          continue;
+        }
+        beamBuffer({
+          data: new Float32Array([
+            beam.start[0],
+            beam.start[1],
+            beam.start[2],
+            beam.end[0],
+            beam.end[1],
+            beam.end[2],
+          ]),
+        });
+        // Subtle outer glow pass.
         drawBeam({
           viewProjection,
-          uColor: BEAM_COLOR,
-          count: beamVertexCount,
+          uColor: [0.45, 0.9, 1.0],
+          uAlpha: alpha * 0.25,
+          count: 2,
         });
-        drawCalls += 1;
+        // Bright core pass.
+        drawBeam({
+          viewProjection,
+          uColor: [0.9, 1.0, 1.0],
+          uAlpha: alpha,
+          count: 2,
+        });
+        drawCalls += 2;
       }
 
       // --- Nailgun projectiles (spheres) ---
@@ -481,13 +513,19 @@ export function createGameRenderer(
         const t = now();
         drawCombatEffects(viewProjection, t);
       },
-      /** Spawn a client-predicted railgun beam (cosmetic only). */
+      /** Spawn a railgun beam trace (cosmetic only). */
       spawnBeam(
         start: [number, number, number],
         end: [number, number, number],
         durationMs: number,
       ): void {
-        activeBeams.push({ start, end, endTime: now() + durationMs });
+        const startTime = now();
+        activeBeams.push({
+          start,
+          end,
+          startTime,
+          endTime: startTime + durationMs,
+        });
       },
       /** Spawn a client-predicted nailgun projectile (cosmetic only). */
       spawnProjectile(

@@ -1,7 +1,7 @@
 /** Shared browser-side contracts for SLUGGER Phase 1. Lead-owned. */
 
 export const PROTOCOL_VERSION = 3;
-export const PRODUCT_VERSION = "0.14.0";
+export const PRODUCT_VERSION = '0.14.0';
 export const DEFAULT_SIMULATION_TICK_RATE_HZ = 120;
 export const DEFAULT_SNAPSHOT_RATE_HZ = 30;
 export const DEFAULT_INPUT_SEND_RATE_HZ = 60;
@@ -294,6 +294,8 @@ export type WeaponId = 'railgun' | 'nailgun';
 export interface WeaponState {
   selected: WeaponId;
   railgunChargeStartMs: number | null; // null when not charging
+  /** Local timestamp (ms) when railgun recovery ends; null when not recovering. */
+  railgunRecoveryEndMs: number | null;
 }
 
 /** Client → server: weapon selection intent. */
@@ -315,6 +317,10 @@ export interface FireCommand {
 export interface ShotResult {
   type: 'shotResult';
   sequence: number;
+  shooterId: number;
+  weaponId: WeaponId;
+  origin: Vec3;
+  end: Vec3;
   hit: boolean;
   targetId: number | null;
   serverTick: number;
@@ -381,10 +387,13 @@ export interface CombatSnapshot extends WorldSnapshot {
 export const DEFAULT_WEAPON_STATE: WeaponState = {
   selected: 'railgun',
   railgunChargeStartMs: null,
+  railgunRecoveryEndMs: null,
 };
 
 /** Railgun charge duration in milliseconds. */
 export const RAILGUN_CHARGE_MS = 2000;
+/** Railgun post-shot recovery duration in milliseconds (authoritative). */
+export const RAILGUN_RECOVERY_MS = 3000;
 
 /** Nailgun minimum fire interval in milliseconds (4 shots/second = 250ms). */
 export const NAILGUN_FIRE_INTERVAL_MS = 250;

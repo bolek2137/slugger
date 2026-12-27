@@ -158,6 +158,7 @@ fn railgun_charge_timing() {
     let mut state = slugger_server::game_contract::WeaponState {
         selected: WeaponId::Railgun,
         railgun_charge_start_tick: None,
+        railgun_recovery_end_tick: None,
     };
     railgun.start_charge(&mut state, 100);
     assert!(!railgun.is_charge_complete(&state, 339)); // 100 + 239
@@ -170,6 +171,7 @@ fn railgun_fire_hit_and_damage_body() {
     let mut state = slugger_server::game_contract::WeaponState {
         selected: WeaponId::Railgun,
         railgun_charge_start_tick: Some(0),
+        railgun_recovery_end_tick: None,
     };
     // Shooter at body-hitbox height (y = 0.90).
     let shooter = Vec3::new(0.0, 0.90, 0.0);
@@ -204,6 +206,7 @@ fn railgun_fire_hit_records_headshot() {
     let mut state = slugger_server::game_contract::WeaponState {
         selected: WeaponId::Railgun,
         railgun_charge_start_tick: Some(0),
+        railgun_recovery_end_tick: None,
     };
     // Shooter at head-hitbox height (y = 1.45).
     let shooter = Vec3::new(0.0, 1.45, 0.0);
@@ -236,6 +239,7 @@ fn railgun_duplicate_sequence_rejected() {
     let mut state = slugger_server::game_contract::WeaponState {
         selected: WeaponId::Railgun,
         railgun_charge_start_tick: Some(0),
+        railgun_recovery_end_tick: None,
     };
     let shooter = Vec3::new(0.0, 0.90, 0.0);
     let others = vec![railgun_player(2, 10.0, 0.0, 0.0, 100)];
@@ -278,6 +282,7 @@ fn railgun_charge_not_complete_rejected() {
     let mut state = slugger_server::game_contract::WeaponState {
         selected: WeaponId::Railgun,
         railgun_charge_start_tick: Some(100),
+        railgun_recovery_end_tick: None,
     };
     let shooter = Vec3::new(0.0, 0.90, 0.0);
 

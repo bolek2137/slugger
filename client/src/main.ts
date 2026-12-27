@@ -343,13 +343,7 @@ function start(): void {
     const forwardArray: [number, number, number] = [aim[0], aim[1], aim[2]];
 
     if (selectedWeapon === 'railgun') {
-      // Hitscan beam: draw from origin along aim direction.
-      const beamEnd: [number, number, number] = [
-        originArray[0] + forwardArray[0] * 100,
-        originArray[1] + forwardArray[1] * 100,
-        originArray[2] + forwardArray[2] * 100,
-      ];
-      renderer.spawnBeam(originArray, beamEnd, 150);
+      // Authoritative beam trace is rendered when the server confirms the shot.
       audio.playRailgunFire();
     } else {
       // Nailgun projectile: cosmetic linear movement.
@@ -434,7 +428,13 @@ function start(): void {
   // The client never decides a hit — it only renders what the server confirms.
   client.onShotResult((event) => {
     hud.onShotResult(event);
-    // Crosshair hit feedback is handled inside hud.onShotResult.
+    if (event.weaponId === 'railgun') {
+      renderer.spawnBeam(
+        [event.origin.x, event.origin.y, event.origin.z],
+        [event.end.x, event.end.y, event.end.z],
+        1000,
+      );
+    }
   });
 
   client.onDamageEvent((event) => {

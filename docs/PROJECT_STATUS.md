@@ -18,6 +18,7 @@
 | PERF-001 | ✅ Integrated | ab834b3 | work/test-004-perf |
 | PLAYTEST-001 | ✅ Integrated | 559d713 | work/test-003-playtest |
 | INPUT-001 | ✅ Integrated | 56d266f | work/input-001-controls (merged to main) |
+| RAILGUN-FEEDBACK-001 | 🟡 In worktree (not integrated) | - | work/railgun-feedback-001 |
 
 ## Release
 
@@ -143,3 +144,12 @@
 - **Dependencies:** COMBAT-001, WEAPON-001, WEAPON-002, MOVEMENT-001, NETWORK-002, NETWORK-003 (all complete).
 - **Checks:** `./scripts/check.sh` 11/11 PASS; `cargo test` 140 pass; `cargo clippy -D warnings` PASS; `cargo fmt --check` PASS; `cargo build --release` PASS; `npm run test` 68 pass; `npm run typecheck` PASS; `npm run format:check` PASS; `npm run lint` PASS; `npm run build` PASS.
 - **Key changes:** Canonical controls: Mouse 1 = fire, Mouse 2 = jump, Space = wake/respawn (sleeping/dead only), WASD = movement. Removed Space-as-jump binding. Protocol version bumped 2→3 (new `wakeCommand` message). Server: Dead→Sleeping transition on death, auto-respawn after SLEEPING_MAX_MS (5 s), wake command respawns early with dedup, `respawn_player` accepts Sleeping. Client: edge-detected Mouse 2 jump, edge-detected Space wake, context menu suppression, focus loss clears all input state. Tests: client unit tests for input mapping, server unit tests for jump/wake/sleeping lifecycle, protocol tests for wake command decode, browser verification procedure added to docs/TESTING.md.
+
+### RAILGUN-FEEDBACK-001 — Railgun Recovery and Quake-Style Shot Trace
+
+- **Status:** 🟡 Implemented in worktree (not integrated into `main`)
+- **Task spec:** `docs/tasks/RAILGUN-FEEDBACK-001.md`
+- **Worktree:** `/home/aiagent/slugger-railgun-feedback` (branch `work/railgun-feedback-001`, base `d0cdc55`)
+- **Source/decision:** Recovery duration = **3000 ms (3 s, 360 ticks @ 120 Hz)** per user instruction (2026-12-27); documented as `RAILGUN_RECOVERY_MS`.
+- **Key changes:** Server railgun has distinct post-shot recovery (`RAILGUN_RECOVERY_MS`, tick-based) and rejects fire during recovery; shot result protocol includes authoritative `shooterId/weaponId/origin/end` for trace rendering; world broadcasts shot/damage/death events for railgun fire; client renders 1s fading beam traces (core + glow) from server shot results.
+- **Checks:** `cargo test --manifest-path server/Cargo.toml` PASS (includes new railgun recovery tests); `npm --prefix client run typecheck` PASS; `npm --prefix client run test` PASS. Full `./scripts/check.sh` and browser multiplayer verification still to run before integration.

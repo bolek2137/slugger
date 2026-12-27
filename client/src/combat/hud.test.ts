@@ -118,6 +118,10 @@ describe('combat HUD', () => {
     const shotHit: ShotResult = {
       type: 'shotResult',
       sequence: 1,
+      shooterId: 1,
+      weaponId: 'railgun',
+      origin: { x: 0, y: 1, z: 0 },
+      end: { x: 5, y: 1, z: 0 },
       hit: true,
       targetId: 2,
       serverTick: 12,
@@ -128,6 +132,10 @@ describe('combat HUD', () => {
     const shotMiss: ShotResult = {
       type: 'shotResult',
       sequence: 2,
+      shooterId: 1,
+      weaponId: 'railgun',
+      origin: { x: 0, y: 1, z: 0 },
+      end: { x: 50, y: 1, z: 0 },
       hit: false,
       targetId: null,
       serverTick: 13,

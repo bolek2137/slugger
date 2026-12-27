@@ -8,7 +8,7 @@
 
 use crate::game_contract::{
     ArenaConfig, DamageEvent, FireCommand, PlayerId, ShotResult, Vec3, WeaponId, WeaponState,
-    RAILGUN_CHARGE_MS, RAILGUN_DAMAGE,
+    RAILGUN_CHARGE_MS, RAILGUN_DAMAGE, RAILGUN_RECOVERY_MS,
 };
 use crate::sim::hitbox::PlayerHitboxes;
 use crate::sim::hitscan::{trace_beam, PlayerHitboxTarget};
@@ -27,6 +27,8 @@ pub enum RailgunError {
     WeaponNotRailgun,
     /// The railgun charge is not yet complete.
     ChargeNotComplete,
+    /// The railgun is still in post-shot recovery.
+    RecoveryNotComplete,
     /// The targeted player was not found.
     PlayerNotFound(PlayerId),
     /// A duplicate or replayed fire command sequence was received.
@@ -50,6 +52,8 @@ pub struct RailgunFireResult {
 pub struct Railgun {
     /// Charge duration in milliseconds.
     charge_duration_ms: u64,
+    /// Post-shot recovery duration in milliseconds.
+    recovery_duration_ms: u64,
     /// Simulation tick rate in Hz, used to convert ms to ticks.
     tick_rate_hz: u32,
     /// Knockback impulse magnitude applied to a hit target (m/s).
@@ -64,8 +68,9 @@ pub struct Railgun {
 impl Railgun {
     /// Creates a railgun with the given charge duration and tick rate.
     pub fn new(charge_duration_ms: u64, tick_rate_hz: u32) -> Self {
-        Self::with_knockback(
+        Self::with_recovery(
             charge_duration_ms,
+            RAILGUN_RECOVERY_MS,
             tick_rate_hz,
             DEFAULT_KNOCKBACK_MAGNITUDE,
         )
@@ -73,16 +78,23 @@ impl Railgun {
 
     /// Creates a railgun with defaults (`RAILGUN_CHARGE_MS`, 120 Hz).
     pub fn with_defaults() -> Self {
-        Self::new(RAILGUN_CHARGE_MS, DEFAULT_TICK_RATE_HZ)
+        Self::with_recovery(
+            RAILGUN_CHARGE_MS,
+            RAILGUN_RECOVERY_MS,
+            DEFAULT_TICK_RATE_HZ,
+            DEFAULT_KNOCKBACK_MAGNITUDE,
+        )
     }
 
-    fn with_knockback(
+    fn with_recovery(
         charge_duration_ms: u64,
+        recovery_duration_ms: u64,
         tick_rate_hz: u32,
         knockback_magnitude: f32,
     ) -> Self {
         Self {
             charge_duration_ms,
+            recovery_duration_ms,
             tick_rate_hz,
             knockback_magnitude,
             last_fire_sequence: std::collections::BTreeMap::new(),
@@ -95,15 +107,39 @@ impl Railgun {
         self.charge_duration_ms
     }
 
+    /// Post-shot recovery duration in milliseconds.
+    pub fn recovery_duration_ms(&self) -> u64 {
+        self.recovery_duration_ms
+    }
+
     /// Charge duration in simulation ticks, rounded up.
     pub fn charge_duration_ticks(&self) -> u64 {
         let timestep_ms = 1000.0 / f64::from(self.tick_rate_hz);
         (self.charge_duration_ms as f64 / timestep_ms).ceil() as u64
     }
 
+    /// Recovery duration in simulation ticks, rounded up.
+    pub fn recovery_duration_ticks(&self) -> u64 {
+        let timestep_ms = 1000.0 / f64::from(self.tick_rate_hz);
+        (self.recovery_duration_ms as f64 / timestep_ms).ceil() as u64
+    }
+
     /// Returns the tick at which a charge begun at `start_tick` completes.
     pub fn charge_complete_tick(&self, start_tick: u64) -> u64 {
         start_tick.saturating_add(self.charge_duration_ticks())
+    }
+
+    /// Returns the tick at which post-shot recovery ends (firing becomes allowed).
+    pub fn recovery_end_tick(&self, fire_tick: u64) -> u64 {
+        fire_tick.saturating_add(self.recovery_duration_ticks())
+    }
+
+    /// Returns `true` if the railgun is still in post-shot recovery.
+    pub fn is_in_recovery(&self, weapon_state: &WeaponState, current_tick: u64) -> bool {
+        match weapon_state.railgun_recovery_end_tick {
+            Some(end) => current_tick < end,
+            None => false,
+        }
     }
 
     /// Returns `true` if the railgun charge is complete at `current_tick`.
@@ -130,17 +166,24 @@ impl Railgun {
         weapon_state.railgun_charge_start_tick = None;
     }
 
+    /// Clears post-shot recovery state.
+    pub fn clear_recovery(&self, weapon_state: &mut WeaponState) {
+        weapon_state.railgun_recovery_end_tick = None;
+    }
+
     /// Validates and executes a railgun fire command.
     ///
     /// # Validation
     /// - The railgun must be selected.
-    /// - The charge must be complete.
     /// - The fire command sequence must be strictly newer than the last
     ///   processed sequence for this player (duplicate/replay protection).
+    /// - The railgun must not be in post-shot recovery.
+    /// - The charge must be complete.
     /// - The aim direction must be a valid non-zero finite vector.
     ///
-    /// On success, the charge is cleared and a [`ShotResult`] plus an optional
-    /// [`DamageEvent`] with knockback are returned.
+    /// On success, the charge is cleared, recovery is started, and a
+    /// [`ShotResult`] plus an optional [`DamageEvent`] with knockback are
+    /// returned.
     #[allow(clippy::too_many_arguments)]
     pub fn fire(
         &mut self,
@@ -170,6 +213,10 @@ impl Railgun {
             }
         }
 
+        if self.is_in_recovery(weapon_state, server_tick) {
+            return Err(RailgunError::RecoveryNotComplete);
+        }
+
         if !self.is_charge_complete(weapon_state, server_tick) {
             return Err(RailgunError::ChargeNotComplete);
         }
@@ -188,8 +235,9 @@ impl Railgun {
 
         let scan = trace_beam(shooter_position, aim_direction, &targets, arena, shooter_id);
 
-        // Clear the charge now that a shot has been fired.
+        // Clear the charge and start post-shot recovery.
         self.clear_charge(weapon_state);
+        weapon_state.railgun_recovery_end_tick = Some(self.recovery_end_tick(server_tick));
 
         // Record the accepted sequence so duplicates are rejected.
         self.last_fire_sequence
@@ -197,6 +245,10 @@ impl Railgun {
 
         let shot_result = ShotResult {
             sequence: command.sequence,
+            shooter_id,
+            weapon_id: WeaponId::Railgun,
+            origin: shooter_position,
+            end: scan.hit_point,
             hit: scan.hit,
             target_id: scan.target_id,
             server_tick,
@@ -346,6 +398,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: None,
+            railgun_recovery_end_tick: None,
         };
         railgun.start_charge(&mut weapon_state, 100);
         assert!(!railgun.is_charge_complete(&weapon_state, 100));
@@ -358,6 +411,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: None,
+            railgun_recovery_end_tick: None,
         };
         railgun.start_charge(&mut weapon_state, 100);
         assert!(railgun.is_charge_complete(&weapon_state, 100 + 240));
@@ -370,6 +424,7 @@ mod tests {
         let weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: None,
+            railgun_recovery_end_tick: None,
         };
         assert!(!railgun.is_charge_complete(&weapon_state, 10_000));
     }
@@ -380,6 +435,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Nailgun,
             railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
         };
         let result = railgun.fire(
             &mut weapon_state,
@@ -399,6 +455,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(100),
+            railgun_recovery_end_tick: None,
         };
         let result = railgun.fire(
             &mut weapon_state,
@@ -418,6 +475,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
         };
         // Shooter at body-hitbox height (feet_y + body_offset_y = 0 + 0.90).
         let shooter_position = Vec3::new(0.0, 0.90, 0.0);
@@ -464,6 +522,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
         };
         // Shooter at head-hitbox height (feet_y + head_offset_y = 0 + 1.45).
         let shooter_position = Vec3::new(0.0, 1.45, 0.0);
@@ -494,6 +553,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
         };
         let shooter_position = Vec3::new(0.0, 0.90, 0.0);
         // Player far off to the side (+Z), not in the beam path (+X).
@@ -522,6 +582,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
         };
         let shooter_position = Vec3::new(0.0, 0.90, 0.0);
         let other_players = vec![player(2, 10.0, 0.0, 0.0, 100)];
@@ -582,6 +643,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
         };
         let shooter_position = Vec3::new(0.0, 0.90, 0.0);
         let other_players = vec![];
@@ -623,6 +685,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
         };
 
         let result = railgun.fire(
@@ -654,6 +717,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
         };
         let shooter_position = Vec3::new(0.0, 0.90, 0.0);
         let other_players = vec![
@@ -685,6 +749,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
         };
         let shooter_position = Vec3::new(0.0, 0.90, 0.0);
         // Player beyond the arena wall (half extent is 24 m).
@@ -713,6 +778,7 @@ mod tests {
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
         };
         // Shooter at body-hitbox height, target to the north (+Z).
         let shooter_position = Vec3::new(0.0, 0.90, 0.0);
@@ -734,5 +800,150 @@ mod tests {
         assert!((damage_event.knockback.z - DEFAULT_KNOCKBACK_MAGNITUDE).abs() < 1e-3);
         assert!(damage_event.knockback.x.abs() < 1e-3);
         assert!(damage_event.knockback.y.abs() < 1e-3);
+    }
+
+    #[test]
+    fn recovery_duration_is_3000_ms_by_default() {
+        let railgun = Railgun::with_defaults();
+        assert_eq!(railgun.recovery_duration_ms(), RAILGUN_RECOVERY_MS);
+        assert_eq!(railgun.recovery_duration_ms(), 3000);
+        // 3000 ms / (1000/120 ms per tick) = 360 ticks.
+        assert_eq!(railgun.recovery_duration_ticks(), 360);
+    }
+
+    #[test]
+    fn fire_sets_recovery_and_clears_charge() {
+        let mut railgun = Railgun::with_defaults();
+        let mut weapon_state = WeaponState {
+            selected: WeaponId::Railgun,
+            railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
+        };
+        let shooter_position = Vec3::new(0.0, 0.90, 0.0);
+        let other_players = vec![player(2, 10.0, 0.0, 0.0, 100)];
+
+        let result = railgun
+            .fire(
+                &mut weapon_state,
+                shooter_position,
+                PlayerId(1),
+                &other_players,
+                &default_arena(),
+                &fire_command(1, Vec3::new(1.0, 0.0, 0.0), 100),
+                300,
+            )
+            .unwrap();
+
+        assert!(result.shot_result.hit);
+        assert_eq!(weapon_state.railgun_charge_start_tick, None);
+        assert_eq!(weapon_state.railgun_recovery_end_tick, Some(300 + 360));
+        assert!(railgun.is_in_recovery(&weapon_state, 300));
+        assert!(railgun.is_in_recovery(&weapon_state, 300 + 359));
+        assert!(!railgun.is_in_recovery(&weapon_state, 300 + 360));
+    }
+
+    #[test]
+    fn recovery_blocks_fire_until_complete() {
+        let mut railgun = Railgun::with_defaults();
+        let mut weapon_state = WeaponState {
+            selected: WeaponId::Railgun,
+            railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
+        };
+        let shooter_position = Vec3::new(0.0, 0.90, 0.0);
+        let other_players = vec![player(2, 10.0, 0.0, 0.0, 100)];
+
+        // First shot succeeds at tick 300 (charge complete).
+        railgun
+            .fire(
+                &mut weapon_state,
+                shooter_position,
+                PlayerId(1),
+                &other_players,
+                &default_arena(),
+                &fire_command(1, Vec3::new(1.0, 0.0, 0.0), 100),
+                300,
+            )
+            .unwrap();
+
+        // Start a new charge immediately after firing (simulates holding charge).
+        railgun.start_charge(&mut weapon_state, 301);
+        assert!(railgun.is_charge_complete(&weapon_state, 301 + 240));
+
+        // Premature fire during recovery is rejected.
+        let err = railgun
+            .fire(
+                &mut weapon_state,
+                shooter_position,
+                PlayerId(1),
+                &other_players,
+                &default_arena(),
+                &fire_command(2, Vec3::new(1.0, 0.0, 0.0), 100),
+                301 + 240,
+            )
+            .unwrap_err();
+        assert_eq!(err, RailgunError::RecoveryNotComplete);
+
+        // Still rejected one tick before recovery ends.
+        let err = railgun
+            .fire(
+                &mut weapon_state,
+                shooter_position,
+                PlayerId(1),
+                &other_players,
+                &default_arena(),
+                &fire_command(2, Vec3::new(1.0, 0.0, 0.0), 100),
+                300 + 359,
+            )
+            .unwrap_err();
+        assert_eq!(err, RailgunError::RecoveryNotComplete);
+    }
+
+    #[test]
+    fn fire_succeeds_again_after_recovery_completes() {
+        let mut railgun = Railgun::with_defaults();
+        let mut weapon_state = WeaponState {
+            selected: WeaponId::Railgun,
+            railgun_charge_start_tick: Some(0),
+            railgun_recovery_end_tick: None,
+        };
+        let shooter_position = Vec3::new(0.0, 0.90, 0.0);
+        let other_players = vec![player(2, 10.0, 0.0, 0.0, 100)];
+
+        railgun
+            .fire(
+                &mut weapon_state,
+                shooter_position,
+                PlayerId(1),
+                &other_players,
+                &default_arena(),
+                &fire_command(1, Vec3::new(1.0, 0.0, 0.0), 100),
+                300,
+            )
+            .unwrap();
+
+        // Recharge during/after recovery window.
+        railgun.start_charge(&mut weapon_state, 400);
+        let fire_tick = 300 + 360; // recovery end
+        assert!(!railgun.is_in_recovery(&weapon_state, fire_tick));
+        assert!(railgun.is_charge_complete(&weapon_state, fire_tick));
+
+        let result = railgun
+            .fire(
+                &mut weapon_state,
+                shooter_position,
+                PlayerId(1),
+                &other_players,
+                &default_arena(),
+                &fire_command(2, Vec3::new(1.0, 0.0, 0.0), 100),
+                fire_tick,
+            )
+            .unwrap();
+        assert!(result.shot_result.hit);
+        assert_eq!(result.shot_result.sequence, 2);
+        assert_eq!(
+            weapon_state.railgun_recovery_end_tick,
+            Some(fire_tick + 360)
+        );
     }
 }

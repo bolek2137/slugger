@@ -379,12 +379,14 @@ impl From<crate::sim::nailgun::NailgunError> for SimulationError {
 /// Public simulation API implemented by `sim::Simulation`.
 pub trait SimulationApi {
     fn new(config: SimulationConfig) -> Self;
+    fn config(&self) -> &SimulationConfig;
     fn add_player(&mut self, id: PlayerId) -> Result<(), SimulationError>;
     fn remove_player(&mut self, id: PlayerId) -> Result<(), SimulationError>;
     fn set_input(&mut self, command: InputCommand) -> Result<(), SimulationError>;
     fn step(&mut self);
     fn tick(&self) -> u64;
     fn player(&self, id: PlayerId) -> Option<&PlayerState>;
+    fn player_mut(&mut self, id: PlayerId) -> Option<&mut PlayerState>;
     fn snapshot(&self) -> SimulationSnapshot;
     fn respawn_player(&mut self, id: PlayerId, tick: u64) -> Result<RespawnEvent, SimulationError>;
 }
@@ -457,6 +459,8 @@ pub enum WeaponId {
 pub struct WeaponState {
     pub selected: WeaponId,
     pub railgun_charge_start_tick: Option<u64>,
+    /// Server tick at which post-shot recovery ends (exclusive boundary for firing).
+    pub railgun_recovery_end_tick: Option<u64>,
 }
 
 /** Client → server: weapon selection intent. */
@@ -481,6 +485,10 @@ pub struct FireCommand {
 #[serde(rename_all = "snake_case")]
 pub struct ShotResult {
     pub sequence: u64,
+    pub shooter_id: PlayerId,
+    pub weapon_id: WeaponId,
+    pub origin: Vec3,
+    pub end: Vec3,
     pub hit: bool,
     pub target_id: Option<PlayerId>,
     pub server_tick: u64,
@@ -560,10 +568,13 @@ pub struct CombatSnapshot {
 pub const DEFAULT_WEAPON_STATE: WeaponState = WeaponState {
     selected: WeaponId::Railgun,
     railgun_charge_start_tick: None,
+    railgun_recovery_end_tick: None,
 };
 
 /** Railgun charge duration in milliseconds. */
 pub const RAILGUN_CHARGE_MS: u64 = 2000;
+/** Railgun post-shot recovery duration in milliseconds (authoritative). */
+pub const RAILGUN_RECOVERY_MS: u64 = 3000;
 
 /** Nailgun minimum fire interval in milliseconds (4 shots/second = 250ms). */
 pub const NAILGUN_FIRE_INTERVAL_MS: u64 = 250;
