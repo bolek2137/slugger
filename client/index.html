@@ -48,6 +48,42 @@
         pointer-events: none;
         user-select: none;
       }
+      #scoreboard {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        padding: 8px 12px;
+        border-radius: 4px;
+        background: rgb(8 12 17 / 70%);
+        font-size: 0.85rem;
+        line-height: 1.45;
+        pointer-events: none;
+        user-select: none;
+      }
+      #scoreboard-list {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.85rem;
+        line-height: 1.6;
+      }
+      #scoreboard .player {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 0.15rem;
+      }
+      #scoreboard .name {
+        color: #c7d2df;
+      }
+      #scoreboard .score {
+        color: #7ee3c7;
+        font-weight: 700;
+      }
+      #scoreboard .local .name {
+        color: #7ee3c7;
+        font-weight: 700;
+      }
+      #scoreboard .local .score {
+        color: #ffcf5c;
+      }
       #crosshair {
         position: fixed;
         top: 50%;
@@ -95,6 +131,20 @@
       <div>SLUGGER <span id="version">__SLUGGER_VERSION_DISPLAY__</span></div>
       <div id="connection">Connecting…</div>
       <div id="players">Players: 0</div>
+      <div id="scoreboard">
+        <div
+          style="
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.18em;
+            color: #8c9ab5;
+            margin-bottom: 0.25rem;
+          "
+        >
+          Scoreboard
+        </div>
+        <div id="scoreboard-list"></div>
+      </div>
     </div>
     <div id="crosshair" aria-hidden="true"></div>
     <div id="help">

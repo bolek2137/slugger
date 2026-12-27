@@ -225,6 +225,12 @@ impl Simulation {
                     server_tick: current_tick,
                 });
                 self.next_damage_event_id = self.next_damage_event_id.saturating_add(1);
+                // Award kill point to the attacker if the target died
+                if record.state.health <= 0 {
+                    if let Some(attacker) = self.players.get_mut(&hit.attacker_id) {
+                        attacker.state.score += 1;
+                    }
+                }
             }
         }
     }
