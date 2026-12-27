@@ -18,6 +18,7 @@ import {
   encodeClientHello,
   encodeClientInput,
   encodeClientFireCommand,
+  encodeClientWakeCommand,
   ERROR_PRODUCT_VERSION_MISMATCH,
   ERROR_PROTOCOL_VERSION_MISMATCH,
   PROTOCOL_VERSION,
@@ -243,6 +244,15 @@ export class GameSocket {
         viewTick,
       ),
     );
+  }
+
+  sendWakeCommand(): void {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    this.inputSequence += 1;
+    ws.send(encodeClientWakeCommand(this.inputSequence));
   }
 
   close(): void {

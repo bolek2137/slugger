@@ -79,6 +79,8 @@ export interface CombatNetwork {
     aimDirection: Vec3,
     viewTick: number,
   ): void;
+  /** Client -> server: wake/respawn intent from sleeping state. */
+  sendWakeCommand(): void;
   /** Server -> client: confirmed shot result (hit/miss + target). */
   onShotResult(handler: (event: ShotResult) => void): void;
   /** Server -> client: authoritative damage event. */
@@ -165,6 +167,13 @@ export function createCombatNetwork(): CombatNetwork {
         throw new Error('combat network is not bound to a socket');
       }
       socket.sendFireCommand(weaponId, aimDirection, viewTick);
+    },
+
+    sendWakeCommand(): void {
+      if (!socket) {
+        throw new Error('combat network is not bound to a socket');
+      }
+      socket.sendWakeCommand();
     },
 
     onShotResult(handler: (event: ShotResult) => void): void {

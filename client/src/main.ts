@@ -6,6 +6,7 @@ import {
 } from './game/contract';
 import type {
   InputState,
+  LifecycleState,
   MovementKeys,
   RenderPlayer,
   SampledPlayer,
@@ -22,7 +23,7 @@ import { createCombatHUD } from './combat/hud';
 import { createCombatAudio } from './combat/audio';
 import { productVersion } from './version';
 
-const DEFAULT_INPUT: InputState = { moveX: 0, moveZ: 0 };
+const DEFAULT_INPUT: InputState = { moveX: 0, moveZ: 0, jump: false };
 
 function showError(message: string, webglFailure = false): void {
   const errorElement = document.getElementById('error');
@@ -97,6 +98,54 @@ function createDebugState(serverUrl: string): SluggerDebugState {
   };
 }
 
+/**
+ * Computes jump/wake intent from SPACE input and player lifecycle.
+ *
+ * - SLEEPING: SPACE sends a wake command (consumed so it won't jump right
+ *   after respawn).
+ * - ACTIVE: SPACE sends a jump intent (one jump per press; holding does not
+ *   repeat).
+ * - DEAD or null: no intent.
+ *
+ * Returns the updated `jump`, `shouldWake`, `wakeConsumed` and
+ * `spacePressed` state.
+ */
+export function computeJumpWake(
+  lifecycle: LifecycleState | null,
+  spacePressed: boolean,
+  wakeConsumed: boolean,
+): {
+  jump: boolean;
+  shouldWake: boolean;
+  wakeConsumed: boolean;
+  spacePressed: boolean;
+} {
+  let jump = false;
+  let shouldWake = false;
+  let nextWakeConsumed = wakeConsumed;
+  let nextSpacePressed = spacePressed;
+
+  if (lifecycle === 'sleeping') {
+    if (spacePressed && !wakeConsumed) {
+      shouldWake = true;
+      nextWakeConsumed = true;
+      nextSpacePressed = false;
+    }
+  } else if (lifecycle === 'active') {
+    if (spacePressed && !wakeConsumed) {
+      jump = true;
+      nextSpacePressed = false;
+    }
+  }
+
+  return {
+    jump,
+    shouldWake,
+    wakeConsumed: nextWakeConsumed,
+    spacePressed: nextSpacePressed,
+  };
+}
+
 function start(): void {
   const version = productVersion();
   window.__SLUGGER_VERSION__ = version;
@@ -158,8 +207,16 @@ function start(): void {
   let lastFireTime = 0;
   const FIRE_COOLDOWN_MS = 100; // client-side spam guard; server validates cadence.
 
+  // Jump / wake input state.
+  // spacePressed is edge-detected: true only on the frame SPACE transitions
+  // from released to pressed, so holding SPACE does not repeat jumps.
+  let spacePressed = false;
+  // wakeConsumed suppresses a jump on the frame immediately after a wake
+  // command is sent (prevents jumping straight after respawn).
+  let wakeConsumed = false;
+
   const keyBindings: Readonly<
-    Record<string, keyof MovementKeys | 'weapon' | 'fire'>
+    Record<string, keyof MovementKeys | 'weapon' | 'jump'>
   > = {
     KeyW: 'forward',
     ArrowUp: 'forward',
@@ -171,7 +228,7 @@ function start(): void {
     ArrowRight: 'right',
     Digit1: 'weapon',
     Digit2: 'weapon',
-    Space: 'fire',
+    Space: 'jump',
   };
 
   // Tracks which weapon key maps to which weapon id.
@@ -194,8 +251,14 @@ function start(): void {
       }
       return;
     }
-    if (binding === 'fire' && pressed) {
-      handleFire();
+    if (binding === 'jump') {
+      if (pressed) {
+        spacePressed = true;
+      } else {
+        spacePressed = false;
+        // Releasing SPACE re-arms jump after a wake has been consumed.
+        wakeConsumed = false;
+      }
       return;
     }
     keys[binding as keyof MovementKeys] = pressed;
@@ -279,6 +342,14 @@ function start(): void {
     keys.backward = false;
     keys.left = false;
     keys.right = false;
+  });
+
+  // Left mouse button fires the selected weapon (replaces SPACE as fire).
+  canvas.addEventListener('mousedown', (event) => {
+    if (event.button === 0) {
+      event.preventDefault();
+      handleFire();
+    }
   });
 
   const stop = (): void => {
@@ -443,10 +514,24 @@ function start(): void {
       hud.setHealth(local.health);
     }
     const cameraState = camera.update(local?.position ?? null, deltaSeconds);
-    const input = client.session
+
+    // Compute jump / wake intent from SPACE input.
+    let jump: boolean;
+    let shouldWake: boolean;
+    const jumpWake = local
+      ? computeJumpWake(local.lifecycle, spacePressed, wakeConsumed)
+      : { jump: false, shouldWake: false, wakeConsumed, spacePressed };
+    ({ jump, shouldWake, wakeConsumed, spacePressed } = jumpWake);
+
+    const baseInput = client.session
       ? inputForCameraYaw(keys, cameraState.yaw)
       : DEFAULT_INPUT;
+    const input: InputState = { ...baseInput, jump };
     client.setMovementInput(input);
+
+    if (shouldWake) {
+      void client.sendWakeCommand();
+    }
     updateRenderPlayers(renderPlayers, sampled, client.localPlayerId);
 
     renderer.resize();

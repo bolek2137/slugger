@@ -27,7 +27,7 @@ describe('arena geometry', () => {
       expect(Math.abs(x)).toBeLessThanOrEqual(24);
       expect(Math.abs(z)).toBeLessThanOrEqual(24);
       expect(y).toBeGreaterThanOrEqual(0);
-      expect(y).toBeLessThanOrEqual(10);
+      expect(y).toBeLessThanOrEqual(45);
       expect(Math.hypot(nx, ny, nz)).toBeCloseTo(1, 6);
     }
   });

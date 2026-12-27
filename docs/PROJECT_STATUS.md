@@ -6,10 +6,9 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 
 ## Current phase / milestone
 
-- **Phase:** Phase 1 — Core Engine and Multiplayer Foundations.
-- **Milestone:** MILESTONE-001 — Two-Player Arena.
-- **Status:** Implementation in progress on `work/phase-1-integration`; no milestone acceptance claimed.
-- **Integration worktree:** `/home/aiagent/slugger-phase1`.
+- **Phase:** Phase 3 — Movement Redesign, Game Feel, Combat Balancing & Optimization (MILESTONE-003).
+- **Milestone:** MILESTONE-001 (verified) → MILESTONE-002 (blocked: CHARACTER-001, PROJECTILE-001, AUDIO-001 incomplete due to subagent HTTP 429 rate limits) → MILESTONE-003 (in progress).
+- **Status:** MOVEMENT-001 (server movement: walking + jumping) INTEGRATED into `main` at `983fae6`. CAMERA-001 (client camera and controls for walking/jumping) IN PROGRESS on `work/client-004-camera`. All check.sh stages pass.
 
 ## Bootstrap acceptance baseline
 

@@ -40,6 +40,7 @@ export interface CombatClient extends MultiplayerClient {
     aimDirection: Vec3,
     viewTick: number,
   ): void;
+  sendWakeCommand(): void;
   onShotResult(handler: (event: ShotResult) => void): void;
   onDamageEvent(handler: (event: DamageEvent) => void): void;
   onDeathEvent(handler: (event: DeathEvent) => void): void;
@@ -51,7 +52,7 @@ export interface CombatClient extends MultiplayerClient {
 export function createMultiplayerClient(): CombatClient {
   let session: SessionInfo | null = null;
   const interpolator = createSnapshotInterpolator();
-  let latestInput: InputState = { moveX: 0, moveZ: 0 };
+  let latestInput: InputState = { moveX: 0, moveZ: 0, jump: false };
   let sendTimer: ReturnType<typeof setInterval> | null = null;
 
   const combat = createCombatNetwork();
@@ -165,6 +166,9 @@ export function createMultiplayerClient(): CombatClient {
       viewTick: number,
     ): void {
       combat.sendFireCommand(weaponId, aimDirection, viewTick);
+    },
+    sendWakeCommand(): void {
+      combat.sendWakeCommand();
     },
     onShotResult(handler: (event: ShotResult) => void): void {
       combat.onShotResult(handler);
