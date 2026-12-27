@@ -169,10 +169,14 @@ impl From<crate::game_contract::ArenaConfig> for ArenaMessage {
 #[serde(rename_all = "camelCase")]
 pub struct PlayerSnapshotMessage {
     pub player_id: u64,
+    pub name: String,
     pub position: Vec3Message,
     pub velocity: Vec3Message,
     pub lifecycle: LifecycleMessage,
+    pub health: i32,
+    pub score: i32,
     pub last_input_sequence: Option<u64>,
+    pub sleeping_start_tick: Option<u64>,
     /// Server-authoritative grounded state, synchronized to clients.
     pub grounded: bool,
 }
@@ -181,10 +185,14 @@ impl From<&PlayerState> for PlayerSnapshotMessage {
     fn from(value: &PlayerState) -> Self {
         Self {
             player_id: value.id.0,
+            name: value.name.clone(),
             position: value.position.into(),
             velocity: value.velocity.into(),
             lifecycle: value.lifecycle.into(),
+            health: value.health,
+            score: value.score,
             last_input_sequence: value.last_input_sequence,
+            sleeping_start_tick: value.sleeping_start_tick,
             grounded: value.grounded,
         }
     }
@@ -561,6 +569,7 @@ mod tests {
             snapshot_sequence: 2,
             players: vec![PlayerSnapshotMessage {
                 player_id: 1,
+                name: "PLAYER1".to_owned(),
                 position: Vec3Message {
                     x: 1.0,
                     y: 2.0,
@@ -572,7 +581,10 @@ mod tests {
                     z: 0.0,
                 },
                 lifecycle: LifecycleMessage::Active,
+                health: 100,
+                score: 3,
                 last_input_sequence: Some(9),
+                sleeping_start_tick: Some(12),
                 grounded: true,
             }],
         })
@@ -582,6 +594,10 @@ mod tests {
         assert!(snapshot.contains(r#""lifecycle":"active""#));
         assert!(snapshot.contains(r#""lastInputSequence":9"#));
         assert!(snapshot.contains(r#""grounded":true"#));
+        assert!(snapshot.contains(r#""name":"PLAYER1""#));
+        assert!(snapshot.contains(r#""health":100"#));
+        assert!(snapshot.contains(r#""score":3"#));
+        assert!(snapshot.contains(r#""sleepingStartTick":12"#));
     }
 
     #[test]

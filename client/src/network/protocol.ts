@@ -41,6 +41,7 @@ export interface ClientInput {
   sequence: number;
   moveX: number;
   moveZ: number;
+  jump: boolean;
 }
 
 export interface ClientPing {
@@ -94,7 +95,7 @@ export interface PlayerSnapshot {
   lifecycle: 'active' | 'dead' | 'sleeping';
   health: number;
   score: number;
-  sleepingStartMs: number | null;
+  sleepingStartTick: number | null;
   lastInputSequence: number | null;
 }
 
@@ -157,8 +158,9 @@ export function encodeClientInput(
   sequence: number,
   moveX: number,
   moveZ: number,
+  jump: boolean,
 ): string {
-  return JSON.stringify({ type: 'input', sequence, moveX, moveZ });
+  return JSON.stringify({ type: 'input', sequence, moveX, moveZ, jump });
 }
 
 export function encodeClientPing(nonce: number): string {

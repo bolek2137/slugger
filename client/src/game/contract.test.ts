@@ -12,7 +12,7 @@ describe('computeAnimationState', () => {
     lifecycle: 'active',
     health: 100,
     score: 0,
-    sleepingStartMs: null,
+    sleepingStartTick: null,
     ...overrides,
   });
 

@@ -220,6 +220,7 @@ fn grounded_in_player_snapshot_message() {
 
     let snapshot = PlayerSnapshotMessage {
         player_id: 1,
+        name: "PLAYER1".to_owned(),
         position: Vec3Message {
             x: 0.0,
             y: 1.0,
@@ -231,7 +232,10 @@ fn grounded_in_player_snapshot_message() {
             z: 0.0,
         },
         lifecycle: LifecycleMessage::Active,
+        health: 100,
+        score: 0,
         last_input_sequence: Some(5),
+        sleeping_start_tick: None,
         grounded: true,
     };
 
@@ -250,4 +254,7 @@ fn grounded_in_player_snapshot_message() {
         "grounded must appear in snapshot JSON"
     );
     assert!(json.contains(r#""playerId":1"#));
+    assert!(json.contains(r#""name":"PLAYER1""#));
+    assert!(json.contains(r#""health":100"#));
+    assert!(json.contains(r#""score":0"#));
 }
