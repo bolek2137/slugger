@@ -195,8 +195,8 @@ When a subagent or command fails with HTTP 429 (provider rate limit):
 
 1. Wait at least 15 seconds.
 2. Re-launch the same subagent or re-run the same command.
-3. Repeat until success or until 5 total attempts have been made.
-4. If all 5 attempts fail with HTTP 429, stop and report the blocker to the Lead — do not continue retrying indefinitely.
+3. Repeat until success or until 20 total attempts have been made.
+4. If all 20 attempts fail with HTTP 429, stop and report the blocker to the Lead — do not continue retrying indefinitely.
 5. Document each attempt and its result in `docs/PROJECT_STATUS.md`.
 
 Do not sleep or poll between attempts beyond the 15-second wait; the system will notify you when a subagent completes or fails.
