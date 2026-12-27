@@ -43,11 +43,14 @@ mod tests {
     fn state_dead() -> PlayerState {
         PlayerState {
             id: PlayerId(1),
+            name: "test".to_string(),
             position: Vec3::new(1.0, 2.0, 3.0),
             velocity: Vec3::new(4.0, 5.0, 6.0),
             lifecycle: LifecycleState::Dead,
             health: 0,
+            score: 0,
             last_input_sequence: None,
+            sleeping_start_tick: None,
         }
     }
 
@@ -59,7 +62,10 @@ mod tests {
             velocity: Default::default(),
             lifecycle: LifecycleState::Active,
             health: 50,
+            name: "test".to_string(),
+            score: 0,
             last_input_sequence: None,
+            sleeping_start_tick: None,
         };
         mark_dead(&mut state);
         assert_eq!(state.lifecycle, LifecycleState::Dead);

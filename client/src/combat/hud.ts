@@ -1,0 +1,110 @@
+/** Combat HUD composition for SLUGGER Phase 2.
+ *
+ * Composes the health HUD, weapon selection and crosshair into a single
+ * combat overlay. Owns wiring between combat network events, audio
+ * feedback and the renderer.
+ *
+ * The HUD never decides authoritative outcomes — it only displays state
+ * confirmed by the server (snapshots, damage events, shot results).
+ */
+
+import type {
+  DamageEvent,
+  DeathEvent,
+  PickupEvent,
+  RespawnEvent,
+  ShotResult,
+  WeaponId,
+} from '../game/contract';
+import { RAILGUN_DAMAGE, NAILGUN_DAMAGE } from '../game/contract';
+import { createHealthHUD } from './ui';
+import type { HealthHUD } from './ui';
+import { createWeaponSelection } from './ui';
+import type { WeaponSelectionUI } from './ui';
+import { createCrosshair } from './ui';
+import type { Crosshair } from './ui';
+import { createCombatAudio } from './audio';
+
+export interface CombatHUD {
+  /** Update local player health from an authoritative snapshot/damage event. */
+  setHealth(health: number): void;
+  /** Apply a confirmed damage event (colour + feedback + audio). */
+  onDamageEvent(event: DamageEvent): void;
+  /** Apply a confirmed shot result (crosshair hit feedback + audio). */
+  onShotResult(event: ShotResult): void;
+  /** Player died. */
+  onDeathEvent(event: DeathEvent): void;
+  /** Player respawned. */
+  onRespawnEvent(event: RespawnEvent): void;
+  /** Health pickup collected. */
+  onPickupEvent(event: PickupEvent): void;
+  /** Set the currently selected weapon. */
+  setWeapon(weaponId: WeaponId): void;
+  /** Destroy the HUD and release all resources. */
+  destroy(): void;
+}
+
+/** Creates the composed combat HUD overlay. */
+export function createCombatHUD(
+  container: HTMLElement = document.body,
+): CombatHUD {
+  const healthHUD = createHealthHUD(container);
+  const weaponUI = createWeaponSelection(container);
+  const crosshair = createCrosshair(container);
+  const audio = createCombatAudio();
+
+  return {
+    setHealth(health: number): void {
+      healthHUD.setHealth(health);
+    },
+
+    onDamageEvent(event: DamageEvent): void {
+      // Authoritative remaining health from the server.
+      healthHUD.setHealth(event.remainingHealth);
+
+      const isKill = event.damage >= RAILGUN_DAMAGE;
+      if (isKill) {
+        healthHUD.showKillFeedback();
+        audio.playRailgunHit(true);
+      } else if (event.damage >= NAILGUN_DAMAGE) {
+        healthHUD.showWoundFeedback();
+        audio.playNailgunHit();
+      } else {
+        audio.playDamageTaken();
+      }
+    },
+
+    onShotResult(event: ShotResult): void {
+      // Crosshair changes only after server confirmation of hit/miss.
+      // Audio for the impact is played in onDamageEvent (the authoritative
+      // damage event); the shot result is the confirmation signal only.
+      crosshair.showHit(!!event.hit);
+    },
+
+    onDeathEvent(): void {
+      audio.playDeath();
+    },
+
+    onRespawnEvent(): void {
+      audio.playRespawn();
+    },
+
+    onPickupEvent(): void {
+      audio.playPickup();
+    },
+
+    setWeapon(weaponId: WeaponId): void {
+      weaponUI.setWeapon(weaponId);
+    },
+
+    destroy(): void {
+      healthHUD.destroy();
+      weaponUI.destroy();
+      crosshair.destroy();
+      audio.destroy();
+    },
+  };
+}
+
+export { createHealthHUD, createWeaponSelection, createCrosshair };
+export type { HealthHUD, WeaponSelectionUI, Crosshair };

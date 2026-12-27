@@ -67,11 +67,14 @@ fn health_never_below_zero() {
 fn healing_accumulates_indefinitely_without_cap() {
     let mut state = PlayerState {
         id: PlayerId(1),
+        name: "test".to_string(),
         position: Default::default(),
         velocity: Default::default(),
         lifecycle: LifecycleState::Active,
         health: DEFAULT_HEALTH,
+        score: 0,
         last_input_sequence: None,
+        sleeping_start_tick: None,
     };
     for _ in 0..200 {
         apply_healing_to_state(&mut state, HEALTH_PICKUP_AMOUNT);
@@ -99,11 +102,14 @@ fn respawn_resets_health_to_exactly_default() {
 fn damage_application_interface_floors_at_zero() {
     let mut state = PlayerState {
         id: PlayerId(1),
+        name: "test".to_string(),
         position: Default::default(),
         velocity: Default::default(),
         lifecycle: LifecycleState::Active,
         health: 5,
+        score: 0,
         last_input_sequence: None,
+        sleeping_start_tick: None,
     };
     assert_eq!(apply_damage_to_state(&mut state, 5), 0);
     assert_eq!(apply_damage_to_state(&mut state, 100), 0);

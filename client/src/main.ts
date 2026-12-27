@@ -2,17 +2,24 @@ import {
   DEFAULT_SERVER_URL,
   inputForCameraYaw,
   playerColor,
+  RAILGUN_DAMAGE,
 } from './game/contract';
 import type {
-  GameRenderer,
   InputState,
   MovementKeys,
   RenderPlayer,
   SampledPlayer,
+  WeaponId,
 } from './game/contract';
 import { createMultiplayerClient } from './network';
-import { createCameraController, createGameRenderer } from './renderer';
+import {
+  createCameraController,
+  createGameRenderer,
+  cameraForward,
+} from './renderer';
 import { formatInitError } from './renderer/scene';
+import { createCombatHUD } from './combat/hud';
+import { createCombatAudio } from './combat/audio';
 import { productVersion } from './version';
 
 const DEFAULT_INPUT: InputState = { moveX: 0, moveZ: 0 };
@@ -116,7 +123,7 @@ function start(): void {
     );
   });
 
-  let renderer: GameRenderer;
+  let renderer: ReturnType<typeof createGameRenderer>;
   try {
     renderer = createGameRenderer(canvas);
   } catch (error) {
@@ -143,7 +150,16 @@ function start(): void {
   let lastDomUpdateAt = 0;
   let stopped = false;
 
-  const keyBindings: Readonly<Record<string, keyof MovementKeys>> = {
+  // Combat state.
+  const hud = createCombatHUD();
+  const audio = createCombatAudio();
+  let selectedWeapon: WeaponId = 'railgun';
+  let lastFireTime = 0;
+  const FIRE_COOLDOWN_MS = 100; // client-side spam guard; server validates cadence.
+
+  const keyBindings: Readonly<
+    Record<string, keyof MovementKeys | 'weapon' | 'fire'>
+  > = {
     KeyW: 'forward',
     ArrowUp: 'forward',
     KeyS: 'backward',
@@ -152,6 +168,15 @@ function start(): void {
     ArrowLeft: 'left',
     KeyD: 'right',
     ArrowRight: 'right',
+    Digit1: 'weapon',
+    Digit2: 'weapon',
+    Space: 'fire',
+  };
+
+  // Tracks which weapon key maps to which weapon id.
+  const weaponKeyMap: Readonly<Record<string, WeaponId>> = {
+    Digit1: 'railgun',
+    Digit2: 'nailgun',
   };
 
   const setKey = (code: string, pressed: boolean): void => {
@@ -159,8 +184,82 @@ function start(): void {
     if (!binding) {
       return;
     }
-    keys[binding] = pressed;
+    if (binding === 'weapon' && pressed) {
+      const weaponId = weaponKeyMap[code];
+      if (weaponId) {
+        selectedWeapon = weaponId;
+        hud.setWeapon(weaponId);
+        void client.sendWeaponSelection(weaponId);
+      }
+      return;
+    }
+    if (binding === 'fire' && pressed) {
+      handleFire();
+      return;
+    }
+    keys[binding as keyof MovementKeys] = pressed;
   };
+
+  // Local player position tracked from snapshots for fire-origin visuals.
+  let localPosition: { x: number; y: number; z: number } | null = null;
+  // Last known positions of all players (for hit-effect placement).
+  const playerPositions = new Map<
+    number,
+    { x: number; y: number; z: number }
+  >();
+
+  function handleFire(): void {
+    const now = performance.now();
+    if (now - lastFireTime < FIRE_COOLDOWN_MS) {
+      return;
+    }
+    lastFireTime = now;
+
+    const cameraState = camera.state();
+    const aim = cameraForward(cameraState.yaw, cameraState.pitch);
+    const aimDirection: { x: number; y: number; z: number } = {
+      x: aim[0],
+      y: aim[1],
+      z: aim[2],
+    };
+    const viewTick = client.diagnostics.serverTick;
+
+    // Send intention to the authoritative server (never decides the outcome).
+    void client.sendFireCommand(selectedWeapon, aimDirection, viewTick);
+
+    // Cosmetic feedback predicted locally.
+    const origin = localPosition ?? {
+      x: cameraState.position.x,
+      y: cameraState.position.y,
+      z: cameraState.position.z,
+    };
+    const originArray: [number, number, number] = [
+      origin.x,
+      origin.y,
+      origin.z,
+    ];
+    const forwardArray: [number, number, number] = [aim[0], aim[1], aim[2]];
+
+    if (selectedWeapon === 'railgun') {
+      // Hitscan beam: draw from origin along aim direction.
+      const beamEnd: [number, number, number] = [
+        originArray[0] + forwardArray[0] * 100,
+        originArray[1] + forwardArray[1] * 100,
+        originArray[2] + forwardArray[2] * 100,
+      ];
+      renderer.spawnBeam(originArray, beamEnd, 150);
+      audio.playRailgunFire();
+    } else {
+      // Nailgun projectile: cosmetic linear movement.
+      const velocity: [number, number, number] = [
+        forwardArray[0] * 60,
+        forwardArray[1] * 60,
+        forwardArray[2] * 60,
+      ];
+      renderer.spawnProjectile(originArray, velocity, selectedWeapon, 800);
+      audio.playNailgunFire();
+    }
+  }
 
   window.addEventListener('keydown', (event) => {
     if (keyBindings[event.code]) {
@@ -189,6 +288,8 @@ function start(): void {
     client.close();
     camera.destroy();
     renderer.destroy();
+    hud.destroy();
+    audio.destroy();
   };
   window.addEventListener('beforeunload', stop);
 
@@ -196,6 +297,51 @@ function start(): void {
     const message = `Multiplayer connection failed: ${formatInitError(error)}`;
     debug.lastError = message;
     showError(message);
+  });
+
+  // Wire authoritative combat events to the HUD, audio and renderer.
+  // The client never decides a hit — it only renders what the server confirms.
+  client.onShotResult((event) => {
+    hud.onShotResult(event);
+    // Crosshair hit feedback is handled inside hud.onShotResult.
+  });
+
+  client.onDamageEvent((event) => {
+    hud.onDamageEvent(event);
+    const targetPos = playerPositions.get(event.targetId);
+    if (targetPos) {
+      const isKill = event.damage >= RAILGUN_DAMAGE;
+      renderer.spawnHitEffect(
+        [targetPos.x, targetPos.y, targetPos.z],
+        isKill ? 'kill' : 'wound',
+        400,
+      );
+    }
+    // Local player took damage: play the damage-taken sound.
+    if (event.targetId === client.localPlayerId) {
+      audio.playDamageTaken();
+    }
+  });
+
+  client.onDeathEvent((event) => {
+    hud.onDeathEvent(event);
+    if (event.playerId === client.localPlayerId) {
+      audio.playDeath();
+    }
+  });
+
+  client.onRespawnEvent((event) => {
+    hud.onRespawnEvent(event);
+    if (event.playerId === client.localPlayerId) {
+      audio.playRespawn();
+    }
+  });
+
+  client.onPickupEvent((event) => {
+    hud.onPickupEvent(event);
+    if (event.collectedBy === client.localPlayerId) {
+      audio.playPickup();
+    }
   });
 
   const updateDiagnostics = (
@@ -263,9 +409,16 @@ function start(): void {
     lastFrameAt = now;
 
     const sampled = client.sample(now);
+    for (const player of sampled) {
+      playerPositions.set(player.playerId, { ...player.position });
+    }
     const local = sampled.find(
       (player) => player.playerId === client.localPlayerId,
     );
+    localPosition = local ? { ...local.position } : null;
+    if (local) {
+      hud.setHealth(local.health);
+    }
     const cameraState = camera.update(local?.position ?? null, deltaSeconds);
     const input = client.session
       ? inputForCameraYaw(keys, cameraState.yaw)

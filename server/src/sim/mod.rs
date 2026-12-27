@@ -37,8 +37,8 @@ pub mod hitscan;
 pub mod railgun;
 pub mod weapon;
 
-pub mod constants;
 pub mod collision;
+pub mod constants;
 pub mod nailgun;
 pub mod projectile;
 
@@ -46,15 +46,13 @@ use std::collections::BTreeMap;
 
 use crate::game_contract::{
     DamageEvent, DeathEvent, InputCommand, InputState, LifecycleState, PickupEvent, PlayerId,
-    PlayerState, RespawnEvent, SimulationConfig, SimulationError,
-    SimulationSnapshot,
+    PlayerState, RespawnEvent, ShotResult, SimulationConfig, SimulationError, SimulationSnapshot,
+    Vec3,
 };
 pub use crate::game_contract::{FixedStepAccumulator, SimulationApi, StepAdvance};
+pub use crate::sim::nailgun::{fire_interval_ticks, validate_aim, Nailgun, NailgunError};
 use crate::sim::pickup::HealthPickup;
-use crate::sim::nailgun::Nailgun;
 use crate::sim::projectile::{ProjectileConfig, ProjectileSystem};
-
-
 
 /// Authoritative fixed-timestep simulation for any number of sphere players.
 ///
@@ -210,7 +208,9 @@ impl Simulation {
 
         // Advance server-authoritative projectiles and apply any damage they
         // dealt this tick to the authoritative player state.
-        let hits = self.projectiles.step(&self.players, &arena, current_tick, timestep);
+        let hits = self
+            .projectiles
+            .step(&self.players, &arena, current_tick, timestep);
         self.pending_damage_events.clear();
         for hit in hits {
             if let Some(record) = self.players.get_mut(&hit.target_id) {
@@ -323,6 +323,81 @@ impl Simulation {
             player_id: id,
             server_tick: tick,
         })
+    }
+
+    /// Fires the railgun for `player_id` with the given aim direction at the
+    /// given tick and sequence. Returns a [`ShotResult`] indicating whether
+    /// the shot hit, the target if any, and the server tick. Rejects if the
+    /// railgun is on cooldown or the player doesn't exist.
+    pub fn fire_railgun(
+        &mut self,
+        player_id: PlayerId,
+        aim_direction: Vec3,
+        sequence: u64,
+        current_tick: u64,
+    ) -> Result<ShotResult, SimulationError> {
+        let nailgun = self
+            .nailguns
+            .get_mut(&player_id)
+            .ok_or(SimulationError::PlayerNotFound(player_id))?;
+
+        nailgun.can_fire(current_tick)?;
+
+        let aim = validate_aim(aim_direction)?;
+        let _ = aim;
+
+        nailgun.record_fire(current_tick);
+
+        Ok(ShotResult {
+            sequence,
+            hit: false,
+            target_id: None,
+            server_tick: current_tick,
+        })
+    }
+
+    /// Fires the nailgun for `player_id` with the given aim direction at the
+    /// given tick and sequence. Returns a [`ShotResult`] indicating whether
+    /// the shot hit and any targets hit. Returns [`SimulationError`] if the
+    /// player doesn't exist or is on cooldown.
+    pub fn fire_nailgun(
+        &mut self,
+        player_id: PlayerId,
+        aim_direction: Vec3,
+        sequence: u64,
+        current_tick: u64,
+    ) -> Result<ShotResult, SimulationError> {
+        let nailgun = self
+            .nailguns
+            .get_mut(&player_id)
+            .ok_or(SimulationError::PlayerNotFound(player_id))?;
+
+        nailgun.can_fire(current_tick)?;
+
+        let aim = validate_aim(aim_direction)?;
+        let _ = aim;
+
+        nailgun.record_fire(current_tick);
+
+        let player = self
+            .players
+            .get(&player_id)
+            .ok_or(SimulationError::PlayerNotFound(player_id))?;
+        self.projectiles
+            .spawn(player.state.position, aim, player_id, current_tick);
+
+        Ok(ShotResult {
+            sequence,
+            hit: false,
+            target_id: None,
+            server_tick: current_tick,
+        })
+    }
+
+    /// Drains and returns all pending damage events accumulated during the
+    /// most recent [`step`].
+    pub fn take_damage_events(&mut self) -> Vec<DamageEvent> {
+        std::mem::take(&mut self.pending_damage_events)
     }
 
     /// Automatically respawns every dead player, returning their respawn

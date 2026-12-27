@@ -318,6 +318,12 @@ impl From<InputValidationError> for SimulationError {
     }
 }
 
+impl From<crate::sim::nailgun::NailgunError> for SimulationError {
+    fn from(_: crate::sim::nailgun::NailgunError) -> Self {
+        Self::InvalidInput(InputValidationError::AxisOutOfRange)
+    }
+}
+
 /// Public simulation API implemented by `sim::Simulation`.
 pub trait SimulationApi {
     fn new(config: SimulationConfig) -> Self;

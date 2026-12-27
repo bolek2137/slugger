@@ -36,11 +36,14 @@ mod tests {
     fn state_with(health: i32) -> PlayerState {
         PlayerState {
             id: crate::game_contract::PlayerId(0),
+            name: "test".to_string(),
             position: Default::default(),
             velocity: Default::default(),
             lifecycle: crate::game_contract::LifecycleState::Active,
             health,
+            score: 0,
             last_input_sequence: None,
+            sleeping_start_tick: None,
         }
     }
 

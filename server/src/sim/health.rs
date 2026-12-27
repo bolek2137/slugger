@@ -51,7 +51,10 @@ mod tests {
             velocity: Default::default(),
             lifecycle: crate::game_contract::LifecycleState::Active,
             health,
+            name: "test".to_string(),
+            score: 0,
             last_input_sequence: None,
+            sleeping_start_tick: None,
         }
     }
 

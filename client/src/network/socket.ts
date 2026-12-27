@@ -1,4 +1,4 @@
-/** WebSocket transport adapter for the SLUGGER Phase 1 client.
+/** WebSocket transport adapter for the SLUGGER Phase 2 client.
  *
  * Connects to the authoritative server, performs the version/protocol
  * handshake, sends validated input at the configured rate, and receives
@@ -10,43 +10,31 @@ import type {
   ClientDiagnostics,
   ConnectionState,
   InputState,
+  Vec3,
   WeaponId,
-} from '../game/contract';
-import type {
-  DamageEvent,
-  DeathEvent,
-  PickupEvent,
-  RespawnEvent,
-  ShotResult,
 } from '../game/contract';
 import type { ServerHello, ServerMessage } from './protocol';
 import {
   encodeClientHello,
   encodeClientInput,
+  encodeClientFireCommand,
   ERROR_PRODUCT_VERSION_MISMATCH,
   ERROR_PROTOCOL_VERSION_MISMATCH,
   PROTOCOL_VERSION,
 } from './protocol';
-import { encodeFireCommand, encodeWeaponSelection } from './combat';
+import { encodeWeaponSelection } from './combat';
 
 const HANDSHAKE_TIMEOUT_MS = 5000;
 
 export interface SocketCallbacks {
   onHello: (hello: ServerHello) => void;
-  onSnapshot: (snapshot: WorldSnapshot) => void;
+  onSnapshot: (snapshot: import('./protocol').WorldSnapshot) => void;
   onPlayerJoined: (playerId: number, serverTick: number) => void;
   onPlayerLeft: (playerId: number, serverTick: number) => void;
   onPong: (nonce: number, serverTick: number) => void;
-  onShotResult: (event: ShotResult) => void;
-  onDamageEvent: (event: DamageEvent) => void;
-  onDeathEvent: (event: DeathEvent) => void;
-  onRespawnEvent: (event: RespawnEvent) => void;
-  onPickupEvent: (event: PickupEvent) => void;
   onError: (code: string, message: string) => void;
   onClose: () => void;
 }
-
-type WorldSnapshot = import('./protocol').WorldSnapshot;
 
 export class GameSocket {
   private ws: WebSocket | null = null;
@@ -107,7 +95,6 @@ export class GameSocket {
       ws.binaryType = 'arraybuffer';
 
       ws.addEventListener('open', () => {
-        // Send ClientHello immediately after the connection opens.
         const hello = encodeClientHello('0.1.0', PROTOCOL_VERSION);
         ws.send(hello);
       });
@@ -195,26 +182,6 @@ export class GameSocket {
         this.callbacks.onPong(value.nonce, value.serverTick);
         break;
       }
-      case 'shotResult': {
-        this.callbacks.onShotResult(value);
-        break;
-      }
-      case 'damageEvent': {
-        this.callbacks.onDamageEvent(value);
-        break;
-      }
-      case 'deathEvent': {
-        this.callbacks.onDeathEvent(value);
-        break;
-      }
-      case 'respawnEvent': {
-        this.callbacks.onRespawnEvent(value);
-        break;
-      }
-      case 'pickupEvent': {
-        this.callbacks.onPickupEvent(value);
-        break;
-      }
       case 'error': {
         this.lastError = value.message;
         this.callbacks.onError(value.code, value.message);
@@ -259,16 +226,23 @@ export class GameSocket {
   }
 
   sendFireCommand(
-    sequence: number,
     weaponId: WeaponId,
-    aimDirection: { x: number; y: number; z: number },
+    aimDirection: Vec3,
     viewTick: number,
   ): void {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       return;
     }
-    ws.send(encodeFireCommand(sequence, weaponId, aimDirection, viewTick));
+    this.inputSequence += 1;
+    ws.send(
+      encodeClientFireCommand(
+        this.inputSequence,
+        weaponId,
+        aimDirection,
+        viewTick,
+      ),
+    );
   }
 
   close(): void {

@@ -4,13 +4,14 @@
  * are camelCase JSON text frames with a `type` discriminator.
  */
 
-/** Phase 2 combat event types carried over the same WebSocket JSON transport. */
 import type {
+  ClientCombatMessage,
   DamageEvent,
   DeathEvent,
   PickupEvent,
   RespawnEvent,
   ShotResult,
+  ServerCombatEvent,
 } from '../game/contract';
 
 export const PROTOCOL_VERSION = 2;
@@ -47,7 +48,25 @@ export interface ClientPing {
   nonce: number;
 }
 
-export type ClientMessage = ClientHello | ClientInput | ClientPing;
+export interface ClientWeaponSelection {
+  type: 'weaponSelect';
+  weaponId: 'railgun' | 'nailgun';
+}
+
+export interface ClientFireCommand {
+  type: 'fireCommand';
+  sequence: number;
+  weaponId: 'railgun' | 'nailgun';
+  aimDirection: { x: number; y: number; z: number };
+  viewTick: number;
+}
+
+export type ClientMessage =
+  | ClientHello
+  | ClientInput
+  | ClientPing
+  | ClientWeaponSelection
+  | ClientFireCommand;
 
 export interface ServerHello {
   type: 'hello';
@@ -138,6 +157,30 @@ export function encodeClientInput(
 export function encodeClientPing(nonce: number): string {
   return JSON.stringify({ type: 'ping', nonce });
 }
+
+export function encodeClientWeaponSelection(
+  weaponId: 'railgun' | 'nailgun',
+): string {
+  return JSON.stringify({ type: 'weaponSelect', weaponId });
+}
+
+export function encodeClientFireCommand(
+  sequence: number,
+  weaponId: 'railgun' | 'nailgun',
+  aimDirection: { x: number; y: number; z: number },
+  viewTick: number,
+): string {
+  return JSON.stringify({
+    type: 'fireCommand',
+    sequence,
+    weaponId,
+    aimDirection,
+    viewTick,
+  });
+}
+
+/** Re-export the shared combat message unions from the game contract. */
+export type { ClientCombatMessage, ServerCombatEvent };
 
 export function isServerMessage(value: unknown): value is ServerMessage {
   return (

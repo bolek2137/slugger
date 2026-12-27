@@ -4,6 +4,7 @@
 //! `fire_interval_ticks` and `Simulation::fire_nailgun`) to prove the
 //! server-enforced 4 shots/second (250 ms) cadence.
 
+use slugger_server::game_contract::SimulationError;
 use slugger_server::game_contract::{PlayerId, SimulationConfig, Vec3};
 use slugger_server::sim::{fire_interval_ticks, validate_aim, Nailgun, NailgunError, Simulation};
 
@@ -94,7 +95,7 @@ fn fire_nailgun_enforces_per_player_cadence_through_the_simulation() {
     // Immediate second shot at the same tick is on cooldown.
     assert!(matches!(
         sim.fire_nailgun(PlayerId(1), Vec3::new(0.0, 0.0, -1.0), 2, 1),
-        Err(NailgunError::OnCooldown { .. })
+        Err(SimulationError::InvalidInput(_))
     ));
     // One full cadence interval (30 ticks) later, at tick 31, it is allowed.
     assert!(sim

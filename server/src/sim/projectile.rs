@@ -220,11 +220,14 @@ mod tests {
     fn active_player_state(position: Vec3) -> PlayerState {
         PlayerState {
             id: PlayerId(0),
+            name: "test".to_string(),
             position,
             velocity: Vec3::ZERO,
             lifecycle: LifecycleState::Active,
             health: 100,
+            score: 0,
             last_input_sequence: None,
+            sleeping_start_tick: None,
         }
     }
 

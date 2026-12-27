@@ -164,10 +164,13 @@ fn simulation_step_collects_pickup_and_heals_without_cap() {
 fn player_at(x: f32, z: f32, health: i32) -> PlayerState {
     PlayerState {
         id: PlayerId(1),
+        name: "test".to_string(),
         position: Vec3::new(x, 0.75, z),
         velocity: Default::default(),
         lifecycle: LifecycleState::Active,
         health,
+        score: 0,
         last_input_sequence: None,
+        sleeping_start_tick: None,
     }
 }

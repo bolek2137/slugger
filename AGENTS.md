@@ -111,7 +111,11 @@ Every completion report must include: task ID; summary; files modified; branch, 
 
 Never silently convert unfinished work into completed work.
 
-## 11. Priority of instructions
+## 13. File reading discipline
+
+For source files under 300 lines, read the entire file before making modifications. Do not read individual line ranges in isolation when the full file is small enough to read at once. Read the complete file, its tests, and relevant callers before modifying code. This prevents incomplete context and incomplete edits.
+
+## 14. Priority of instructions
 
 When instructions conflict, apply this order:
 
@@ -124,7 +128,25 @@ When instructions conflict, apply this order:
 
 If a genuine conflict remains, stop the affected work, document the conflict in the task/status record, and ask only the necessary question.
 
-## 12. Never
+## 12. File operation policy
+
+Use native file-operation tools over shell commands or custom scripts for inspecting, creating, or modifying project files.
+
+**Reading files:** Use `read` for routine source-code inspection. For files under 300 lines, read the entire file. For larger files, read relevant sections. Use `grep` first when searching for a specific symbol or implementation. Do not use `cat`, `head`, `tail`, or `sed` for routine file inspection.
+
+**Small modifications:** Use `edit` for localized changes. Read the current file first, find the exact text to replace with sufficient surrounding context to make it unique, apply only the intended replacement, and verify with `read` and `git diff`.
+
+**Structural modifications:** Use `apply_patch` for adding or removing functions, modifying structs/enums, changing multiple related code blocks, refactoring, adding tests, updating imports across files. Read affected files first, construct a contextual patch using existing lines as anchors, preserve unrelated code, apply the smallest reasonable patch, verify with `read`, inspect the final git diff.
+
+**Creating new files:** Use `write` for new source files, test files, documentation files, task specifications, configuration files. Read any existing file first if it already exists, confirm naming conventions and project structure, write complete intended content, then read back and verify.
+
+**Executing commands:** Use `bash` for git operations (status, diff, log, branch, worktree, merge), cargo commands (fmt, clippy, test, build), npm commands (run format, lint, test, build), and other build/test commands.
+
+**Scripted modifications:** Python or shell scripts are permitted for genuine batch transformations (updating many generated files, deterministic bulk transformations, processing structured data). Read the current file first, define the exact expected source content, assert the expected number of matches, apply only after validation, verify the resulting content, inspect the git diff. Never use character-index slicing as the normal method of modifying source code.
+
+**Verification:** After every modification: read the modified file, run `git diff --check` for whitespace errors, inspect `git diff` for unintended changes, run relevant formatters/linters, run affected tests, run broader validation when required by the task.
+
+## 15. Never
 
 - Invent successful test, build, deployment, or release results.
 - Commit directly to `main` as a task agent.
