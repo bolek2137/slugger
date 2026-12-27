@@ -177,6 +177,53 @@ else
   log "WARNING: ../blaze-server not found; skipping nginx deploy"
 fi
 
+# Restart the authoritative server so config changes (e.g. listen port)
+# take effect. check.sh already built the release binary.
+log "restarting authoritative server"
+SERVER_BIN="server/target/release/slugger-server"
+SERVER_LOG="/tmp/opencode/slugger-server-release.log"
+if [[ ! -x "$SERVER_BIN" ]]; then
+  log "WARNING: $SERVER_BIN not found; skipping server restart"
+else
+  # Stop any existing server process.
+  if pgrep -f "slugger-server" > /dev/null 2>&1; then
+    log "stopping existing slugger-server"
+    pkill -TERM -f "slugger-server" || true
+    for _ in $(seq 1 10); do
+      pgrep -f "slugger-server" > /dev/null 2>&1 || break
+      sleep 0.5
+    done
+    if pgrep -f "slugger-server" > /dev/null 2>&1; then
+      log "force-killing slugger-server"
+      pkill -KILL -f "slugger-server" || true
+    fi
+  fi
+
+  # Read the listen address from server.cfg for the startup message.
+  SERVER_LISTEN="$(grep '^listen' server/server.cfg 2>/dev/null | cut -d= -f2 | tr -d ' ' || echo 'configured address')"
+  log "starting slugger-server on ${SERVER_LISTEN}"
+  nohup "$SERVER_BIN" > "$SERVER_LOG" 2>&1 &
+  SERVER_PID=$!
+
+  # Wait for the server to be listening on its configured port.
+  SERVER_PORT="$(grep '^listen' server/server.cfg 2>/dev/null | grep -oE '[0-9]+$' || echo '')"
+  if [[ -n "$SERVER_PORT" ]]; then
+    for _ in $(seq 1 30); do
+      if ss -ltn | grep -q ":${SERVER_PORT}"; then
+        log "server is listening on port ${SERVER_PORT}"
+        break
+      fi
+      if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+        die "server process exited; see ${SERVER_LOG}"
+      fi
+      sleep 0.5
+    done
+    if ! ss -ltn | grep -q ":${SERVER_PORT}"; then
+      die "server did not start listening on port ${SERVER_PORT}; see ${SERVER_LOG}"
+    fi
+  fi
+fi
+
 # Commit and/or push.
 if [[ $DO_COMMIT -eq 1 ]]; then
   log "staging all release changes"
