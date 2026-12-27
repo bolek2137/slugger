@@ -106,6 +106,8 @@ impl ServerConfig {
         if let Ok(file_config) = Self::from_file() {
             config.listen_addr = file_config.listen_addr;
             config.allowed_origins = file_config.allowed_origins;
+            config.tls_cert_path = file_config.tls_cert_path;
+            config.tls_key_path = file_config.tls_key_path;
         }
         // Environment variables override the config file.
         if let Some(addr) = std::env::var_os("SLUGGER_LISTEN") {
