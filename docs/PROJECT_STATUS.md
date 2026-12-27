@@ -97,7 +97,7 @@ Phase 3 task specs created:
 |------|--------|--------|--------|
 | MOVEMENT-001 | ✅ Integrated | f777315 | work/server-003-movement |
 | CAMERA-001 | ✅ Integrated | 5d402d0 | work/client-004-camera |
-| NETWORK-003 | 🔄 Running | — | work/network-003-movement |
+| NETWORK-003 | ✅ Integrated | b6467db | work/network-003-movement |
 | BALANCE-001 | ✅ Integrated | 9a3a12c | work/server-004-balance |
 | VISUAL-001 | ⏳ Waiting | — | (worktree not created) |
 | PLAYTEST-001 | ⏳ Waiting | — | (worktree not created) |
@@ -119,31 +119,35 @@ Phase 3 task specs created:
 - **Subagent session:** ses_d4a76042fffeCPIGKmvOkQ43PS — COMPLETE
 - **Checks:** All 11/11 `./scripts/check.sh` stages PASS; 46 client tests pass (33 existing + 13 new); typecheck PASS; format:check PASS; lint PASS; build PASS; Chromium browser PASS; Firefox error path verified.
 - **Key changes:** `DEFAULT_ARENA.height` 10→45m (matching server); SPACE→jump/wake instead of fire; left mouse button→fire; `computeJumpWake()` for jump/wake distinction; wake consumption prevents immediate jump after respawn; camera clamps to 45m arena height; `sendWakeCommand()` added to network stack.
-- **Jump flag not yet serialized over wire** (server-side `InputCommand.jump` deserialization belongs to NETWORK-003).
-- **Wake command sent client-side but not yet handled by server** (NETWORK-003 dependency).
+- **Jump flag serialized over wire** (server-side `InputCommand.jump` deserialization done by NETWORK-003).
+- **Wake command sent client-side and handled by server** (NETWORK-003).
 
 ### NETWORK-003 — Network Interfaces for Movement and Jump Commands
 
-- **Status:** 🔄 Ready to launch. Depends on MOVEMENT-001 (complete).
+- **Status:** ✅ Integrated into `main` at commit `b6467db` (merge from `work/network-003-movement`).
 - **Task spec:** `docs/tasks/NETWORK-003.md`
-- **Worktree:** `/home/aiagent/slugger-network-003` (branch `work/network-003-movement`, base `4e6a098` — needs rebase onto main `983fae6`)
-- **Dependencies:** MOVEMENT-001 (complete)
+- **Worktree:** `/home/aiagent/slugger-network-003` (branch `work/network-003-movement`, base `bbb266e`)
+- **Subagent session:** ses_d4a59a06cffeiqnoxKycmZI3Gz — COMPLETE
+- **Checks:** `cargo test` all pass (10 new network_jump tests + all existing); `cargo clippy --all-targets -D warnings` PASS; `cargo fmt --check` PASS; `cargo build --release` PASS; `git diff --check` clean.
+- **Key changes:** `InputMessage` gains `jump: bool` deserialized from client movement input; `session.rs` passes `input.jump` to `InputCommand.jump` (was hardcoded `false`); `PlayerSnapshotMessage` includes `grounded: bool` synchronized from `PlayerState.grounded`; jump validation in `sim/mod.rs` (grounded && jump_ready, no repeat while holding); wake command remains separate message type.
 
 ### BALANCE-001 — Gameplay Configuration and Combat Balancing
 
-- **Status:** 🔄 Ready to launch. Depends on MOVEMENT-001 (complete).
+- **Status:** ✅ Integrated into `main` at commit `9a3a12c` (merge from `work/server-004-balance`).
 - **Task spec:** `docs/tasks/BALANCE-001.md`
-- **Worktree:** `/home/aiagent/slugger-balance` (branch `work/server-004-balance`, base `4e6a098` — needs rebase onto main `983fae6`)
-- **Dependencies:** MOVEMENT-001 (complete)
+- **Worktree:** `/home/aiagent/slugger-balance` (branch `work/server-004-balance`, base `4e6a098`)
+- **Subagent session:** ses_d4a7e2975ffePPQ0wbVaUPz2yZ — COMPLETE (implemented by Lead after HTTP 429)
+- **Checks:** `cargo test` all pass (7 new balance_constants tests + all existing); `cargo clippy --all-targets -D warnings` PASS; `cargo fmt --check` PASS; `cargo build --release` PASS; `./scripts/check.sh` 11/11 PASS.
+- **Key changes:** All movement/combat tuning values centralized in `server/src/sim/constants.rs`; `MovementConfig::default()` references constants; jump velocity derived from ballistic formula (v0 = sqrt(2×g×H_jump) = 36 m/s); arena height 45m; all definitive damage values preserved (railgun 100, nailgun 5/30, health 100/+1).
 
 Phase 3 dependency order:
-1. MOVEMENT-001 (server movement) ✅ COMPLETE — integrated into main
-2. CAMERA-001 (client camera) — BLOCKED (HTTP 429), depends on MOVEMENT-001
-3. NETWORK-003 (jump commands over network) — depends on MOVEMENT-001 — launching now
-4. BALANCE-001 (tuning values) — depends on MOVEMENT-001 — launching now
-5. VISUAL-001 (character animation) — depends on MOVEMENT-001 + CHARACTER-001
-6. PLAYTEST-001 (playtest scenarios) — depends on all above
-7. PERF-001 (performance profiling) — depends on all above
+1. MOVEMENT-001 (server movement) ✅ INTEGRATED — f777315
+2. CAMERA-001 (client camera) ✅ INTEGRATED — 5d402d0
+3. NETWORK-003 (jump commands over network) ✅ INTEGRATED — b6467db
+4. BALANCE-001 (tuning values) ✅ INTEGRATED — 9a3a12c
+5. VISUAL-001 (character animation) ⏳ WAITING — depends on MOVEMENT-001 + CHARACTER-001 (blocked)
+6. PLAYTEST-001 (playtest scenarios) ⏳ WAITING — depends on all above
+7. PERF-001 (performance profiling) ⏳ WAITING — depends on all above
 
 ## Integration status
 

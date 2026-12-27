@@ -72,6 +72,8 @@ pub struct InputMessage {
     pub sequence: u64,
     pub move_x: f32,
     pub move_z: f32,
+    /// Discrete jump intent (true on press frame; server validates grounded).
+    pub jump: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize)]
@@ -171,6 +173,8 @@ pub struct PlayerSnapshotMessage {
     pub velocity: Vec3Message,
     pub lifecycle: LifecycleMessage,
     pub last_input_sequence: Option<u64>,
+    /// Server-authoritative grounded state, synchronized to clients.
+    pub grounded: bool,
 }
 
 impl From<&PlayerState> for PlayerSnapshotMessage {
@@ -181,6 +185,7 @@ impl From<&PlayerState> for PlayerSnapshotMessage {
             velocity: value.velocity.into(),
             lifecycle: value.lifecycle.into(),
             last_input_sequence: value.last_input_sequence,
+            grounded: value.grounded,
         }
     }
 }
@@ -437,12 +442,27 @@ mod tests {
             })
         );
         assert_eq!(
-            decode_client_message(r#"{"type":"input","sequence":1,"moveX":0.0,"moveZ":-1.0}"#)
-                .unwrap(),
+            decode_client_message(
+                r#"{"type":"input","sequence":1,"moveX":0.0,"moveZ":-1.0,"jump":true}"#
+            )
+            .unwrap(),
             ClientMessage::Input(InputMessage {
                 sequence: 1,
                 move_x: 0.0,
                 move_z: -1.0,
+                jump: true,
+            })
+        );
+        assert_eq!(
+            decode_client_message(
+                r#"{"type":"input","sequence":2,"moveX":0.5,"moveZ":0.0,"jump":false}"#
+            )
+            .unwrap(),
+            ClientMessage::Input(InputMessage {
+                sequence: 2,
+                move_x: 0.5,
+                move_z: 0.0,
+                jump: false,
             })
         );
         assert_eq!(
@@ -467,10 +487,10 @@ mod tests {
     #[test]
     fn rejects_invalid_sequence_ranges_and_axes() {
         for message in [
-            r#"{"type":"input","sequence":0,"moveX":0.0,"moveZ":0.0}"#,
-            r#"{"type":"input","sequence":9007199254740992,"moveX":0.0,"moveZ":0.0}"#,
-            r#"{"type":"input","sequence":1,"moveX":1.5,"moveZ":0.0}"#,
-            r#"{"type":"input","sequence":1,"moveX":1.0,"moveZ":1.0}"#,
+            r#"{"type":"input","sequence":0,"moveX":0.0,"moveZ":0.0,"jump":false}"#,
+            r#"{"type":"input","sequence":9007199254740992,"moveX":0.0,"moveZ":0.0,"jump":false}"#,
+            r#"{"type":"input","sequence":1,"moveX":1.5,"moveZ":0.0,"jump":false}"#,
+            r#"{"type":"input","sequence":1,"moveX":1.0,"moveZ":1.0,"jump":false}"#,
             r#"{"type":"ping","nonce":9007199254740992}"#,
         ] {
             assert!(decode_client_message(message).is_err(), "{message}");
@@ -524,6 +544,7 @@ mod tests {
                 },
                 lifecycle: LifecycleMessage::Active,
                 last_input_sequence: Some(9),
+                grounded: true,
             }],
         })
         .encode()
@@ -531,15 +552,17 @@ mod tests {
         assert!(snapshot.contains(r#""snapshotSequence":2"#));
         assert!(snapshot.contains(r#""lifecycle":"active""#));
         assert!(snapshot.contains(r#""lastInputSequence":9"#));
+        assert!(snapshot.contains(r#""grounded":true"#));
     }
 
     #[test]
     fn input_validation_maps_errors() {
         let error = InputState::try_new(2.0, 0.0).unwrap_err();
         assert_eq!(error, InputValidationError::AxisOutOfRange);
-        let error =
-            decode_client_message(r#"{"type":"input","sequence":1,"moveX":0.6,"moveZ":0.8}"#)
-                .unwrap();
+        let error = decode_client_message(
+            r#"{"type":"input","sequence":1,"moveX":0.6,"moveZ":0.8,"jump":false}"#,
+        )
+        .unwrap();
         let ClientMessage::Input(input) = error else {
             panic!("expected input");
         };
