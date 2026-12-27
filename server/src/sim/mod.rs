@@ -82,7 +82,7 @@ pub struct Simulation {
 pub(crate) struct PlayerRecord {
     state: PlayerState,
     held_input: InputState,
-    spawn_heading: crate::game_contract::Vec3,
+    held_jump: bool,
 }
 
 impl Simulation {
@@ -133,9 +133,11 @@ impl Simulation {
                     score: 0,
                     last_input_sequence: None,
                     sleeping_start_tick: None,
+                    grounded: false,
+                    jump_ready: true,
                 },
                 held_input: InputState::NEUTRAL,
-                spawn_heading: spawn.heading,
+                held_jump: false,
             },
         );
         self.nailguns
@@ -173,7 +175,14 @@ impl Simulation {
         }
 
         player.state.last_input_sequence = Some(command.sequence);
+
+        // Jump release re-arms jump_ready so the player can jump again once
+        // grounded. Holding jump=true does not re-arm on its own.
+        if !command.jump {
+            player.state.jump_ready = true;
+        }
         player.held_input = command.state;
+        player.held_jump = command.jump;
         Ok(())
     }
 
@@ -184,15 +193,38 @@ impl Simulation {
         let arena = self.config.arena; // Clone (Copy type) to allow mutable borrows later
 
         for player in self.players.values_mut() {
-            motion::apply_steering_and_gravity(
+            // 1. Jump input: one jump per press, only when grounded && jump_ready.
+            //    held_jump is consumed after the jump so holding SPACE does not repeat.
+            if player.held_jump && player.state.grounded && player.state.jump_ready {
+                player.state.velocity.y = movement.jump_velocity;
+                player.state.grounded = false;
+                player.state.jump_ready = false;
+                player.held_jump = false;
+            }
+
+            // 2. World-space steering (reduced by air_control when airborne).
+            motion::apply_steering(&mut player.state, player.held_input, &movement, timestep);
+
+            // 3. Ground friction: stops the player when grounded with no input.
+            motion::apply_ground_friction(
                 &mut player.state,
                 player.held_input,
                 &movement,
                 timestep,
             );
+
+            // 4. Gravity.
+            motion::apply_gravity(&mut player.state, &movement, timestep);
+
+            // 5. Semi-implicit Euler integration of position.
             motion::integrate(&mut player.state, timestep);
+
+            // 6. Arena contact resolution: floor stops + grounded, ceiling stops,
+            //    walls reflect with restitution.
             collision::resolve_arena_contacts(&mut player.state, &arena, &movement);
-            motion::clamp_horizontal_speed(&mut player.state, &movement, player.spawn_heading);
+
+            // 7. Clamp horizontal speed to max_walk_speed (no minimum; can stop).
+            motion::clamp_horizontal_speed(&mut player.state, &movement);
         }
 
         self.tick = self.tick.wrapping_add(1);

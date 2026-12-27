@@ -112,7 +112,6 @@ fn test_config() -> SimulationConfig {
     config.arena.height = 100.0;
     config.movement.gravity = 0.0;
     config.movement.spawn_vertical_speed = 0.0;
-    config.movement.min_horizontal_speed = 0.0;
-    config.movement.max_horizontal_speed = 100.0;
+    config.movement.max_walk_speed = 100.0;
     config
 }

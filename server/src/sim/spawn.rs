@@ -17,7 +17,6 @@ const RADIAL_STEP_IN_RADII: f32 = 2.5;
 pub(crate) struct Spawn {
     pub(crate) position: Vec3,
     pub(crate) velocity: Vec3,
-    pub(crate) heading: Vec3,
 }
 
 pub(crate) fn spawn_for(ordinal: u64, config: &SimulationConfig) -> Spawn {
@@ -46,12 +45,9 @@ pub(crate) fn spawn_for(ordinal: u64, config: &SimulationConfig) -> Spawn {
         floor_y
     };
 
-    let min_speed = movement.min_horizontal_speed.max(0.0);
-    let max_speed = movement.max_horizontal_speed.max(min_speed);
     let horizontal_speed = movement
         .spawn_horizontal_speed
-        .max(min_speed)
-        .min(max_speed);
+        .clamp(0.0, movement.max_walk_speed);
 
     Spawn {
         position: Vec3::new(heading.x * spawn_radius, spawn_y, heading.z * spawn_radius),
@@ -60,6 +56,5 @@ pub(crate) fn spawn_for(ordinal: u64, config: &SimulationConfig) -> Spawn {
             movement.spawn_vertical_speed,
             heading.z * horizontal_speed,
         ),
-        heading,
     }
 }

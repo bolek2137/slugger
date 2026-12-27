@@ -130,6 +130,15 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 - Phase 2 subagents branched from commit 9f9cf00; they will need to rebase/merge onto the latest `work/phase-1-integration` (which now includes sleeping respawn contract types) when they complete.
 - GitHub Actions execution is not recorded; local canonical validation is the current evidence.
 
+### MOVEMENT-001 — Server Movement Redesign (complete)
+
+- **Status:** Complete on `work/server-003-movement` (base `4e6a098`).
+- **Owner:** Rust simulation agent.
+- **Worktree:** `/home/aiagent/slugger-movement`.
+- **Files changed:** `server/src/game_contract.rs`, `server/src/sim/motion.rs`, `server/src/sim/collision.rs`, `server/src/sim/mod.rs`, `server/src/sim/spawn.rs`, `server/src/sim/lifecycle.rs`, `server/src/network/session.rs`, `server/tests/movement_walk.rs` (new), `server/tests/movement_jump.rs` (new), `server/tests/movement_landing.rs` (new), plus test updates across `simulation_*.rs`, `damage.rs`, `health.rs`, `pickup.rs`, `projectile.rs`, `nailgun_cadence.rs`; docs: `GAME_RULES.md`, `SIMULATION.md`, `ADR-0014` (new).
+- **Checks:** `cargo test` 211 passed; `cargo clippy --all-targets -D warnings` PASS; `cargo fmt --check` PASS; `cargo build --release` PASS.
+- **Goal achieved:** Replaced continuous bouncing with walking + manual jumping (36 m apex = 20 × 1.8 m, 120 Hz, server-authoritative).
+
 ## Next actionable steps
 
 1. Phase 2 subagents (COMBAT-001, WEAPON-001, WEAPON-002, NETWORK-002, CLIENT-002) are implementing on isolated worktrees branched from commit 9f9cf00.

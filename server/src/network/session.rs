@@ -282,6 +282,7 @@ async fn handle_text(
                 player_id,
                 sequence,
                 state,
+                jump: false,
             };
             if command_tx
                 .send(WorldCommand::Input {

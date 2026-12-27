@@ -56,8 +56,8 @@ fn open_arena_config() -> SimulationConfig {
     config.arena.height = 1_000.0;
     config.movement.gravity = 0.0;
     config.movement.steering_acceleration = 6.0;
-    config.movement.min_horizontal_speed = 0.0;
-    config.movement.max_horizontal_speed = 100.0;
+    config.movement.air_control = 1.0; // full steering; isolates steering from air control
+    config.movement.max_walk_speed = 100.0;
     config.movement.spawn_horizontal_speed = 0.0;
     config.movement.spawn_vertical_speed = 0.0;
     config
@@ -68,6 +68,7 @@ fn command(player_id: u64, sequence: u64, state: InputState) -> InputCommand {
         player_id: PlayerId(player_id),
         sequence,
         state,
+        jump: false,
     }
 }
 
@@ -85,6 +86,8 @@ fn initial_state_and_valid_spawn_are_deterministic() {
     assert_eq!(player.id, PlayerId(7));
     assert_eq!(player.lifecycle, LifecycleState::Active);
     assert_eq!(player.last_input_sequence, None);
+    assert!(!player.grounded, "spawns mid-air, not yet grounded");
+    assert!(player.jump_ready, "jump ready at spawn");
     assert_inside_arena(&simulation, PlayerId(7));
     assert_close(
         horizontal_speed(player),
@@ -150,39 +153,91 @@ fn failed_duplicate_add_does_not_advance_spawn_sequence() {
 }
 
 #[test]
-fn player_moves_continuously_without_input() {
+fn player_comes_to_stop_with_neutral_input_when_grounded() {
+    // Default config: gravity pulls player to floor, then ground friction
+    // with neutral input brings them to a complete stop (no min speed).
     let mut simulation = Simulation::new(SimulationConfig::default());
     simulation.add_player(PlayerId(1)).unwrap();
 
-    let mut previous = simulation.player(PlayerId(1)).unwrap().position;
-    for expected_tick in 1..=600 {
+    let mut stopped = false;
+    for _ in 0..1200 {
         simulation.step();
         let player = simulation.player(PlayerId(1)).unwrap();
-        assert_eq!(simulation.tick(), expected_tick);
-        assert_ne!(
-            player.position, previous,
-            "player stopped at tick {expected_tick}"
-        );
-        assert!(
-            horizontal_speed(player) >= simulation.config().movement.min_horizontal_speed - EPSILON
-        );
         assert_inside_arena(&simulation, PlayerId(1));
-        previous = player.position;
+        if player.grounded {
+            let speed = horizontal_speed(player);
+            if speed <= EPSILON {
+                stopped = true;
+                break;
+            }
+        }
     }
+    assert!(
+        stopped,
+        "player with neutral input should come to a complete stop"
+    );
+    let player = simulation.player(PlayerId(1)).unwrap();
+    assert!(player.grounded);
+    assert!((horizontal_speed(player)).abs() <= EPSILON);
 }
 
 #[test]
-fn neutral_input_does_not_stop_or_damp_momentum() {
+fn walking_accelerates_and_clamps_to_max_walk_speed() {
     let mut simulation = Simulation::new(SimulationConfig::default());
     simulation.add_player(PlayerId(1)).unwrap();
     simulation
-        .set_input(command(1, 1, InputState::NEUTRAL))
+        .set_input(command(1, 1, InputState::try_new(1.0, 0.0).unwrap()))
         .unwrap();
 
-    for _ in 0..300 {
+    let max_speed = simulation.config().movement.max_walk_speed;
+    let mut reached_max = false;
+    for _ in 0..1200 {
         simulation.step();
-        assert!(horizontal_speed(simulation.player(PlayerId(1)).unwrap()) >= 2.0 - EPSILON);
+        let player = simulation.player(PlayerId(1)).unwrap();
+        assert_inside_arena(&simulation, PlayerId(1));
+        let speed = horizontal_speed(player);
+        assert!(
+            speed <= max_speed + EPSILON,
+            "speed {speed} exceeds max {max_speed}"
+        );
+        if (speed - max_speed).abs() <= EPSILON {
+            reached_max = true;
+        }
     }
+    assert!(reached_max, "player should accelerate to max_walk_speed");
+}
+
+#[test]
+fn walking_with_input_then_neutral_stops_via_friction() {
+    let mut simulation = Simulation::new(SimulationConfig::default());
+    simulation.add_player(PlayerId(1)).unwrap();
+    // Accelerate forward first.
+    simulation
+        .set_input(command(1, 1, InputState::try_new(1.0, 0.0).unwrap()))
+        .unwrap();
+    for _ in 0..120 {
+        simulation.step();
+    }
+    let moving = horizontal_speed(simulation.player(PlayerId(1)).unwrap());
+    assert!(moving > 1.0, "player should be moving: {moving}");
+
+    // Release input: ground friction brings to a stop.
+    simulation
+        .set_input(command(1, 2, InputState::NEUTRAL))
+        .unwrap();
+    let mut stopped = false;
+    for _ in 0..600 {
+        simulation.step();
+        let player = simulation.player(PlayerId(1)).unwrap();
+        if player.grounded && horizontal_speed(player) <= EPSILON {
+            stopped = true;
+            break;
+        }
+    }
+    assert!(
+        stopped,
+        "player should stop via ground friction after releasing input"
+    );
 }
 
 #[test]
@@ -308,24 +363,41 @@ fn releasing_input_preserves_horizontal_momentum() {
 }
 
 #[test]
-fn opposing_steering_cannot_stop_player_below_minimum_speed() {
+fn opposing_steering_can_bring_player_to_stop_no_min_speed() {
     let mut config = open_arena_config();
-    config.movement.min_horizontal_speed = 2.0;
-    config.movement.max_horizontal_speed = 2.0;
-    config.movement.spawn_horizontal_speed = 2.0;
+    config.movement.gravity = 0.0; // never grounded, friction off; pure steering
+    config.movement.max_walk_speed = 2.0;
     config.movement.steering_acceleration = 120.0;
 
     let mut simulation = Simulation::new(config);
     simulation.add_player(PlayerId(1)).unwrap();
+    // Accelerate to max speed.
     simulation
-        .set_input(command(1, 1, InputState::try_new(-1.0, 0.0).unwrap()))
+        .set_input(command(1, 1, InputState::try_new(1.0, 0.0).unwrap()))
         .unwrap();
-    simulation.step();
+    for _ in 0..120 {
+        simulation.step();
+    }
+    let fast = horizontal_speed(simulation.player(PlayerId(1)).unwrap());
+    assert!((fast - 2.0).abs() < EPSILON, "speed should clamp at {fast}");
 
-    let player = simulation.player(PlayerId(1)).unwrap();
-    assert_close(horizontal_speed(player), 2.0);
-    assert!(player.velocity.x > 0.0, "zero speed must use spawn heading");
-    assert_close(player.velocity.z, 0.0);
+    // Apply full opposing steering: with no min speed, player decelerates.
+    simulation
+        .set_input(command(1, 2, InputState::try_new(-1.0, 0.0).unwrap()))
+        .unwrap();
+    let mut stopped = false;
+    for _ in 0..1200 {
+        simulation.step();
+        let speed = horizontal_speed(simulation.player(PlayerId(1)).unwrap());
+        if speed <= EPSILON {
+            stopped = true;
+            break;
+        }
+    }
+    assert!(
+        stopped,
+        "opposing steering should be able to stop the player (no min speed)"
+    );
 }
 
 #[test]
@@ -344,8 +416,7 @@ fn speed_bounds_hold_over_long_multi_player_runs() {
         .set_input(command(4, 1, InputState::try_new(0.6, 0.8).unwrap()))
         .unwrap();
 
-    let min_speed = simulation.config().movement.min_horizontal_speed;
-    let max_speed = simulation.config().movement.max_horizontal_speed;
+    let max_speed = simulation.config().movement.max_walk_speed;
     let mut observed_min = f32::INFINITY;
     let mut observed_max = 0.0_f32;
 
@@ -357,25 +428,30 @@ fn speed_bounds_hold_over_long_multi_player_runs() {
             observed_min = observed_min.min(speed);
             observed_max = observed_max.max(speed);
             assert!(
-                speed >= min_speed - EPSILON && speed <= max_speed + EPSILON,
-                "speed {speed} escaped [{min_speed}, {max_speed}] at tick {}",
+                speed <= max_speed + EPSILON,
+                "speed {speed} exceeded max_walk_speed {max_speed} at tick {}",
                 simulation.tick()
             );
             assert_inside_arena(&simulation, PlayerId(id));
         }
     }
 
-    assert!(observed_min >= min_speed - EPSILON);
+    assert!(
+        observed_min >= 0.0 - EPSILON,
+        "no minimum speed; players can stop"
+    );
     assert!(observed_max <= max_speed + EPSILON);
-    assert!(observed_max > observed_min);
+    assert!(
+        observed_max > observed_min,
+        "some players keep moving with input"
+    );
 }
 
 #[test]
 fn fixed_timestep_drives_exact_public_state_progression() {
     let mut config = open_arena_config();
     config.movement.spawn_horizontal_speed = 3.0;
-    config.movement.min_horizontal_speed = 3.0;
-    config.movement.max_horizontal_speed = 3.0;
+    config.movement.max_walk_speed = 3.0;
     config.movement.steering_acceleration = 0.0;
 
     let mut simulation = Simulation::new(config);
@@ -402,8 +478,7 @@ fn fixed_timestep_drives_exact_public_state_progression() {
     let mut custom = open_arena_config();
     custom.timestep_seconds = 0.01;
     custom.movement.spawn_horizontal_speed = 3.0;
-    custom.movement.min_horizontal_speed = 3.0;
-    custom.movement.max_horizontal_speed = 3.0;
+    custom.movement.max_walk_speed = 3.0;
     custom.movement.steering_acceleration = 0.0;
     let mut simulation = Simulation::new(custom);
     simulation.add_player(PlayerId(1)).unwrap();

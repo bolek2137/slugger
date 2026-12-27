@@ -172,5 +172,7 @@ fn player_at(x: f32, z: f32, health: i32) -> PlayerState {
         score: 0,
         last_input_sequence: None,
         sleeping_start_tick: None,
+        grounded: false,
+        jump_ready: true,
     }
 }
