@@ -159,19 +159,21 @@ pub struct MovementConfig {
     pub floor_restitution: f32,
 }
 
+use crate::sim::constants::*;
+
 impl Default for MovementConfig {
     fn default() -> Self {
         Self {
-            gravity: 18.0,
-            steering_acceleration: 12.0,
-            jump_velocity: 36.0,
-            air_control: 0.4,
-            ground_friction: 10.0,
-            max_walk_speed: 6.0,
-            spawn_horizontal_speed: 4.0,
+            gravity: GRAVITY_M_S2,
+            steering_acceleration: STEERING_ACCELERATION_M_S2,
+            jump_velocity: JUMP_VELOCITY_M_S,
+            air_control: AIR_CONTROL_FACTOR,
+            ground_friction: GROUND_FRICTION_M_S2,
+            max_walk_speed: MAX_WALK_SPEED_M_S,
+            spawn_horizontal_speed: MAX_WALK_SPEED_M_S * 2.0 / 3.0, // 4.0 m/s
             spawn_vertical_speed: 4.5,
-            wall_restitution: 0.3,
-            floor_restitution: 0.0,
+            wall_restitution: WALL_RESTITUTION,
+            floor_restitution: FLOOR_RESTITUTION,
         }
     }
 }
