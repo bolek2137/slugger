@@ -97,7 +97,7 @@ Phase 3 task specs created:
 |------|--------|--------|--------|
 | MOVEMENT-001 | ✅ Integrated | f777315 | work/server-003-movement |
 | CAMERA-001 | ✅ Integrated | 5d402d0 | work/client-004-camera |
-| NETWORK-003 | ⚠️ Blocked | — | work/network-003-movement |
+| NETWORK-003 | ✅ Complete | — | work/network-003-movement |
 | BALANCE-001 | ✅ Integrated | 9a3a12c | work/server-004-balance |
 | VISUAL-001 | ⏳ Waiting | — | (worktree not created) |
 | PLAYTEST-001 | ⏳ Waiting | — | (worktree not created) |
@@ -119,15 +119,17 @@ Phase 3 task specs created:
 - **Subagent session:** ses_d4a76042fffeCPIGKmvOkQ43PS — COMPLETE
 - **Checks:** All 11/11 `./scripts/check.sh` stages PASS; 46 client tests pass (33 existing + 13 new); typecheck PASS; format:check PASS; lint PASS; build PASS; Chromium browser PASS; Firefox error path verified.
 - **Key changes:** `DEFAULT_ARENA.height` 10→45m (matching server); SPACE→jump/wake instead of fire; left mouse button→fire; `computeJumpWake()` for jump/wake distinction; wake consumption prevents immediate jump after respawn; camera clamps to 45m arena height; `sendWakeCommand()` added to network stack.
-- **Jump flag not yet serialized over wire** (server-side `InputCommand.jump` deserialization belongs to NETWORK-003).
-- **Wake command sent client-side but not yet handled by server** (NETWORK-003 dependency).
+- **Jump flag serialized over wire** (server-side `InputCommand.jump` deserialization done by NETWORK-003).
+- **Wake command sent client-side and handled by server** (NETWORK-003).
 
 ### NETWORK-003 — Network Interfaces for Movement and Jump Commands
 
-- **Status:** 🔄 Ready to launch. Depends on MOVEMENT-001 (complete).
+- **Status:** ✅ Complete. Depends on MOVEMENT-001 (complete).
 - **Task spec:** `docs/tasks/NETWORK-003.md`
-- **Worktree:** `/home/aiagent/slugger-network-003` (branch `work/network-003-movement`, base `4e6a098` — needs rebase onto main `983fae6`)
+- **Worktree:** `/home/aiagent/slugger-network-003` (branch `work/network-003-movement`, base `bbb266e`)
 - **Dependencies:** MOVEMENT-001 (complete)
+- **Checks:** `cargo test` all pass (10 new network_jump tests); `cargo clippy --all-targets -D warnings` PASS; `cargo fmt --check` PASS; `cargo build --release` PASS.
+- **Key changes:** `InputMessage` gains `jump: bool` field deserialized from client movement input; `session.rs` passes `input.jump` to `InputCommand.jump` (was hardcoded `false`); `PlayerSnapshotMessage` includes `grounded: bool` synchronized from `PlayerState.grounded`; jump validation already in `sim/mod.rs` (grounded && jump_ready, no repeat while holding); wake command remains separate message type.
 
 ### BALANCE-001 — Gameplay Configuration and Combat Balancing
 
