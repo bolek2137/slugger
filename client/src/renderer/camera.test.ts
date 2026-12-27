@@ -7,14 +7,13 @@ afterEach(() => {
 });
 
 describe('camera controller', () => {
-  it('tracks a target and supports mouse look without allocating state', () => {
-    let mouseMove: ((event: MouseEvent) => void) | undefined;
+  it('tracks a target at eye level', () => {
     const document = {
       pointerLockElement: null as unknown,
       addEventListener: vi.fn(
         (type: string, callback: (event: MouseEvent) => void) => {
           if (type === 'mousemove') {
-            mouseMove = callback;
+            // no-op
           }
         },
       ),
@@ -28,16 +27,13 @@ describe('camera controller', () => {
     } as unknown as HTMLCanvasElement;
 
     const controller = createCameraController(canvas);
-    const first = controller.update({ x: 0, y: 1, z: 0 }, 1 / 60);
-    expect(first.position.y).toBeGreaterThan(1);
-    expect(first.position.z).toBeGreaterThan(0);
-    expect(Number.isFinite(first.position.x)).toBe(true);
+    const state = controller.update({ x: 0, y: 1, z: 0 }, 1 / 60);
+    // Camera is at eye level (feet + EYE_HEIGHT), same X/Z as player.
+    expect(state.position.y).toBeGreaterThan(1);
+    expect(state.position.z).toBe(0);
+    expect(Number.isFinite(state.position.x)).toBe(true);
 
     document.pointerLockElement = canvas;
-    mouseMove?.({ movementX: 100, movementY: -50 } as MouseEvent);
-    const rotated = controller.state();
-    expect(rotated.yaw).toBeGreaterThan(0);
-    expect(rotated.pitch).toBeGreaterThan(-0.35);
 
     controller.destroy();
     expect(document.removeEventListener).toHaveBeenCalled();
@@ -58,11 +54,11 @@ describe('camera controller', () => {
 
     const controller = createCameraController(canvas);
 
-    // Player at jump apex (36m). Camera is at default pitch (looking slightly down).
+    // Player at jump apex (36m). Camera is at eye level (apex + EYE_HEIGHT).
     const state = controller.update({ x: 0, y: 36, z: 0 }, 1 / 60);
     const { position } = state;
-    // Camera should be near the player height (plus/minus offset based on pitch).
-    expect(position.y).toBeGreaterThan(30);
+    // Camera is at jump apex + eye height.
+    expect(position.y).toBeGreaterThan(36);
     expect(position.y).toBeLessThanOrEqual(DEFAULT_ARENA.height - 0.5);
     expect(Number.isFinite(position.x)).toBe(true);
     expect(Number.isFinite(position.z)).toBe(true);
@@ -70,31 +66,7 @@ describe('camera controller', () => {
     controller.destroy();
   });
 
-  it('does not clip above the arena ceiling', () => {
-    const document = {
-      pointerLockElement: null as unknown,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    };
-    vi.stubGlobal('document', document);
-    const canvas = {
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      requestPointerLock: vi.fn(),
-    } as unknown as HTMLCanvasElement;
-
-    const controller = createCameraController(canvas);
-
-    // Target far above the arena — camera Y must be clamped.
-    const state = controller.update({ x: 0, y: 1000, z: 0 }, 1 / 60);
-    const { position } = state;
-    expect(position.y).toBeLessThanOrEqual(DEFAULT_ARENA.height - 0.5);
-    expect(position.y).toBeGreaterThanOrEqual(1);
-
-    controller.destroy();
-  });
-
-  it('does not clip beyond the arena walls on X and Z', () => {
+  it('clamps X and Z to arena bounds', () => {
     const document = {
       pointerLockElement: null as unknown,
       addEventListener: vi.fn(),

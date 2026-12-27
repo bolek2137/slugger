@@ -1,3 +1,4 @@
+import { DEFAULT_ARENA } from '../game/contract';
 import type { CameraController, CameraState, Vec3 } from '../game/contract';
 import { cameraForward } from './math';
 
@@ -59,9 +60,11 @@ export function createCameraController(
         return state;
       }
       // First-person camera: position at eye level, look in aim direction.
-      state.position.x = target.x;
+      // X/Z clamped to arena bounds so the camera never leaves the arena.
+      const maxExtent = DEFAULT_ARENA.halfExtent - 0.5;
+      state.position.x = clamp(target.x, -maxExtent, maxExtent);
       state.position.y = target.y + EYE_HEIGHT;
-      state.position.z = target.z;
+      state.position.z = clamp(target.z, -maxExtent, maxExtent);
       return state;
     },
     state(): CameraState {
