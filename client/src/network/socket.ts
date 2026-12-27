@@ -9,7 +9,12 @@
 import type {
   ClientDiagnostics,
   ConnectionState,
+  DamageEvent,
+  DeathEvent,
   InputState,
+  PickupEvent,
+  RespawnEvent,
+  ShotResult,
   Vec3,
   WeaponId,
 } from '../game/contract';
@@ -36,6 +41,11 @@ export interface SocketCallbacks {
   onPong: (nonce: number, serverTick: number) => void;
   onError: (code: string, message: string) => void;
   onClose: () => void;
+  onShotResult?: (event: ShotResult) => void;
+  onDamageEvent?: (event: DamageEvent) => void;
+  onDeathEvent?: (event: DeathEvent) => void;
+  onRespawnEvent?: (event: RespawnEvent) => void;
+  onPickupEvent?: (event: PickupEvent) => void;
 }
 
 export class GameSocket {
@@ -193,6 +203,26 @@ export class GameSocket {
         ) {
           this.close();
         }
+        break;
+      }
+      case 'shotResult': {
+        this.callbacks.onShotResult?.(value as unknown as ShotResult);
+        break;
+      }
+      case 'damageEvent': {
+        this.callbacks.onDamageEvent?.(value as unknown as DamageEvent);
+        break;
+      }
+      case 'deathEvent': {
+        this.callbacks.onDeathEvent?.(value as unknown as DeathEvent);
+        break;
+      }
+      case 'respawnEvent': {
+        this.callbacks.onRespawnEvent?.(value as unknown as RespawnEvent);
+        break;
+      }
+      case 'pickupEvent': {
+        this.callbacks.onPickupEvent?.(value as unknown as PickupEvent);
         break;
       }
     }
