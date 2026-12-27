@@ -8,8 +8,9 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 
 - **Phase:** Phase 3 — Movement Redesign, Game Feel, Combat Balancing & Optimization (MILESTONE-003).
 - **Milestone:** MILESTONE-001 (verified) → MILESTONE-002 (blocked: CHARACTER-001, PROJECTILE-001, AUDIO-001 incomplete due to subagent HTTP 429 rate limits) → MILESTONE-003 (in progress).
-- **Status:** MOVEMENT-001 (server movement: walking + jumping) INTEGRATED into `main` at `983fae6`. All 11/11 check.sh stages pass, 211 server tests pass. CAMERA-001 blocked by HTTP 429. NETWORK-003 and BALANCE-001 ready to launch.
-- **Integration worktree:** `/home/aiagent/slugger-phase1` merged into `main` at `983fae6`; push to origin/main blocked by GitHub authentication (no credentials in environment).
+<<<<<<< HEAD
+- **Status:** MOVEMENT-001 (server movement: walking + jumping) INTEGRATED into `main` at `f777315`. CAMERA-001 (client camera and controls for walking/jumping) INTEGRATED at `5d402d0`. All 11/11 check.sh stages pass, 218 server tests pass, 46 client tests pass. NETWORK-003 blocked by HTTP 429. BALANCE-001 integrated at `9a3a12c`.
+- **Integration worktree:** `/home/aiagent/slugger-phase1` merged into `main` at `d8c6340`; push to origin/main blocked by GitHub authentication (no credentials in environment).
 
 ## Bootstrap acceptance baseline
 
@@ -95,8 +96,8 @@ Phase 3 task specs created:
 | Task | Status | Commit | Branch |
 |------|--------|--------|--------|
 | MOVEMENT-001 | ✅ Integrated | f777315 | work/server-003-movement |
-| CAMERA-001 | ⚠️ Blocked | — | work/client-004-camera |
-| NETWORK-003 | 🔄 Running | — | work/network-003-movement |
+| CAMERA-001 | ✅ Integrated | 5d402d0 | work/client-004-camera |
+| NETWORK-003 | ⚠️ Blocked | — | work/network-003-movement |
 | BALANCE-001 | ✅ Integrated | 9a3a12c | work/server-004-balance |
 | VISUAL-001 | ⏳ Waiting | — | (worktree not created) |
 | PLAYTEST-001 | ⏳ Waiting | — | (worktree not created) |
@@ -112,11 +113,14 @@ Phase 3 task specs created:
 
 ### CAMERA-001 — Client Camera and Controls for Walking/Jumping
 
-- **Status:** ⚠️ Blocked by provider HTTP 429 rate limit. Task spec and worktree ready; subagent cannot run.
+- **Status:** ✅ Integrated into `main` at commit `5d402d0` (merge commit from `work/client-004-camera`).
 - **Task spec:** `docs/tasks/CAMERA-001.md`
 - **Worktree:** `/home/aiagent/slugger-camera` (branch `work/client-004-camera`, base `4e6a098`)
-- **Subagent session:** ses_d4aa60c73ffeS7pxaZhXokGE7Z — HTTP 429 (no changes committed)
-- **Dependencies:** MOVEMENT-001 (complete, integrated into main)
+- **Subagent session:** ses_d4a76042fffeCPIGKmvOkQ43PS — COMPLETE
+- **Checks:** All 11/11 `./scripts/check.sh` stages PASS; 46 client tests pass (33 existing + 13 new); typecheck PASS; format:check PASS; lint PASS; build PASS; Chromium browser PASS; Firefox error path verified.
+- **Key changes:** `DEFAULT_ARENA.height` 10→45m (matching server); SPACE→jump/wake instead of fire; left mouse button→fire; `computeJumpWake()` for jump/wake distinction; wake consumption prevents immediate jump after respawn; camera clamps to 45m arena height; `sendWakeCommand()` added to network stack.
+- **Jump flag not yet serialized over wire** (server-side `InputCommand.jump` deserialization belongs to NETWORK-003).
+- **Wake command sent client-side but not yet handled by server** (NETWORK-003 dependency).
 
 ### NETWORK-003 — Network Interfaces for Movement and Jump Commands
 

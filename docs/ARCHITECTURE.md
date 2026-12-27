@@ -78,6 +78,14 @@ There must be exactly one authoritative game server. A Node.js/TypeScript game s
 - Do not implement BSP/PVS for the single-room MVP. Add spatial structures only when profiling and map complexity justify them.
 - Renderer must work in Chromium and Firefox.
 
+### Camera policy
+
+- The third-person camera follows the player smoothly using exponential blending, independent of the simulation tick rate.
+- The camera follows the player vertically during high jumps (36 m apex) and descends with the player on landing, without clipping into arena geometry (floor, walls, ceiling).
+- Camera position is clamped to the arena bounds (half-extent minus player radius margin on X/Z, floor to ceiling minus margin on Y).
+- Camera smoothing is tuned for fast vertical movement so landing does not produce excessive oscillation.
+- Camera yaw/pitch is driven by mouse look (pointer lock) and matches the aim direction used for firing.
+
 ## Networking policy
 
 - Logical protocol separates replaceable state updates from important events.

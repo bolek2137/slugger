@@ -53,6 +53,12 @@ export interface ClientWeaponSelection {
   weaponId: 'railgun' | 'nailgun';
 }
 
+/** Client → server: wake/respawn intent from sleeping state. */
+export interface ClientWakeCommand {
+  type: 'wakeCommand';
+  sequence: number;
+}
+
 export interface ClientFireCommand {
   type: 'fireCommand';
   sequence: number;
@@ -66,6 +72,7 @@ export type ClientMessage =
   | ClientInput
   | ClientPing
   | ClientWeaponSelection
+  | ClientWakeCommand
   | ClientFireCommand;
 
 export interface ServerHello {
@@ -162,6 +169,10 @@ export function encodeClientWeaponSelection(
   weaponId: 'railgun' | 'nailgun',
 ): string {
   return JSON.stringify({ type: 'weaponSelect', weaponId });
+}
+
+export function encodeClientWakeCommand(sequence: number): string {
+  return JSON.stringify({ type: 'wakeCommand', sequence });
 }
 
 export function encodeClientFireCommand(

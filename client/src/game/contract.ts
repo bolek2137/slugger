@@ -21,7 +21,7 @@ export interface ArenaConfig {
 
 export const DEFAULT_ARENA: Readonly<ArenaConfig> = {
   halfExtent: 24,
-  height: 10,
+  height: 45,
   playerRadius: 0.75,
 };
 
@@ -77,6 +77,8 @@ export interface InputState {
   /** World-space XZ intention. Each axis is in [-1, 1], magnitude <= 1. */
   moveX: number;
   moveZ: number;
+  /** Discrete jump intent (true on press frame; server validates grounded). */
+  jump: boolean;
 }
 
 export interface MovementKeys {
@@ -173,13 +175,13 @@ export function playerColor(
 /** Normalizes diagonal keyboard input without changing analog direction. */
 export function normalizeInput(moveX: number, moveZ: number): InputState {
   if (!Number.isFinite(moveX) || !Number.isFinite(moveZ)) {
-    return { moveX: 0, moveZ: 0 };
+    return { moveX: 0, moveZ: 0, jump: false };
   }
   const magnitude = Math.hypot(moveX, moveZ);
   if (magnitude > 1) {
-    return { moveX: moveX / magnitude, moveZ: moveZ / magnitude };
+    return { moveX: moveX / magnitude, moveZ: moveZ / magnitude, jump: false };
   }
-  return { moveX, moveZ };
+  return { moveX, moveZ, jump: false };
 }
 
 /**
