@@ -99,7 +99,7 @@ Phase 3 task specs created:
 | CAMERA-001 | ✅ Integrated | 5d402d0 | work/client-004-camera |
 | NETWORK-003 | ✅ Integrated | b6467db | work/network-003-movement |
 | BALANCE-001 | ✅ Integrated | 9a3a12c | work/server-004-balance |
-| VISUAL-001 | 🔄 Launching | — | (worktree not created) |
+| VISUAL-001 | ✅ Integrated | fdf32bc | work/client-005-visual |
 | PLAYTEST-001 | ⏳ Waiting | — | (worktree not created) |
 | PERF-001 | ⏳ Waiting | — | (worktree not created) |
 
@@ -140,12 +140,22 @@ Phase 3 task specs created:
 - **Checks:** `cargo test` all pass (7 new balance_constants tests + all existing); `cargo clippy --all-targets -D warnings` PASS; `cargo fmt --check` PASS; `cargo build --release` PASS; `./scripts/check.sh` 11/11 PASS.
 - **Key changes:** All movement/combat tuning values centralized in `server/src/sim/constants.rs`; `MovementConfig::default()` references constants; jump velocity derived from ballistic formula (v0 = sqrt(2×g×H_jump) = 36 m/s); arena height 45m; all definitive damage values preserved (railgun 100, nailgun 5/30, health 100/+1).
 
+### VISUAL-001 — Character Animation and Rendering for Walking/Jumping
+
+- **Status:** ✅ Integrated into `main` at commit `fdf32bc` (merge from `work/client-005-visual`).
+- **Task spec:** `docs/tasks/VISUAL-001.md`
+- **Worktree:** `/home/aiagent/slugger-visual` (branch `work/client-005-visual`, base `001e3ad`)
+- **Implemented by:** Lead (direct implementation after CHARACTER-001 blocked by HTTP 429).
+- **Checks:** All 11/11 `./scripts/check.sh` stages PASS; 57 client tests pass (44 existing + 13 new); typecheck PASS; format:check PASS; lint PASS; build PASS.
+- **Key changes:** `RenderPlayer` and `SampledPlayer` gain `animationState` field; `computeAnimationState()` pure function derives state from velocity/lifecycle; SPACE→jump/wake input already handled by CAMERA-001; renderer stretches spheres vertically for jumping/falling, squashes for landing/dead, bobs for walking; sleeping players drawn smaller; `DEFAULT_ARENA.height` 10→45m matches server.
+- **Note:** Humanoid model geometry deferred to CHARACTER-001 (blocked by HTTP 429); animation states work with current sphere renderer.
+
 Phase 3 dependency order:
 1. MOVEMENT-001 (server movement) ✅ INTEGRATED — f777315
 2. CAMERA-001 (client camera) ✅ INTEGRATED — 5d402d0
 3. NETWORK-003 (jump commands over network) ✅ INTEGRATED — b6467db
 4. BALANCE-001 (tuning values) ✅ INTEGRATED — 9a3a12c
-5. VISUAL-001 (character animation) ⏳ WAITING — depends on MOVEMENT-001 + CHARACTER-001 (blocked)
+5. VISUAL-001 (character animation) ✅ INTEGRATED — fdf32bc
 6. PLAYTEST-001 (playtest scenarios) ⏳ WAITING — depends on all above
 7. PERF-001 (performance profiling) ⏳ WAITING — depends on all above
 
