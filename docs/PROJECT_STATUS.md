@@ -2,14 +2,14 @@
 
 This is the authoritative execution ledger for SLUGGER. The Lead maintains it from actual Git state and command evidence.
 
-**Last verified:** 2026-12-26 (Ledger updated by Lead to reflect actual Git state)
+**Last verified:** 2026-12-27 (Ledger updated by Lead to reflect actual Git state)
 
 ## Current phase / milestone
 
-- **Phase:** Phase 1 — Core Engine and Multiplayer Foundations.
-- **Milestone:** MILESTONE-001 — Two-Player Arena.
-- **Status:** Implementation in progress on `work/phase-1-integration`; no milestone acceptance claimed.
-- **Integration worktree:** `/home/aiagent/slugger-phase1`.
+- **Phase:** Phase 2 — Gameplay and Character (humanoid hitboxes, projectiles, headshot audio).
+- **Milestone:** MILESTONE-001 (verified) → MILESTONE-002 (in progress: two-client combat).
+- **Status:** Phase 2 combat tasks (COMBAT-001, WEAPON-001, WEAPON-002, NETWORK-002, CLIENT-002) all merged into `main` at `4e6a098`. CHARACTER-001 and PROJECTILE-001 subagents launched. AUDIO-001 waiting on both.
+- **Integration worktree:** `/home/aiagent/slugger-phase1` (at `4e6a098`, clean).
 
 ## Bootstrap acceptance baseline
 
@@ -42,73 +42,75 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 5. Verify MILESTONE-001 functional/technical acceptance criteria, record browser/multiplayer evidence and performance observations.
 6. Merge to `main` only after required local checks and review. Positive Firefox rendering remains required for full milestone acceptance.
 
-### WEAPON-001 — Railgun
+## Phase 2 task status (all on `main` at `4e6a098`)
 
-- **Status:** Complete. Railgun charge timing, hitscan collision, fire validation and knockback implemented and verified. Committed on `work/weapon-001-railgun` (436e49d), awaiting integration.
-- **Owner:** Rust server agent (this session).
-- **Base/dependencies:** Base commit `9f9cf00`; depends on `game_contract.rs` combat types (WeaponId, FireCommand, ShotResult, DamageEvent, RAILGUN_DAMAGE=100, RAILGUN_CHARGE_MS=2000).
-- **Owned files:** `server/src/sim/weapon.rs`, `server/src/sim/hitscan.rs`, `server/src/sim/railgun.rs`, `server/tests/railgun_*.rs`, `server/src/sim/README.md`.
+| Task | Status | Commit | Branch |
+|------|--------|--------|--------|
+| COMBAT-001 | ✅ Integrated | 513daaf | work/combat-001-health |
+| WEAPON-001 | ✅ Integrated | 00c2eb0 | work/weapon-001-railgun |
+| WEAPON-002 | ✅ Integrated | 25a2267 | work/weapon-002-nailgun |
+| NETWORK-002 | ✅ Integrated | ad5e20f | work/network-002-combat |
+| CLIENT-002 | ✅ Integrated | 240b568 | work/client-002-combat-ui |
+| CHARACTER-001 | ⚠️ Blocked | — | work/renderer-002-character |
+| PROJECTILE-001 | ⚠️ Blocked | — | work/server-002-projectile |
+| AUDIO-001 | ⏳ Waiting | — | work/client-003-audio |
 
-### CLIENT-002 — Combat UI and Audio
+### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
 
-- **Status:** Implementation complete, committed on `work/client-002-combat-ui`. Files: `client/src/combat/ui.ts`, `audio.ts`, `hud.ts`, `README.md` (+ tests); `client/src/network/combat.ts` (+ tests); `client/src/network/protocol.ts`, `socket.ts`, `index.ts` (combat message handling); `client/src/renderer/gameRenderer.ts` (railgun beam, nailgun projectiles, hit effects); `client/src/main.ts` (combat UI integration).
-- **Owner:** Client subagent (CLIENT-002).
-- **Base/dependencies:** Phase 2 contract commit `9f9cf00`; depends on combat types in `client/src/game/contract.ts` (Lead-owned).
-- **Owned files:** `client/src/combat/**`, `client/src/network/combat.ts`.
-- **Checks:** `npm --prefix client run test` (29 passed), typecheck PASS, lint PASS, format:check PASS, build PASS; `./scripts/check.sh` 11/11 PASS; `verify_browser.py` Chromium PASS (Firefox WebGL2 unavailable in headless sandbox — known limitation).
+- **Status:** ⚠️ Blocked by provider HTTP 429 rate limits. Task spec and worktree ready; subagent cannot run.
+- **Task spec:** `docs/tasks/CHARACTER-001.md`
+- **Worktree:** `/home/aiagent/slugger-character` (branch `work/renderer-002-character`, base `4e6a098`)
+- **Dependencies:** RENDERER-001, SIMULATION-001 (both complete).
+- **Subagent sessions attempted:** ses_d4ab5b4e4ffeQ1pxfoXH3I7EM7 (429), ses_d4ab0f391ffeWLXNhbRGBv6sN7 (429)
 
-### RENDERER-001 — Arena Rendering
+### PROJECTILE-001 — Server-Authoritative Projectile System with Swept Collision
 
-- **Status:** Implementation complete, uncommitted, not yet integrated. Renderer files written: `client/src/renderer/gameRenderer.ts`, `camera.ts`, `geometry.ts`, `math.ts`, `index.ts`, `context.ts` (plus `scene.ts`, `createRenderer.ts` from bootstrap). Verified against `contract.ts` interfaces (`GameRenderer`, `CameraController`, `RenderFrame`, `SampledPlayer`).
-- **Owner:** Renderer subagent (now Lead).
-- **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; no runtime dependency on other task branches.
-- **Owned files:** `client/src/renderer/**`.
+- **Status:** ⚠️ Blocked by provider HTTP 429 rate limits. Task spec and worktree ready; subagent cannot run.
+- **Task spec:** `docs/tasks/PROJECTILE-001.md`
+- **Worktree:** `/home/aiagent/slugger-projectile` (branch `work/server-002-projectile`, base `4e6a098`)
+- **Dependencies:** COMBAT-001, WEAPON-001/002, NETWORK-002 (all complete).
+- **Subagent sessions attempted:** ses_d4ab5b4e3ffeh7wc2UGigXcG35 (429), ses_d4ab0f390ffeUp1J5g92XN2sMD (429)
 
-### SIMULATION-001 — Movement Physics
+### AUDIO-001 — Headshot Bone-Crunch Sound
 
-- **Status:** Implementation complete, uncommitted, not yet integrated. Simulation files written: `server/src/sim/mod.rs`, `motion.rs`, `collision.rs`, `spawn.rs`; 4 test files (`simulation_movement.rs`, `simulation_collision.rs`, `simulation_input.rs`, `simulation_determinism.rs`). Implements `SimulationApi` with fixed 120 Hz stepping, golden-angle spawn, steering/gravity/integration/collision/clamp, deterministic BTreeMap ordering. All public-API tests present.
-- **Owner:** Simulation subagent (now Lead).
-- **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; standalone against `game_contract.rs`.
-- **Owned files:** `server/src/sim/**`, `server/tests/simulation_*.rs`.
+- **Status:** ⏳ Waiting on CHARACTER-001 + PROJECTILE-001.
+- **Task spec:** `docs/tasks/AUDIO-001.md`
+- **Worktree:** `/home/aiagent/slugger-audio` (branch `work/client-003-audio`, base `4e6a098`)
 
-### NETWORK-001 — Multiplayer Foundation
+## Phase 3 — Preparation in Progress
 
-- **Status:** Server implementation complete, uncommitted, not yet integrated. Server files written: `server/src/protocol.rs`, `server/src/network/mod.rs`, `session.rs`, `world.rs`, `origin.rs`; `server/src/lib.rs` exposes modules. Implements WebSocket JSON protocol, origin validation, sessions, world loop with bounded channels, snapshot broadcast, handshake/version negotiation. Client `MultiplayerClient` (in `client/src/network/`) not yet implemented — `client/src/main.ts` imports it but only `client/src/network/README.md` exists.
-- **Owner:** Networking subagent (now Lead).
-- **Base/dependencies:** Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`; uses public simulation API without owning physics.
-- **Owned files:** client network/input, server network/protocol/runtime, server dependency manifests/notices.
+Per the Phase 3 Execution Directive, Phase 2 MILESTONE-002 acceptance cannot be claimed until CHARACTER-001, PROJECTILE-001 and AUDIO-001 are complete (blocked by provider HTTP 429 rate limits on subagents).
 
-### COMBAT-001 — Health and Player Lifecycle
+Phase 3 task specs created:
+- `docs/tasks/MOVEMENT-001.md` — Server movement redesign: walking and jumping
+- `docs/tasks/CAMERA-001.md` — Client camera and controls for walking/jumping
+- `docs/tasks/BALANCE-001.md` — Gameplay configuration and combat balancing
+- `docs/tasks/NETWORK-003.md` — Network interfaces for movement and jump commands
+- `docs/tasks/VISUAL-001.md` — Character animation and rendering
+- `docs/tasks/PLAYTEST-001.md` — Playtest scenarios and measurement
+- `docs/tasks/PERF-001.md` — Performance profiling
 
-- **Status:** Implementation complete, committed on `work/combat-001-health`. Server files written: `server/src/sim/health.rs`, `damage.rs`, `lifecycle.rs`, `pickup.rs`; `server/src/sim/mod.rs` wired the new modules and processes respawn/pickups each tick; `server/src/sim/README.md` created. Test files written: `server/tests/health.rs`, `damage.rs`, `pickup.rs`.
-- **Owner:** Rust server agent (COMBAT-001).
-- **Base/dependencies:** Base commit `9f9cf00`; builds on `game_contract.rs` (Lead-owned: `health: i32`, `Dead` variant, `DEFAULT_HEALTH=100`, combat event types) and `sim/mod.rs`/`spawn.rs` (SIMULATION-001).
-- **Owned files:** `server/src/sim/health.rs`, `damage.rs`, `lifecycle.rs`, `pickup.rs`, `server/src/sim/mod.rs`, `server/src/sim/README.md`; `server/tests/health_*.rs`, `damage_*.rs`, `pickup_*.rs`.
-- **Game rules applied (Part 2 correction / ADR-0008):** spawn health exactly 100 HP; each pickup heals exactly 1 HP with no maximum cap (health accumulates 100, 101, 102, ...); pickups collectable repeatedly; respawn resets to exactly 100 HP; `i32` health; all server-authoritative.
+Phase 3 worktrees created (all at `main` `4e6a098`):
+- `/home/aiagent/slugger-movement` → `work/server-003-movement` (MOVEMENT-001) — ✅ COMPLETE at commit `f777315`. All 11/11 check.sh stages pass, 211 server tests pass. Ready for integration.
+- `/home/aiagent/slugger-camera` → `work/client-004-camera` (CAMERA-001) — subagent session ses_d4aa60c73ffeS7pxaZhXokGE7Z: HTTP 429 rate limit (no changes committed).
+- `/home/aiagent/slugger-balance` → `work/server-004-balance` (BALANCE-001) — waiting for MOVEMENT-001 integration.
+- `/home/aiagent/slugger-network-003` → `work/network-003-movement` (NETWORK-003) — waiting for MOVEMENT-001 integration.
 
-### WEAPON-001 — Railgun
+MOVEMENT-001 key changes (commit f777315):
+- ARENA_HEIGHT 10 → 45 m; PlayerState gains grounded + jump_ready; InputCommand gains jump
+- MovementConfig: jump_velocity=36, air_control=0.4, ground_friction=10, max_walk_speed=6; steering=12, wall_restitution=0.3, floor_restitution=0
+- Floor stops + grounded=true (no bounce); ceiling stops upward (no bounce); walls reflect with restitution
+- Jump only when grounded && jump_ready; jump_ready cleared on jump, re-armed on release
+- 22 new tests, all 211 server tests pass, clippy/fmt/build all PASS, ./scripts/check.sh 11/11 PASS
 
-- **Status:** Implementation complete, committed on `work/weapon-001-railgun`. Implements server-authoritative railgun: per-player 2-second charge limiter, hitscan ray-vs-sphere collision with arena wall occlusion, exactly 100 damage, knockback on hit, duplicate/stale fire command rejection, and unit + integration tests.
-- **Owner:** Rust server agent (WEAPON-001).
-- **Base/dependencies:** Base commit `9f9cf00`; builds on `game_contract.rs` (Lead-owned: `WeaponId::Railgun`, `RAILGUN_DAMAGE=100`, `RAILGUN_CHARGE_MS=2000`) and COMBAT-001 health/damage interface.
-- **Owned files:** `server/src/sim/weapon.rs`, `server/src/sim/hitscan.rs`, `server/src/sim/railgun.rs`, `server/src/sim/mod.rs` (module declarations + integration), `server/src/sim/README.md`, `server/tests/railgun.rs`.
-- **Checks:** `cargo test` (47 tests pass), `cargo clippy --all-targets -D warnings` PASS, `cargo fmt --check` PASS, `cargo build --release` PASS, `./scripts/check.sh` all 11 stages PASS.
-
-### WEAPON-002 — Nailgun
-
-- **Status:** Complete on `work/weapon-002-nailgun` (base `9f9cf00`), committed. Implements server-authoritative nailgun: per-player 4 shots/second cadence limiter (`nailgun.rs`), physical projectile simulation with movement/lifetime/collision (`projectile.rs`), centralized tuning constants (`constants.rs`), integration into `sim::Simulation` (`fire_nailgun`, `take_damage_events`, damage application), unit + integration tests, and `server/src/sim/README.md`.
-- **Owner:** Rust server agent (this task).
-- **Base/dependencies:** Phase 1 contract commit `9f9cf00`; `game_contract.rs` (Lead-owned) already declares `NAILGUN_DAMAGE=5`, `NAILGUN_FIRE_INTERVAL_MS=250`, `WeaponId::Nailgun`, `DamageEvent`, `ShotResult`. Depends on COMBAT-001 for the formal health/damage interface (not yet implemented); damage is applied to authoritative player health and emitted as `DamageEvent`s at the integration point.
-- **Owned files:** `server/src/sim/nailgun.rs`, `server/src/sim/projectile.rs`, `server/src/sim/constants.rs`, `server/src/sim/README.md`, `server/src/sim/mod.rs` (module declarations + integration), `server/tests/nailgun_cadence.rs`, `server/tests/projectile_sim.rs`.
-- **Checks:** `cargo test` (49 tests pass), `cargo clippy --all-targets -D warnings` PASS, `cargo fmt --check` PASS, `cargo build --release` PASS, `./scripts/check.sh` all 11 stages PASS.
-
-### NETWORK-002 — Combat Networking
-
-- **Status:** Implementation complete, committed on `work/network-002-combat`. Server: `server/src/network/combat.rs` (CREATE), `server/src/network/mod.rs` (EXTEND), `server/src/protocol.rs` (EXTEND), `server/tests/combat_network_protocol.rs` (CREATE). Client: `client/src/network/combat.ts` (CREATE), `client/src/network/index.ts` (EXTEND), `client/src/network/socket.ts` (EXTEND), `client/src/network/protocol.ts` (EXTEND). Routes combat intentions (weaponSelect, fireCommand) from clients to the world, rejects duplicate/stale fire commands, and serializes authoritative server combat events (shotResult, damageEvent, deathEvent, respawnEvent, pickupEvent).
-- **Owner:** Networking subagent.
-- **Base/dependencies:** Branch base `9f9cf00`; relies on Phase 1 contract commit `792d4302763ff53f6dc42a935b90e8d5b7cb16a9`. COMBAT-001/WEAPON-001/WEAPON-002 (simulation-side hit resolution and damage application) are not yet complete, so fire commands are accepted and deduplicated but damage effects are not yet applied to the simulation; server->client combat events are defined and serializable but not yet emitted by the sim.
-- **Owned files:** client network/combat + input, server network/combat + protocol/routing, server dependency manifests/notices.
-- **Verification:** `cargo test`, `cargo clippy --all-targets -D warnings`, `cargo fmt --check`, `cargo build --release`, `npm --prefix client run test/typecheck/lint/format:check/build`, and `./scripts/check.sh` (all 11 stages) PASS.
+Phase 3 dependency order:
+1. MOVEMENT-001 (server movement) ✅ COMPLETE — needs integration to main
+2. CAMERA-001 (client camera) — BLOCKED (HTTP 429), depends on MOVEMENT-001
+3. NETWORK-003 (jump commands over network) — depends on MOVEMENT-001 — ready to launch
+4. BALANCE-001 (tuning values) — depends on MOVEMENT-001 — ready to launch
+5. VISUAL-001 (character animation) — depends on MOVEMENT-001 + CHARACTER-001
+6. PLAYTEST-001 (playtest scenarios) — depends on all above
+7. PERF-001 (performance profiling) — depends on all above
 
 ## Integration status
 

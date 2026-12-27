@@ -111,6 +111,99 @@ Every completion report must include: task ID; summary; files modified; branch, 
 
 Never silently convert unfinished work into completed work.
 
+## 11. Integration — Lead coordination (efficient parallel integration)
+
+The Lead integrates independently completed subagent work. Do not reimplement what a subagent has already built; review Git diffs and preserve valid work.
+
+### 11.1 Establish integration status
+
+For every completed subagent, record before integration:
+
+- Task ID, branch, and worktree
+- Base commit and final commit
+- Files changed
+- Tests executed and results
+- Dependencies on other tasks
+- Known interface or integration concerns
+
+Use Git to inspect actual differences (`git log`, `git diff --stat`, `git show`). Do not reread the entire repository.
+
+### 11.2 Review by diff
+
+- Inspect commit history and changed-file lists.
+- Review diffs relative to the common base (`git diff base..branch`).
+- Inspect relevant interfaces and shared structures.
+- Check that implementation matches the task specification.
+- Verify that required tests exist.
+- Focus exclusively on changed code and relevant dependencies. Do not review unchanged code unless a concrete integration issue requires it.
+
+### 11.3 Integrate in dependency order
+
+Integrate completed branches into the Lead integration branch, never directly into `main`. Use this sequence (adapt to actual task dependencies):
+
+1. Shared interfaces and contracts.
+2. Independent server implementation.
+3. Client implementation.
+4. Network integration.
+5. Documentation and remaining supporting work.
+
+Integrate one branch at a time. Do not discard valid work, rewrite shared history, or use destructive Git operations.
+
+### 11.4 Validation strategy
+
+After each branch:
+
+- Check merge conflicts.
+- Compile affected components.
+- Run relevant targeted tests.
+
+After all branches are integrated:
+
+- Run the complete canonical validation suite (`./scripts/check.sh`).
+- Perform required integration and browser tests.
+- Verify all milestone acceptance criteria.
+
+Do not run the entire test suite repeatedly when only a localized change has been made. Never skip validation to improve speed.
+
+### 11.5 Conflict handling
+
+When conflicts occur:
+
+1. Identify the actual conflicting files.
+2. Determine which task owns each change.
+3. Preserve both implementations when compatible.
+4. Reconcile interfaces against the agreed architecture.
+5. Ask the relevant subagent for assistance when a conflict cannot be safely resolved.
+
+Do not introduce new architecture merely to make a merge easier.
+
+### 11.6 Anti-loop rule
+
+For every integration problem:
+
+1. Identify the specific failure.
+2. Inspect only the relevant code and diff.
+3. Choose a correction.
+4. Apply it.
+5. Validate the correction.
+
+Maximum two unsuccessful attempts using the same approach. Change strategy or report the blocker. Do not repeatedly read the same files or reconsider already-established decisions.
+
+### 11.7 Integration progress reporting
+
+Maintain a compact integration ledger:
+
+| Task | Review | Integration | Tests |
+|---|---|---|---|
+| TASK-001 | Pending | Pending | Pending |
+| TASK-002 | Pending | Pending | Pending |
+
+Update it when status changes. If integration takes substantially longer than implementation, identify the specific cause rather than continuing an unexplained investigation.
+
+### 11.8 Final principle
+
+Your responsibility is to integrate independently completed work, not to reimplement it. Prefer reviewing Git diffs over rereading entire repositories. Prefer agreed interfaces over redesigning working implementations. Prefer targeted validation during integration and complete validation at the end. Preserve correctness, but eliminate unnecessary investigation and repetitive work.
+
 ## 13. File reading discipline
 
 For source files under 300 lines, read the entire file before making modifications. Do not read individual line ranges in isolation when the full file is small enough to read at once. Read the complete file, its tests, and relevant callers before modifying code. This prevents incomplete context and incomplete edits.
