@@ -52,8 +52,8 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 | WEAPON-002 | ✅ Integrated | 25a2267 | work/weapon-002-nailgun |
 | NETWORK-002 | ✅ Integrated | ad5e20f | work/network-002-combat |
 | CLIENT-002 | ✅ Integrated | 240b568 | work/client-002-combat-ui |
-| CHARACTER-001 | 🔄 Retry attempt 3 (running) | — | work/renderer-002-character |
-| PROJECTILE-001 | ⚠️ HTTP 429 attempt 3 — retrying in 15s | — | work/server-002-projectile |
+| CHARACTER-001 | ✅ Integrated | 383e94a | work/renderer-002-character |
+| PROJECTILE-001 | 🔄 Retry attempt 6 (re-launching) | — | work/server-002-projectile |
 | AUDIO-001 | ⏳ Waiting | — | work/client-003-audio |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
