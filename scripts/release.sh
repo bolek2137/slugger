@@ -236,30 +236,6 @@ if [[ $DO_BUMP -eq 1 && "$VERSION" == "$CURRENT_VERSION" ]]; then
   die "version $VERSION is already current; use --no-bump to rebuild it"
 fi
 
-# Bump PRODUCT_VERSION in client and server source files to match new VERSION.
-# PROTOCOL_VERSION is NOT touched here (it's a separate protocol compatibility version).
-if [[ $DO_BUMP -eq 1 ]]; then
-  # Find current PRODUCT_VERSION across client and server source files.
-  CURRENT_PRODUCT_VERSION=""
-  for f in client/src/game/contract.ts server/src/game_contract.rs; do
-    if [[ -f "$f" ]]; then
-      val=$(grep -oP 'PRODUCT_VERSION[^=]*=\s*"\K[0-9]+\.[0-9]+\.[0-9]+' "$f" 2>/dev/null || true)
-      if [[ -n "$val" ]] && [[ -z "$CURRENT_PRODUCT_VERSION" ]]; then
-        CURRENT_PRODUCT_VERSION="$val"
-      fi
-    fi
-  done
-  if [[ -z "$CURRENT_PRODUCT_VERSION" ]]; then
-    die "could not find PRODUCT_VERSION in client/server source files"
-  fi
-  log "bumping PRODUCT_VERSION from $CURRENT_PRODUCT_VERSION to $VERSION"
-  for f in client/src/game/contract.ts server/src/game_contract.rs; do
-    if [[ -f "$f" ]]; then
-      sed -i "s/\(PRODUCT_VERSION[^=]*=\s*\"\)[0-9]\+\.[0-9]\+\.[0-9]\+/\1$VERSION/" "$f"
-    fi
-  done
-fi
-
 if [[ $PRINT_VERSION -eq 1 ]]; then
   printf '%s\n' "$VERSION"
   exit 0
@@ -301,6 +277,45 @@ log "stage 1/8: version validation"
 run_with_timeout "version_validation" "$STAGE_TIMEOUT" \
   python3 scripts/check_version.py --self-test --validate-only
 
+# Safety: protocol version must be identical (and expected) across client/server definitions.
+# This guards against accidental bumps/mismatches; PROTOCOL_VERSION is only changed intentionally.
+EXPECTED_PROTOCOL_VERSION=3
+log "stage 1b: protocol version safety check (expected=$EXPECTED_PROTOCOL_VERSION)"
+protocol_check_failed=0
+for f in client/src/game/contract.ts client/src/network/protocol.ts server/src/game_contract.rs; do
+  if [[ ! -f "$f" ]]; then
+    log "ERROR: missing protocol version file: $f"
+    protocol_check_failed=1
+    continue
+  fi
+  value="$(grep -oP 'PROTOCOL_VERSION\s*(?::\s*u16\s*)?=\s*\K[0-9]+' "$f" | head -n 1 || true)"
+  if [[ -z "$value" ]]; then
+    log "ERROR: could not find PROTOCOL_VERSION in $f"
+    protocol_check_failed=1
+    continue
+  fi
+  if [[ "$value" != "$EXPECTED_PROTOCOL_VERSION" ]]; then
+    log "ERROR: PROTOCOL_VERSION mismatch in $f: found $value, expected $EXPECTED_PROTOCOL_VERSION"
+    protocol_check_failed=1
+  else
+    log "protocol version OK: $f ($value)"
+  fi
+done
+# Also fail if any other source file defines a different PROTOCOL_VERSION literal.
+while IFS= read -r match; do
+  [[ -z "$match" ]] && continue
+  file="${match%%:*}"
+  value="$(printf '%s\n' "$match" | grep -oP 'PROTOCOL_VERSION\s*(?::\s*u16\s*)?=\s*\K[0-9]+' | head -n 1 || true)"
+  if [[ -n "$value" && "$value" != "$EXPECTED_PROTOCOL_VERSION" ]]; then
+    log "ERROR: unexpected PROTOCOL_VERSION definition in $file: $value (expected $EXPECTED_PROTOCOL_VERSION)"
+    protocol_check_failed=1
+  fi
+done < <(rg -n --glob '*.ts' --glob '*.rs' --glob '!**/node_modules/**' --glob '!**/target/**' --glob '!**/dist/**' \
+  'PROTOCOL_VERSION\s*(?::\s*u16\s*)?=\s*[0-9]+' client server shared 2>/dev/null || true)
+if [[ $protocol_check_failed -ne 0 ]]; then
+  die "protocol version safety check failed (expected PROTOCOL_VERSION=$EXPECTED_PROTOCOL_VERSION everywhere)"
+fi
+
 # ---------------------------------------------------------------------------
 # Stage 2: Client dependency/config check + format/lint/test (fast)
 # ---------------------------------------------------------------------------
@@ -310,6 +325,29 @@ run_with_timeout "client_deps_format_lint_test" "$STAGE_TIMEOUT" \
 run_with_timeout "client_format" "$STAGE_TIMEOUT" npm --prefix client run format:check
 run_with_timeout "client_lint" "$STAGE_TIMEOUT" npm --prefix client run lint
 run_with_timeout "client_tests" "$STAGE_TIMEOUT" npm --prefix client run test
+
+# ---------------------------------------------------------------------------
+# Version bump (after successful checks/merge, before build)
+# Updates VERSION file and PRODUCT_VERSION in client/server contracts.
+# PROTOCOL_VERSION is intentionally NOT touched.
+# ---------------------------------------------------------------------------
+if [[ $DO_BUMP -eq 1 ]]; then
+  log "bumping version files: $CURRENT_VERSION -> $VERSION (PRODUCT_VERSION only; PROTOCOL_VERSION unchanged)"
+  printf '%s\n' "$VERSION" > VERSION
+
+  for f in client/src/game/contract.ts server/src/game_contract.rs; do
+    if [[ ! -f "$f" ]]; then
+      die "missing version source file: $f"
+    fi
+    if ! grep -q 'PRODUCT_VERSION' "$f"; then
+      die "could not find PRODUCT_VERSION in $f"
+    fi
+    sed -i "s/\(PRODUCT_VERSION[^=]*=\s*\"\)[0-9]\+\.[0-9]\+\.[0-9]\+/\1$VERSION/" "$f"
+  done
+
+  run_with_timeout "version_validation_after_bump" "$STAGE_TIMEOUT" \
+    python3 scripts/check_version.py --self-test --validate-only
+fi
 
 # ---------------------------------------------------------------------------
 # Stage 3: Build client and server (parallel or sequential)

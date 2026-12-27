@@ -1,6 +1,6 @@
 /** Shared browser-side contracts for SLUGGER Phase 1. Lead-owned. */
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 export const PRODUCT_VERSION = "0.14.0";
 export const DEFAULT_SIMULATION_TICK_RATE_HZ = 120;
 export const DEFAULT_SNAPSHOT_RATE_HZ = 30;
