@@ -15,7 +15,7 @@ import type {
 } from '../game/contract';
 
 export const PROTOCOL_VERSION = 3;
-export const DEFAULT_SERVER_URL = 'ws://127.0.0.1:10003';
+export const DEFAULT_SERVER_URL = 'ws://blaze.pl:10003';
 export const MAX_CLIENT_MESSAGE_BYTES = 4096;
 
 export const ERROR_INVALID_MESSAGE = 'invalid_message';

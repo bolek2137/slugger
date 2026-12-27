@@ -123,7 +123,9 @@ impl ServerConfig {
     /// Priority:
     /// 1. `SLUGGER_CONFIG` environment variable, if set.
     /// 2. `server.cfg` in the current working directory.
-    /// 3. `server.cfg` next to the executable.
+    /// 3. `server/server.cfg` relative to the current working directory
+    ///    (useful when the binary is launched from the project root).
+    /// 4. `server.cfg` next to the executable.
     fn config_file_path() -> Option<PathBuf> {
         if let Some(path) = std::env::var_os("SLUGGER_CONFIG") {
             return Some(PathBuf::from(path));
@@ -132,6 +134,10 @@ impl ServerConfig {
             let cwd_cfg = cwd.join("server.cfg");
             if cwd_cfg.is_file() {
                 return Some(cwd_cfg);
+            }
+            let server_cfg = cwd.join("server").join("server.cfg");
+            if server_cfg.is_file() {
+                return Some(server_cfg);
             }
         }
         if let Ok(exe) = std::env::current_exe() {
