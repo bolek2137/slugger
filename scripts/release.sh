@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-set -euo pipefail
-
 # SLUGGER release script.
 #
 # Autonomous SLUGGER release. With no options it:
@@ -8,6 +6,9 @@ set -euo pipefail
 #   2) runs ./scripts/check.sh (all 11 validation stages)
 #   3) commits all release changes
 #   4) pushes to origin/main
+#
+# All output is logged to /tmp/opencode/slugger-release.log so you can
+# debug with:  tail -f /tmp/opencode/slugger-release.log
 #
 # Options:
 #   --version X.Y.Z       Release an exact version instead of auto-bumping
@@ -38,47 +39,28 @@ set -euo pipefail
 #   - Tests run before commit/push; any failure stops the release.
 #   - Push uses a GitHub token file for authentication (no interactive prompts).
 #   - Each stage has a timeout; a stage that exceeds it is killed and the release aborts.
+#   - All output is logged to /tmp/opencode/slugger-release.log.
 
-usage() {
-  cat <<'USAGE'
-Usage: scripts/release.sh [options]
+set -uo pipefail
 
-Autonomous SLUGGER release. With no options it:
-  1) bumps the minor version (0.1.0 -> 0.2.0)
-  2) runs ./scripts/check.sh (all 11 validation stages)
-  3) commits all release changes
-  4) pushes to origin/main
+# ---------------------------------------------------------------------------
+# Logging: both to stdout and to a log file so you can debug with tail -f
+# ---------------------------------------------------------------------------
+LOG_FILE="/tmp/opencode/slugger-release.log"
 
-Options:
-  --version X.Y.Z       Release an exact version instead of auto-bumping
-  --bump PART           Auto-bump major, minor, or patch (default: minor)
-  --message TEXT        Commit message (default: "chore(release): bump to <version>")
-  --github-token-file PATH
-                        GitHub token for push (default: /home/aiagent/.config/opencode/github.token)
-  --no-bump             Rebuild/test the current VERSION without editing it
-  --no-commit           Do not commit
-  --no-push             Do not push
-  --ship                Explicitly enable commit and push (default)
-  --commit              Only commit (no push)
-  --push                Commit and push
-  --no-ship             Build/test but do not commit or push
-  --timeout SECONDS     Overall release timeout in seconds (default: 1800)
-  --stage-timeout SEC   Timeout per stage in seconds (default: 600)
-  --skip-client-build   Skip client Vite build (use existing dist/)
-  --skip-server-build   Skip server cargo build (use existing target/release/)
-  --skip-server-restart Do not restart the authoritative server after deploy
-  --skip-nginx-reload   Do not render/reload nginx config
-  --parallel-builds     Build client and server in parallel (default: enabled)
-  --no-parallel-builds  Run client and server builds sequentially
-  --no-timing           Disable per-stage timing output
-  -h, --help            Show this help
+log() {
+  local msg
+  msg="$(printf '[release] %s\n' "$*")"
+  printf '%s' "$msg"
+  printf '%s' "$msg" >> "$LOG_FILE"
+}
 
-Safety:
-  - Does not run sudo.
-  - Tests run before commit/push; any failure stops the release.
-  - Push uses a GitHub token file for authentication (no interactive prompts).
-  - Each stage has a timeout; a stage that exceeds it is killed and the release aborts.
-USAGE
+die() {
+  local msg
+  msg="[release] ERROR: $*"
+  printf '%s\n' "$msg" >&2
+  printf '%s\n' "$msg" >> "$LOG_FILE"
+  exit 1
 }
 
 # ---------------------------------------------------------------------------
@@ -127,7 +109,7 @@ run_with_timeout() {
   local cmd_pid=""
   local result=0
 
-  # Launch the command in a background subshell so we can kill it on timeout.
+  # Launch the command in the background.
   "$@" &
   cmd_pid=$!
 
@@ -136,8 +118,8 @@ run_with_timeout() {
   local step=1
   while [[ $waited -lt $timeout_sec ]]; do
     if ! kill -0 "$cmd_pid" 2>/dev/null; then
-      wait "$cmd_pid"
-      result=$?
+      # Process has exited. Capture its exit code without triggering set -e.
+      wait "$cmd_pid" 2>/dev/null || result=$?
       timing_end "$stage_name"
       return $result
     fi
@@ -158,8 +140,22 @@ run_with_timeout() {
 # ---------------------------------------------------------------------------
 # Initialization
 # ---------------------------------------------------------------------------
-log() { printf '[release] %s\n' "$*"; }
-die() { printf '[release] ERROR: %s\n' "$*" >&2; exit 1; }
+: > "$LOG_FILE"  # truncate/create log file
+
+log() {
+  local msg
+  msg="$(printf '[release] %s\n' "$*")"
+  printf '%s' "$msg"
+  printf '%s' "$msg" >> "$LOG_FILE"
+}
+
+die() {
+  local msg
+  msg="[release] ERROR: $*"
+  printf '%s\n' "$msg" >&2
+  printf '%s\n' "$msg" >> "$LOG_FILE"
+  exit 1
+}
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -390,13 +386,10 @@ if [[ $SKIP_SERVER_RESTART -eq 0 ]]; then
     RESTART_SCRIPT="$(mktemp /tmp/opencode/slugger-restart.XXXXXX)"
     cat > "$RESTART_SCRIPT" <<'RESTART_EOF'
 #!/usr/bin/env bash
-set -euo pipefail
-
 SERVER_LOG="$1"
 
 # Stop any existing server process.
-if pgrep -f "slugger-server" > /dev/null 2>&1; then
-  # Use -x to match exact process name, avoiding killing our own bash wrapper.
+if pgrep -x slugger-server > /dev/null 2>&1; then
   pkill -TERM -x slugger-server || true
   for _ in $(seq 1 10); do
     pgrep -x slugger-server > /dev/null 2>&1 || break

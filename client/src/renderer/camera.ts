@@ -54,7 +54,7 @@ export function createCameraController(
   document.addEventListener('mousemove', onMouseMove);
 
   return {
-    update(target: Vec3 | null, _deltaSeconds: number): CameraState {
+    update(target: Vec3 | null): CameraState {
       if (!target) {
         return state;
       }
