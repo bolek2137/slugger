@@ -223,6 +223,7 @@ export class GameSocket {
         input.jump,
       ),
     );
+  }
 
   sendWeaponSelection(weaponId: WeaponId): void {
     const ws = this.ws;
