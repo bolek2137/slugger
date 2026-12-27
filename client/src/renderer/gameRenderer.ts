@@ -286,7 +286,7 @@ export function createGameRenderer(
           dstAlpha: 1,
         },
       },
-      count: 0,
+      count: regl.prop<{ count: number }, 'count'>('count'),
       primitive: 'lines',
       depth: { enable: false },
     });
