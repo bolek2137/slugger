@@ -53,6 +53,10 @@ export function createMultiplayerClient(): CombatClient {
   let session: SessionInfo | null = null;
   const interpolator = createSnapshotInterpolator();
   let latestInput: InputState = { moveX: 0, moveZ: 0, jump: false };
+  /** Last input actually transmitted, so transient inputs (e.g. a single
+   *  jump press pulse) are sent immediately instead of relying on the
+   *  periodic timer, which can race with requestAnimationFrame and drop them. */
+  let lastSentInput: InputState = { moveX: 0, moveZ: 0, jump: false };
   let sendTimer: ReturnType<typeof setInterval> | null = null;
 
   const combat = createCombatNetwork();
@@ -156,6 +160,16 @@ export function createMultiplayerClient(): CombatClient {
     },
     setMovementInput(state: InputState): void {
       latestInput = state;
+      // Send transient inputs (jump press pulse) immediately so they cannot
+      // be overwritten and lost before the next periodic send.
+      if (
+        state.moveX !== lastSentInput.moveX ||
+        state.moveZ !== lastSentInput.moveZ ||
+        state.jump !== lastSentInput.jump
+      ) {
+        lastSentInput = { ...state };
+        socket.sendInput(state);
+      }
     },
     sendWeaponSelection(weaponId: WeaponId): void {
       combat.sendWeaponSelection(weaponId);
