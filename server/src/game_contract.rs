@@ -13,7 +13,7 @@ pub const DEFAULT_LISTEN_ADDR: &str = "127.0.0.1:7777";
 pub const MAX_CLIENT_MESSAGE_BYTES: usize = 4096;
 
 pub const ARENA_HALF_EXTENT: f32 = 24.0;
-pub const ARENA_HEIGHT: f32 = 10.0;
+pub const ARENA_HEIGHT: f32 = 45.0;
 pub const PLAYER_RADIUS: f32 = 0.75;
 
 /// Right-handed world space: +Y up, one unit = one metre.
@@ -59,6 +59,10 @@ pub struct PlayerState {
     pub score: i32,
     pub last_input_sequence: Option<u64>,
     pub sleeping_start_tick: Option<u64>,
+    /// True when the player is in contact with the arena floor (server-authoritative).
+    pub grounded: bool,
+    /// True when the player may jump again (set false on jump, true on jump release).
+    pub jump_ready: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -120,6 +124,8 @@ pub struct InputCommand {
     pub player_id: PlayerId,
     pub sequence: u64,
     pub state: InputState,
+    /// Discrete jump intent (one jump per press; holding does not repeat).
+    pub jump: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -143,8 +149,10 @@ impl Default for ArenaConfig {
 pub struct MovementConfig {
     pub gravity: f32,
     pub steering_acceleration: f32,
-    pub min_horizontal_speed: f32,
-    pub max_horizontal_speed: f32,
+    pub jump_velocity: f32,
+    pub air_control: f32,
+    pub ground_friction: f32,
+    pub max_walk_speed: f32,
     pub spawn_horizontal_speed: f32,
     pub spawn_vertical_speed: f32,
     pub wall_restitution: f32,
@@ -155,13 +163,15 @@ impl Default for MovementConfig {
     fn default() -> Self {
         Self {
             gravity: 18.0,
-            steering_acceleration: 5.0,
-            min_horizontal_speed: 2.0,
-            max_horizontal_speed: 7.0,
+            steering_acceleration: 12.0,
+            jump_velocity: 36.0,
+            air_control: 0.4,
+            ground_friction: 10.0,
+            max_walk_speed: 6.0,
             spawn_horizontal_speed: 4.0,
             spawn_vertical_speed: 4.5,
-            wall_restitution: 1.0,
-            floor_restitution: 1.0,
+            wall_restitution: 0.3,
+            floor_restitution: 0.0,
         }
     }
 }

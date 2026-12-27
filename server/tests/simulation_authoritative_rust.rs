@@ -27,6 +27,7 @@ fn rust_simulation_owns_authoritative_movement() {
             player_id,
             sequence: 1,
             state: InputState::try_new(0.0, -1.0).unwrap(),
+            jump: false,
         })
         .unwrap();
     for _ in 0..120 {
@@ -50,6 +51,7 @@ fn rust_simulation_owns_authoritative_movement() {
                 player_id,
                 sequence: 1,
                 state: InputState::NEUTRAL,
+                jump: false,
             })
             .unwrap_err(),
         SimulationError::StaleInput {

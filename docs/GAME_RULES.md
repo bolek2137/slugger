@@ -4,12 +4,22 @@ This document is the gameplay contract. Implementations and tests must follow it
 
 ## Players and movement
 
-- Player is represented as a sphere/ball.
-- Player continuously bounces between arena walls.
-- Player movement retains momentum.
-- WASD slightly influences trajectory; it does not provide conventional stop/start ground movement.
-- Players cannot voluntarily stop bouncing.
-- Exact arena dimensions, player radius, acceleration/control strength, bounce restitution and speed limits are tuning values to be specified in a gameplay constants file and tuned through playtests. Do not invent conflicting values in separate subsystems.
+- Player is represented as a sphere with radius 0.75 m.
+- Players walk on the arena floor using conventional WASD ground movement.
+- WASD accelerates the player; ground friction brings the player to a complete
+  stop when no input is held (there is no minimum speed).
+- SPACE triggers a single jump when the player is grounded. Holding SPACE does
+  not cause repeated jumps; the jump must be released and pressed again.
+- Jump apex reaches 20 × the character's standing height (36 m for a 1.8 m
+  character). Gravity pulls the player back down naturally.
+- Landing stops downward motion cleanly (no bounce). Ceiling collision stops
+  upward movement. Wall collision reflects with configurable restitution.
+- Movement speed, acceleration, air control, friction, and jump velocity are
+  all configurable tuning values.
+- Exact arena dimensions, player radius, acceleration/control strength, and
+  speed limits are tuning values to be specified in a gameplay constants file
+  and tuned through playtests. Do not invent conflicting values in separate
+  subsystems.
 
 ## Health and death
 
@@ -54,7 +64,8 @@ This document is the gameplay contract. Implementations and tests must follow it
 
 ## Controls
 
-- WASD: trajectory influence.
+- WASD: ground movement (walk).
+- SPACE: jump (one jump per press, only when grounded).
 - Mouse: aim.
 - Left mouse button: fire.
 - `1`: railgun.

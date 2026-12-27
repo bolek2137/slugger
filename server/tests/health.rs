@@ -75,6 +75,8 @@ fn healing_accumulates_indefinitely_without_cap() {
         score: 0,
         last_input_sequence: None,
         sleeping_start_tick: None,
+        grounded: false,
+        jump_ready: true,
     };
     for _ in 0..200 {
         apply_healing_to_state(&mut state, HEALTH_PICKUP_AMOUNT);
@@ -110,6 +112,8 @@ fn damage_application_interface_floors_at_zero() {
         score: 0,
         last_input_sequence: None,
         sleeping_start_tick: None,
+        grounded: false,
+        jump_ready: true,
     };
     assert_eq!(apply_damage_to_state(&mut state, 5), 0);
     assert_eq!(apply_damage_to_state(&mut state, 100), 0);

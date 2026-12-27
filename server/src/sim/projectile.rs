@@ -228,6 +228,8 @@ mod tests {
             score: 0,
             last_input_sequence: None,
             sleeping_start_tick: None,
+            grounded: false,
+            jump_ready: true,
         }
     }
 
@@ -235,7 +237,7 @@ mod tests {
         PlayerRecord {
             state: active_player_state(position),
             held_input: crate::game_contract::InputState::NEUTRAL,
-            spawn_heading: Vec3::new(1.0, 0.0, 0.0),
+            held_jump: false,
         }
     }
 

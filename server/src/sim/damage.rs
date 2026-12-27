@@ -44,6 +44,8 @@ mod tests {
             score: 0,
             last_input_sequence: None,
             sleeping_start_tick: None,
+            grounded: false,
+            jump_ready: true,
         }
     }
 

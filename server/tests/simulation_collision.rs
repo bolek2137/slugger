@@ -44,8 +44,7 @@ fn contact_config() -> SimulationConfig {
     config.arena.player_radius = 0.5;
     config.movement.gravity = 0.0;
     config.movement.steering_acceleration = 4.0;
-    config.movement.min_horizontal_speed = 0.0;
-    config.movement.max_horizontal_speed = 8.0;
+    config.movement.max_walk_speed = 8.0;
     config.movement.spawn_horizontal_speed = 0.0;
     config.movement.spawn_vertical_speed = 0.0;
     config
@@ -56,6 +55,7 @@ fn command(sequence: u64, state: InputState) -> InputCommand {
         player_id: PlayerId(1),
         sequence,
         state,
+        jump: false,
     }
 }
 
@@ -142,7 +142,8 @@ fn positive_z_wall_corrects_position_and_reflects_velocity() {
 fn wall_restitution_is_configurable() {
     let mut config = contact_config();
     config.movement.wall_restitution = 0.5;
-    config.movement.max_horizontal_speed = 100.0;
+    config.movement.max_walk_speed = 100.0;
+    config.movement.air_control = 1.0; // full steering for this restitution test
 
     let mut simulation = Simulation::new(config);
     simulation.add_player(PlayerId(1)).unwrap();
@@ -175,109 +176,113 @@ fn wall_restitution_is_configurable() {
 }
 
 #[test]
-fn floor_bounce_uses_configured_restitution_and_positional_correction() {
+fn floor_contact_stops_downward_motion_without_bounce_and_marks_grounded() {
     let mut config = SimulationConfig::default();
     config.movement.gravity = 18.0;
     config.movement.spawn_horizontal_speed = 0.0;
-    config.movement.min_horizontal_speed = 0.0;
     config.movement.spawn_vertical_speed = 0.0;
     config.movement.steering_acceleration = 0.0;
-    config.movement.floor_restitution = 0.5;
+    config.movement.max_walk_speed = 100.0;
 
     let mut simulation = Simulation::new(config);
     simulation.add_player(PlayerId(1)).unwrap();
 
     let radius = simulation.config().arena.player_radius;
-    let mut observed = None;
+    let mut landed = false;
     for _ in 0..600 {
         let before = simulation.player(PlayerId(1)).unwrap().clone();
         simulation.step();
         let after = simulation.player(PlayerId(1)).unwrap();
         assert_inside_arena(&simulation, PlayerId(1));
 
-        if before.position.y > radius + EPSILON
-            && (after.position.y - radius).abs() <= EPSILON
-            && after.velocity.y > 0.0
-        {
-            let impact_velocity = before.velocity.y
-                - simulation.config().movement.gravity * simulation.config().timestep_seconds;
-            observed = Some((after.position.y, after.velocity.y, -impact_velocity * 0.5));
+        // Detect first floor contact: was above floor, now at floor.
+        if before.position.y > radius + EPSILON && (after.position.y - radius).abs() <= EPSILON {
+            // Downward motion stopped cleanly, no bounce, grounded set.
+            assert!(
+                (after.velocity.y).abs() <= EPSILON,
+                "floor contact must kill downward velocity, got {}",
+                after.velocity.y
+            );
+            assert!(after.grounded, "floor contact must mark grounded");
+            landed = true;
             break;
         }
     }
-
-    let (position_y, actual_velocity, expected_velocity) =
-        observed.expect("player must fall to the floor");
-    assert_close(position_y, radius);
-    assert_close(actual_velocity, expected_velocity);
+    assert!(landed, "player must fall to the floor");
 }
 
 #[test]
-fn ceiling_bounce_uses_configured_restitution_and_positional_correction() {
+fn floor_does_not_bounce_player_back_up() {
     let mut config = SimulationConfig::default();
     config.movement.gravity = 18.0;
     config.movement.spawn_horizontal_speed = 0.0;
-    config.movement.min_horizontal_speed = 0.0;
-    config.movement.spawn_vertical_speed = 20.0;
+    config.movement.spawn_vertical_speed = -20.0; // start moving downward
     config.movement.steering_acceleration = 0.0;
-    config.movement.floor_restitution = 0.25;
+    config.movement.max_walk_speed = 100.0;
+
+    let mut simulation = Simulation::new(config);
+    simulation.add_player(PlayerId(1)).unwrap();
+
+    let radius = simulation.config().arena.player_radius;
+    let mut floor_hit = false;
+    let mut bounced_up = false;
+    for _ in 0..600 {
+        simulation.step();
+        let player = simulation.player(PlayerId(1)).unwrap();
+        assert_inside_arena(&simulation, PlayerId(1));
+
+        if (player.position.y - radius).abs() <= EPSILON {
+            floor_hit = true;
+            // After floor contact, velocity should not be positive (no bounce up).
+            if player.velocity.y > 0.0 {
+                bounced_up = true;
+            }
+            break;
+        }
+    }
+    assert!(floor_hit, "player must hit the floor");
+    assert!(
+        !bounced_up,
+        "player must not bounce back up after floor contact"
+    );
+}
+
+#[test]
+fn ceiling_contact_stops_upward_motion_without_bounce() {
+    // Small arena so the ceiling is reachable; radius 0.5, height 6 -> ceiling 5.5.
+    let mut config = SimulationConfig::default();
+    config.arena.half_extent = 100.0;
+    config.arena.height = 6.0;
+    config.arena.player_radius = 0.5;
+    config.movement.gravity = 18.0;
+    config.movement.spawn_horizontal_speed = 0.0;
+    config.movement.spawn_vertical_speed = 20.0; // start moving upward
+    config.movement.steering_acceleration = 0.0;
+    config.movement.max_walk_speed = 100.0;
 
     let mut simulation = Simulation::new(config);
     simulation.add_player(PlayerId(1)).unwrap();
 
     let ceiling = simulation.config().arena.height - simulation.config().arena.player_radius;
-    let mut observed = None;
+    let mut hit_ceiling = false;
     for _ in 0..600 {
         let before = simulation.player(PlayerId(1)).unwrap().clone();
         simulation.step();
         let after = simulation.player(PlayerId(1)).unwrap();
         assert_inside_arena(&simulation, PlayerId(1));
 
-        if before.position.y < ceiling - EPSILON
-            && (after.position.y - ceiling).abs() <= EPSILON
-            && after.velocity.y < 0.0
-        {
-            let impact_velocity = before.velocity.y
-                - simulation.config().movement.gravity * simulation.config().timestep_seconds;
-            observed = Some((after.position.y, after.velocity.y, -impact_velocity * 0.25));
+        if before.position.y < ceiling - EPSILON && (after.position.y - ceiling).abs() <= EPSILON {
+            // Upward motion stopped at ceiling, no bounce.
+            assert!(
+                (after.velocity.y).abs() <= EPSILON,
+                "ceiling contact must kill upward velocity, got {}",
+                after.velocity.y
+            );
+            hit_ceiling = true;
             break;
         }
     }
-
-    let (position_y, actual_velocity, expected_velocity) =
-        observed.expect("player must rise to the ceiling");
-    assert_close(position_y, ceiling);
-    assert_close(actual_velocity, expected_velocity);
-}
-
-#[test]
-fn default_vertical_bounce_reaches_floor_and_ceiling() {
-    let mut config = SimulationConfig::default();
-    config.movement.spawn_horizontal_speed = 0.0;
-    config.movement.min_horizontal_speed = 0.0;
-    config.movement.spawn_vertical_speed = 14.0;
-
-    let mut simulation = Simulation::new(config);
-    simulation.add_player(PlayerId(1)).unwrap();
-
-    let radius = simulation.config().arena.player_radius;
-    let ceiling = simulation.config().arena.height - radius;
-    let mut floor_contacts = 0;
-    let mut ceiling_contacts = 0;
-    for _ in 0..2_000 {
-        simulation.step();
-        let player = simulation.player(PlayerId(1)).unwrap();
-        assert_inside_arena(&simulation, PlayerId(1));
-        if (player.position.y - radius).abs() <= EPSILON && player.velocity.y > 0.0 {
-            floor_contacts += 1;
-        }
-        if (player.position.y - ceiling).abs() <= EPSILON && player.velocity.y < 0.0 {
-            ceiling_contacts += 1;
-        }
-    }
-
-    assert!(floor_contacts > 0, "no floor bounce observed");
-    assert!(ceiling_contacts > 0, "no ceiling bounce observed");
+    assert!(hit_ceiling, "player must rise to the ceiling");
 }
 
 #[test]
