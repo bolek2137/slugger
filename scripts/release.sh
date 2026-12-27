@@ -150,9 +150,31 @@ if [[ $DO_BUMP -eq 1 ]]; then
   printf '%s\n' "$VERSION" > VERSION
 fi
 
-# Run the full canonical validation suite.
+# Run the full canonical validation suite (builds client + server).
 log "running ./scripts/check.sh"
 ./scripts/check.sh
+
+# Deploy the built client to the slugger project root so it is served at
+# https://blaze.pl/slugger/. Every client/server release must update this
+# path so remote users load the current game build.
+log "deploying client to slugger project root"
+cp client/dist/index.html index.html
+cp -r client/dist/assets assets/
+
+# Render and reload the blaze-server nginx config so /slugger/ and /assets/
+# are served with the current build. Requires CAP_NET_BIND_SERVICE on the
+# nginx binary for port 443 (reapply after any nginx rebuild, see AGENTS.md).
+if [[ -d ../blaze-server ]]; then
+  (
+    cd ../blaze-server
+    set -a; . ./.env; set +a
+    python3 render_nginx_config.py
+    ./.nginx/sbin/nginx -s reload
+  )
+  log "nginx config rendered and reloaded"
+else
+  log "WARNING: ../blaze-server not found; skipping nginx deploy"
+fi
 
 # Commit and/or push.
 if [[ $DO_COMMIT -eq 1 ]]; then

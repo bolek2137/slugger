@@ -30,6 +30,30 @@ The SLUGGER game client is a Vite/TypeScript build. To (re)deploy it:
 The landing page must be preserved by every task unless the product owner
 explicitly directs the game client to take the `/slugger` route, as done here.
 
+## Port usage
+
+The following ports are occupied on the host and must not be reused by the
+SLUGGER game server:
+
+| Port | Protocol | Interface | Owner |
+|------|----------|-----------|-------|
+| 10002 | TCP | 127.0.0.1 | `voice_server` (control port) |
+
+Port 10001 is used by coturn for TURN fallback (TCP+UDP on `127.0.0.1` and
+`192.168.1.215`).
+
+## Release path update
+
+Every client/server release (`scripts/release.sh --ship`) automatically:
+1. Builds the client (`npm --prefix client run build`, part of `check.sh`).
+2. Copies `client/dist/index.html` → `index.html` and `client/dist/assets/`
+   → `assets/` into the slugger project root.
+3. Renders and reloads the blaze-server nginx config so
+   `https://blaze.pl/slugger/` serves the current build.
+
+Do not skip this step — remote users load the game from
+`https://blaze.pl/slugger/`, and stale assets would be served otherwise.
+
 ## Staging
 
 Staging deployment is autonomous when the candidate is built from a committed, identifiable revision.
