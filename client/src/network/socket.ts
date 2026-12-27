@@ -23,6 +23,7 @@ import {
   ERROR_PROTOCOL_VERSION_MISMATCH,
   PROTOCOL_VERSION,
 } from './protocol';
+import { productVersion } from '../version';
 import { encodeWeaponSelection } from './combat';
 
 const HANDSHAKE_TIMEOUT_MS = 5000;
@@ -96,7 +97,7 @@ export class GameSocket {
       ws.binaryType = 'arraybuffer';
 
       ws.addEventListener('open', () => {
-        const hello = encodeClientHello('0.1.0', PROTOCOL_VERSION);
+        const hello = encodeClientHello(productVersion(), PROTOCOL_VERSION);
         ws.send(hello);
       });
 
@@ -148,9 +149,9 @@ export class GameSocket {
 
     switch (value.type) {
       case 'hello': {
-        if (value.productVersion !== '0.1.0') {
+        if (value.productVersion !== productVersion()) {
           this.fail(
-            `${ERROR_PRODUCT_VERSION_MISMATCH}: server is ${value.productVersion}, client is 0.1.0`,
+            `${ERROR_PRODUCT_VERSION_MISMATCH}: server is ${value.productVersion}, client is ${productVersion()}`,
           );
           return;
         }
