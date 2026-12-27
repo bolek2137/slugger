@@ -27,6 +27,23 @@
 - If work exceeds the catch-up bound, process only the bounded number of steps and record/report an overrun (counter/metric/log). Do not silently drop time without reporting, and do not use a large variable dt to "catch up".
 - Keep simulation deterministic for identical input sequences and initial state (within documented floating-point constraints).
 
+## Movement and collision
+
+- Movement is server-authoritative at 120 Hz. Players walk on the arena floor
+  using WASD and jump with SPACE (one jump per press, only when grounded).
+- `PlayerState` tracks `grounded` (contact with the arena floor) and
+  `jump_ready` (whether a jump may be performed). Both are server-owned;
+  clients never decide grounded/airborne state.
+- Jump input is a discrete boolean in `InputCommand`. A jump is performed when
+  the player is `grounded && jump_ready`; `jump_ready` is cleared on jump and
+  re-armed when the client sends `jump=false` (release).
+- Floor contact snaps the player to the floor, kills downward velocity, and
+  sets `grounded = true` (no bounce). Ceiling contact kills upward velocity
+  (no bounce). Walls reflect with `wall_restitution`.
+- Ground friction decelerates horizontal velocity toward zero when grounded
+  with no input, allowing players to stop completely. Air control scales
+  steering acceleration while airborne.
+
 ## Boundaries
 
 - Simulation module has no rendering, DOM, WebGL, or transport dependencies.

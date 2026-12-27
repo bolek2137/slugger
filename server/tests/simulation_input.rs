@@ -10,6 +10,7 @@ fn command(player_id: u64, sequence: u64, state: InputState) -> InputCommand {
         player_id: PlayerId(player_id),
         sequence,
         state,
+        jump: false,
     }
 }
 
@@ -17,10 +18,10 @@ fn quiet_config() -> SimulationConfig {
     let mut config = SimulationConfig::default();
     config.movement.gravity = 0.0;
     config.movement.steering_acceleration = 5.0;
+    config.movement.air_control = 1.0; // full steering for input-sequencing tests
     config.movement.spawn_horizontal_speed = 0.0;
     config.movement.spawn_vertical_speed = 0.0;
-    config.movement.min_horizontal_speed = 0.0;
-    config.movement.max_horizontal_speed = 7.0;
+    config.movement.max_walk_speed = 7.0;
     config
 }
 

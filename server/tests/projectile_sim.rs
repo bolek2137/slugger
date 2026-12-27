@@ -14,8 +14,7 @@ fn open_arena_config() -> SimulationConfig {
     config.movement.gravity = 0.0;
     config.movement.spawn_vertical_speed = 0.0;
     config.movement.spawn_horizontal_speed = 0.0;
-    config.movement.min_horizontal_speed = 0.0;
-    config.movement.max_horizontal_speed = 100.0;
+    config.movement.max_walk_speed = 100.0;
     config
 }
 

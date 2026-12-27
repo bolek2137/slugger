@@ -20,6 +20,8 @@ pub(crate) fn respawn(state: &mut PlayerState, spawn: &spawn::Spawn) {
     state.health = DEFAULT_HEALTH;
     state.position = spawn.position;
     state.velocity = spawn.velocity;
+    state.grounded = false;
+    state.jump_ready = true;
 }
 
 /// Selects the next valid spawn point for a (re)spawn.
@@ -51,6 +53,8 @@ mod tests {
             score: 0,
             last_input_sequence: None,
             sleeping_start_tick: None,
+            grounded: false,
+            jump_ready: true,
         }
     }
 
@@ -66,6 +70,8 @@ mod tests {
             score: 0,
             last_input_sequence: None,
             sleeping_start_tick: None,
+            grounded: false,
+            jump_ready: true,
         };
         mark_dead(&mut state);
         assert_eq!(state.lifecycle, LifecycleState::Dead);

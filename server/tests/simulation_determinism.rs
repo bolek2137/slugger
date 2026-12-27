@@ -10,6 +10,7 @@ fn command(player_id: u64, sequence: u64, state: InputState) -> InputCommand {
         player_id: PlayerId(player_id),
         sequence,
         state,
+        jump: false,
     }
 }
 
