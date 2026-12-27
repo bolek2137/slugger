@@ -53,7 +53,7 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 | NETWORK-002 | ✅ Integrated | ad5e20f | work/network-002-combat |
 | CLIENT-002 | ✅ Integrated | 240b568 | work/client-002-combat-ui |
 | CHARACTER-001 | 🔄 Retry attempt 3 (running) | — | work/renderer-002-character |
-| PROJECTILE-001 | ⚠️ HTTP 429 attempt 3 — retrying in 15s | — | work/server-002-projectile |
+| PROJECTILE-001 | ✅ Complete | d3edee5 | work/server-002-projectile |
 | AUDIO-001 | ⏳ Waiting | — | work/client-003-audio |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
@@ -66,11 +66,12 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 
 ### PROJECTILE-001 — Server-Authoritative Projectile System with Swept Collision
 
-- **Status:** ⚠️ Blocked by provider HTTP 429 rate limits. Task spec and worktree ready; subagent cannot run.
+- **Status:** ✅ Complete | d3edee5 | work/server-002-projectile
 - **Task spec:** `docs/tasks/PROJECTILE-001.md`
-- **Worktree:** `/home/aiagent/slugger-projectile` (branch `work/server-002-projectile`, base `4e6a098`)
-- **Dependencies:** COMBAT-001, WEAPON-001/002, NETWORK-002 (all complete).
-- **Subagent sessions attempted:** ses_d4ab5b4e3ffeh7wc2UGigXcG35 (429), ses_d4ab0f390ffeUp1J5g92XN2sMD (429)
+- **Worktree:** `/home/aiagent/slugger-projectile` (branch `work/server-002-projectile`, base `ece761b`/`main`)
+- **Dependencies:** COMBAT-001, WEAPON-001/002, NETWORK-002 (all complete); CHARACTER-001 shared interfaces (HitLocation, HitboxConfig, hitbox module) were not yet on main, so they were integrated into this worktree as a prerequisite.
+- **Checks:** `cargo test` all pass; `cargo clippy --all-targets -D warnings` PASS; `cargo fmt --check` PASS; `cargo build --release` PASS; `./scripts/check.sh` 11/11 PASS.
+- **Key changes:** swept segment-vs-hitbox collision in `ProjectileSystem::step()`; `ProjectileHit.hit_location`; headshot = `NAILGUN_HEADSHOT_DAMAGE` (30 HP), body = `NAILGUN_DAMAGE` (5 HP); sleeping/dead players cannot be hit; wall occlusion culls projectiles; `ProjectileSpawn`/`ProjectileImpact` protocol messages; unit + integration tests added.
 
 ### AUDIO-001 — Headshot Bone-Crunch Sound
 
