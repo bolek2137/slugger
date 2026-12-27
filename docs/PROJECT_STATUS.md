@@ -18,6 +18,12 @@
 | PERF-001 | ✅ Integrated | ab834b3 | work/test-004-perf |
 | PLAYTEST-001 | ✅ Integrated | 559d713 | work/test-003-playtest |
 
+## Release
+
+| Version | Status | Commit | Branch | Notes |
+|---------|--------|--------|--------|-------|
+| 0.2.0 | ✅ Released to `origin/main` | 98d49e4 | main | Version bumped 0.1.0 → 0.2.0 via `scripts/release.sh --ship`; all 11 `check.sh` stages passed; client/server version parity verified. Production deployment to blaze.pl/slugger is pending owner-provided deployment procedure (see `docs/DEPLOYMENT.md`). |
+
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
 
 - **Status:** ✅ Integrated into `main` at commit `383e94a` (merge from `work/renderer-002-character`).
