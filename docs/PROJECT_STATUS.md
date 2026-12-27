@@ -7,6 +7,7 @@
 | CLIENT-002 | ✅ Integrated | 240b568 | work/client-002-combat-ui |
 | CHARACTER-001 | ✅ Integrated | 383e94a | work/renderer-002-character |
 | PROJECTILE-001 | ✅ Integrated | 6b4f92f | work/server-002-projectile |
+| PROJECTILE-HITBOX-001 | ✅ Integrated | e979014 | work/server-005-projectile-hitbox |
 | AUDIO-001 | ✅ Integrated | 146e8cc | work/client-003-audio |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
@@ -26,6 +27,15 @@
 - **Dependencies:** CHARACTER-001 (provides `hit_location` interface), COMBAT-001, WEAPON-001/002, NETWORK-002 (all complete).
 - **Checks:** `cargo test` all pass, `cargo clippy --all-targets -D warnings` PASS, `cargo fmt --check` PASS, `cargo build --release` PASS; `./scripts/check.sh` 11/11 PASS.
 - **Key changes:** Swept segment-vs-hitbox collision in `projectile.rs`; `ProjectileHit.hit_location` field; headshot=30 HP / body=5 HP damage differentiation; sleeping players cannot be hit; wall occlusion; `ProjectileSpawn`/`ProjectileImpact` protocol messages.
+
+### PROJECTILE-HITBOX-001 — Projectile Collision, Hitboxes and Edge Cases
+
+- **Status:** ✅ Integrated into `main` at commit `e979014` (merge from `work/server-005-projectile-hitbox`).
+- **Task spec:** `docs/tasks/PROJECTILE-HITBOX-001.md`
+- **Worktree:** `/home/aiagent/slugger-projectile-hitbox` (branch `work/server-005-projectile-hitbox`)
+- **Dependencies:** CHARACTER-001 ✅, PROJECTILE-001 ✅ — both complete.
+- **Checks:** `cargo test` 234+ pass, `cargo clippy --all-targets -D warnings` PASS, `cargo fmt --check` PASS, `cargo build --release` PASS; `npm test` 57 pass, `format:check` PASS, `lint` PASS, `build` PASS; `./scripts/check.sh` 11/11 PASS.
+- **Key changes:** Swept segment-vs-hitbox nailgun projectile collision; swept segment-vs-wall collision; projectile position set to actual impact point; earliest collision wins (wall or player); head/body hitbox differentiation; sleeping/dead players excluded; projectile owner excluded; range/lifetime clipping; 26 projectile unit tests including edge cases (tangent, zero-length segment, wall corner, ceiling collision); Dev-only hitbox visualization toggle (head=cyan, body=orange, 'H' key); performance benchmarks: tick time < 2 ms avg, < 5 ms worst under 8-player load; 4 perf tests pass.
 
 ### AUDIO-001 — Headshot Bone-Crunch Sound
 
