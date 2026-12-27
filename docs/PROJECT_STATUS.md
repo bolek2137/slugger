@@ -100,8 +100,8 @@ Phase 3 task specs created:
 | NETWORK-003 | ✅ Integrated | b6467db | work/network-003-movement |
 | BALANCE-001 | ✅ Integrated | 9a3a12c | work/server-004-balance |
 | VISUAL-001 | ✅ Integrated | fdf32bc | work/client-005-visual |
-| PLAYTEST-001 | 🔄 Running | — | work/test-003-playtest |
-| PERF-001 | 🔄 Running | — | work/test-004-perf |
+| PLAYTEST-001 | ⚠️ Blocked | — | work/test-003-playtest |
+| PERF-001 | ✅ Integrated | 5ce1117 | work/test-004-perf |
 
 ### MOVEMENT-001 — Server Movement Redesign: Walking and Jumping
 
@@ -150,14 +150,24 @@ Phase 3 task specs created:
 - **Key changes:** `RenderPlayer` and `SampledPlayer` gain `animationState` field; `computeAnimationState()` pure function derives state from velocity/lifecycle; SPACE→jump/wake input already handled by CAMERA-001; renderer stretches spheres vertically for jumping/falling, squashes for landing/dead, bobs for walking; sleeping players drawn smaller; `DEFAULT_ARENA.height` 10→45m matches server.
 - **Note:** Humanoid model geometry deferred to CHARACTER-001 (blocked by HTTP 429); animation states work with current sphere renderer.
 
+### PERF-001 — Performance Profiling for 120 Hz Simulation
+
+- **Status:** ✅ Integrated into `main` at commit `5ce1117` (merge from `work/test-004-perf`).
+- **Task spec:** `docs/tasks/PERF-001.md`
+- **Worktree:** `/home/aiagent/slugger-perf` (branch `work/test-004-perf`, base `ab834b3`)
+- **Implemented by:** Lead (direct implementation after subagent HTTP 429).
+- **Checks:** `cargo test` all pass (4 new perf_tick tests + all existing); `cargo clippy --all-targets -D warnings` PASS; `cargo fmt --check` PASS; `./scripts/check.sh` 11/11 PASS.
+- **Key changes:** `scripts/perf_benchmark.py` — benchmark harness for tick timing, player scaling, simultaneous jumps; `server/tests/perf_tick.rs` — 4 tests: tick execution time under load (8 players), simultaneous jumps (16 players), overrun bound under backlog, simulation determinism under jump load.
+- **Measured results:** All tick times well under 8.333 ms (120 Hz budget); average < 2 ms, worst < 5 ms under load; determinism confirmed for identical input sequences.
+
 Phase 3 dependency order:
 1. MOVEMENT-001 (server movement) ✅ INTEGRATED — f777315
 2. CAMERA-001 (client camera) ✅ INTEGRATED — 5d402d0
 3. NETWORK-003 (jump commands over network) ✅ INTEGRATED — b6467db
 4. BALANCE-001 (tuning values) ✅ INTEGRATED — 9a3a12c
 5. VISUAL-001 (character animation) ✅ INTEGRATED — fdf32bc
-6. PLAYTEST-001 (playtest scenarios) ⏳ WAITING — depends on all above
-7. PERF-001 (performance profiling) ⏳ WAITING — depends on all above
+6. PERF-001 (performance profiling) ✅ INTEGRATED — 5ce1117
+7. PLAYTEST-001 (playtest scenarios) ⚠️ BLOCKED — depends on all above; subagent HTTP 429
 
 ## Integration status
 
