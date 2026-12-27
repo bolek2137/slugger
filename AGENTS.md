@@ -189,7 +189,19 @@ For every integration problem:
 
 Maximum two unsuccessful attempts using the same approach. Change strategy or report the blocker. Do not repeatedly read the same files or reconsider already-established decisions.
 
-### 11.7 Integration progress reporting
+### 11.7 Rate Limit Retry (HTTP 429)
+
+When a subagent or command fails with HTTP 429 (provider rate limit):
+
+1. Wait at least 15 seconds.
+2. Re-launch the same subagent or re-run the same command.
+3. Repeat until success or until 5 total attempts have been made.
+4. If all 5 attempts fail with HTTP 429, stop and report the blocker to the Lead — do not continue retrying indefinitely.
+5. Document each attempt and its result in `docs/PROJECT_STATUS.md`.
+
+Do not sleep or poll between attempts beyond the 15-second wait; the system will notify you when a subagent completes or fails.
+
+### 11.8 Integration progress reporting
 
 Maintain a compact integration ledger:
 
@@ -200,7 +212,7 @@ Maintain a compact integration ledger:
 
 Update it when status changes. If integration takes substantially longer than implementation, identify the specific cause rather than continuing an unexplained investigation.
 
-### 11.8 Final principle
+### 11.9 Final principle
 
 Your responsibility is to integrate independently completed work, not to reimplement it. Prefer reviewing Git diffs over rereading entire repositories. Prefer agreed interfaces over redesigning working implementations. Prefer targeted validation during integration and complete validation at the end. Preserve correctness, but eliminate unnecessary investigation and repetitive work.
 
