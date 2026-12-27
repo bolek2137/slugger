@@ -41,7 +41,7 @@
 #   - Each stage has a timeout; a stage that exceeds it is killed and the release aborts.
 #   - All output is logged to /tmp/opencode/slugger-release.log.
 
-set -uo pipefail
+set -euo pipefail
 
 # ---------------------------------------------------------------------------
 # Logging: both to stdout and to a log file so you can debug with tail -f
@@ -121,7 +121,11 @@ run_with_timeout() {
       # Process has exited. Capture its exit code without triggering set -e.
       wait "$cmd_pid" 2>/dev/null || result=$?
       timing_end "$stage_name"
-      return $result
+      if [[ $result -ne 0 ]]; then
+        log "ERROR: stage '${stage_name}' failed with exit code ${result}"
+        die "stage '${stage_name}' failed (exit ${result})"
+      fi
+      return 0
     fi
     sleep "$step"
     waited=$(( waited + step ))
