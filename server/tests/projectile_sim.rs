@@ -4,7 +4,8 @@
 //! damage events and player health) to prove projectiles move, collide and
 //! apply exactly 5 HP of damage server-side, with no trajectory disruption.
 
-use slugger_server::game_contract::{PlayerId, SimulationConfig, Vec3};
+use slugger_server::game_contract::{HitLocation, PlayerId, SimulationConfig, Vec3};
+use slugger_server::sim::constants::HITBOX_BODY_OFFSET_Y_M;
 use slugger_server::sim::Simulation;
 
 fn open_arena_config() -> SimulationConfig {
@@ -30,6 +31,12 @@ fn is_zero(v: Vec3) -> bool {
     v.x == 0.0 && v.y == 0.0 && v.z == 0.0
 }
 
+/// The body hitbox centre for a player at `position` (feet position + body
+/// vertical offset). Projectiles must aim here to strike the body.
+fn body_center(position: Vec3) -> Vec3 {
+    Vec3::new(position.x, position.y + HITBOX_BODY_OFFSET_Y_M, position.z)
+}
+
 #[test]
 fn nailgun_shot_deals_exactly_five_damage_to_the_target() {
     let mut sim = Simulation::new(open_arena_config());
@@ -41,7 +48,7 @@ fn nailgun_shot_deals_exactly_five_damage_to_the_target() {
 
     // Fire at tick 1; the projectile travels server-side and collides later.
     assert!(sim
-        .fire_nailgun(PlayerId(1), aim(shooter, target), 1, 1)
+        .fire_nailgun(PlayerId(1), aim(shooter, body_center(target)), 1, 1)
         .is_ok());
 
     let mut hit_seen = false;
@@ -49,6 +56,11 @@ fn nailgun_shot_deals_exactly_five_damage_to_the_target() {
         sim.step();
         for event in sim.take_damage_events() {
             assert_eq!(event.damage, 5, "nailgun damage must be exactly 5 HP");
+            assert_eq!(
+                event.hit_location,
+                HitLocation::Body,
+                "body shot must report Body"
+            );
             assert_eq!(event.target_id, PlayerId(2));
             assert_eq!(event.attacker_id, PlayerId(1));
             assert_eq!(event.remaining_health, 95);
@@ -108,7 +120,7 @@ fn repeated_nailgun_shots_are_each_authoritative_and_non_disruptive() {
     for shot in 1..=3 {
         let tick = 1 + (shot - 1) * 31; // 31 ticks apart > 30-tick interval
         assert!(
-            sim.fire_nailgun(PlayerId(1), aim(shooter, target), shot, tick)
+            sim.fire_nailgun(PlayerId(1), aim(shooter, body_center(target)), shot, tick)
                 .is_ok(),
             "shot {shot} at tick {tick} should be allowed"
         );
@@ -132,13 +144,18 @@ fn knockback_is_always_zero_on_a_nailgun_hit() {
     let shooter = sim.player(PlayerId(1)).unwrap().position;
     let target = sim.player(PlayerId(2)).unwrap().position;
     assert!(sim
-        .fire_nailgun(PlayerId(1), aim(shooter, target), 1, 1)
+        .fire_nailgun(PlayerId(1), aim(shooter, body_center(target)), 1, 1)
         .is_ok());
 
     let mut knockback_seen = None;
     for _tick in 2..=120 {
         sim.step();
         for event in sim.take_damage_events() {
+            assert_eq!(
+                event.hit_location,
+                HitLocation::Body,
+                "body shot must report Body"
+            );
             knockback_seen = Some(event.knockback);
         }
         if knockback_seen.is_some() {

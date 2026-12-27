@@ -7,8 +7,8 @@
 //! server; clients cannot claim a hit.
 
 use crate::game_contract::{
-    ArenaConfig, DamageEvent, FireCommand, PlayerId, ShotResult, Vec3, WeaponId, WeaponState,
-    RAILGUN_CHARGE_MS, RAILGUN_DAMAGE,
+    ArenaConfig, DamageEvent, FireCommand, HitLocation, PlayerId, ShotResult, Vec3, WeaponId,
+    WeaponState, RAILGUN_CHARGE_MS, RAILGUN_DAMAGE,
 };
 use crate::sim::hitscan::{trace_beam, SphereTarget};
 
@@ -224,6 +224,7 @@ impl Railgun {
                 remaining_health: target_health.saturating_sub(RAILGUN_DAMAGE),
                 knockback,
                 server_tick,
+                hit_location: HitLocation::Body,
             };
             self.next_event_id = self.next_event_id.saturating_add(1);
             (Some(damage_event), knockback)

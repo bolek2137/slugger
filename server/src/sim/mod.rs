@@ -33,6 +33,7 @@ mod motion;
 pub mod pickup;
 mod spawn;
 
+pub mod hitbox;
 pub mod hitscan;
 pub mod railgun;
 pub mod weapon;
@@ -240,9 +241,13 @@ impl Simulation {
 
         // Advance server-authoritative projectiles and apply any damage they
         // dealt this tick to the authoritative player state.
-        let hits = self
-            .projectiles
-            .step(&self.players, &arena, current_tick, timestep);
+        let hits = self.projectiles.step(
+            &self.players,
+            &self.config.hitbox,
+            &arena,
+            current_tick,
+            timestep,
+        );
         self.pending_damage_events.clear();
         for hit in hits {
             if let Some(record) = self.players.get_mut(&hit.target_id) {
@@ -255,6 +260,7 @@ impl Simulation {
                     remaining_health: record.state.health,
                     knockback: crate::game_contract::Vec3::ZERO,
                     server_tick: current_tick,
+                    hit_location: hit.hit_location,
                 });
                 self.next_damage_event_id = self.next_damage_event_id.saturating_add(1);
                 // Award kill point to the attacker if the target died
