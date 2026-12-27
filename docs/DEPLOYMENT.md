@@ -6,9 +6,29 @@
 - Staging
 - Production at `https://blaze.pl/slugger` (already live)
 
-The public `https://blaze.pl/slugger` route is already deployed and serves the repository root `index.html` as a static landing page through the host's nginx configuration. BOOTSTRAP-001 does not modify hosting or public routing; the landing page must be preserved by every task.
+The public `https://blaze.pl/slugger` route is already deployed and is served
+by the host's nginx configuration from the repository root
+(`/home/aiagent/slugger/`). nginx maps `__SLUGGER_DIR__/` to the URL path
+`/slugger/` (see `blaze-server/nginx.conf.template`).
 
-Runtime deployment of the future browser client and authoritative server pair is a separate infrastructure task to be documented when game artifacts exist. Never guess production details.
+The SLUGGER game client is a Vite/TypeScript build. To (re)deploy it:
+
+1. Build the client: `npm --prefix client run build`
+   (outputs to `client/dist/` with `index.html` + `assets/`)
+2. Copy the built files into the slugger project root so nginx serves them:
+   `cp client/dist/index.html index.html && cp -r client/dist/assets assets/`
+   This replaces the static landing page at `https://blaze.pl/slugger/` with
+   the game client. The previous landing page is preserved in git history.
+3. Add/keep a `location /assets/` block in
+   `blaze-server/nginx.conf.template` aliasing to `__SLUGGER_DIR__/assets/`
+   so the game's Vite bundle loads from `https://blaze.pl/assets/`.
+4. Render and reload nginx:
+   `cd blaze-server && set -a; . ./.env; set +a && python3 render_nginx_config.py && ./.nginx/sbin/nginx -s reload`
+   (nginx binary needs `CAP_NET_BIND_SERVICE` for port 443 — reapply after any
+   rebuild, see AGENTS.md "Privileged ports".)
+
+The landing page must be preserved by every task unless the product owner
+explicitly directs the game client to take the `/slugger` route, as done here.
 
 ## Staging
 
