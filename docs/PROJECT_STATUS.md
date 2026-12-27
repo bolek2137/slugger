@@ -7,7 +7,7 @@
 | CLIENT-002 | ✅ Integrated | 240b568 | work/client-002-combat-ui |
 | CHARACTER-001 | ✅ Integrated | 383e94a | work/renderer-002-character |
 | PROJECTILE-001 | ✅ Integrated | 6b4f92f | work/server-002-projectile |
-| AUDIO-001 | ⏳ Waiting | — | work/client-003-audio |
+| AUDIO-001 | 🔄 Launching | — | work/client-003-audio |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
 
