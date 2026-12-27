@@ -204,6 +204,8 @@ pub enum ServerMessage {
     DeathEvent(DeathEventMessage),
     RespawnEvent(RespawnEventMessage),
     PickupEvent(PickupEventMessage),
+    ProjectileSpawn(ProjectileSpawnMessage),
+    ProjectileImpact(ProjectileImpactMessage),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -318,6 +320,31 @@ pub struct RespawnEventMessage {
 pub struct PickupEventMessage {
     pub pickup_id: u64,
     pub collected_by: Option<u64>,
+    pub server_tick: u64,
+}
+
+/// Server → client: projectile spawned (fired) event, for client rendering.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectileSpawnMessage {
+    pub projectile_id: u64,
+    pub owner_id: u64,
+    pub position: Vec3Message,
+    pub velocity: Vec3Message,
+    pub weapon_id: WeaponId,
+    pub server_tick: u64,
+}
+
+/// Server → client: projectile impact event, for client rendering hit effects.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectileImpactMessage {
+    pub projectile_id: u64,
+    pub target_id: Option<u64>,
+    pub attacker_id: u64,
+    pub hit_location: HitLocation,
+    pub damage: i32,
+    pub position: Vec3Message,
     pub server_tick: u64,
 }
 

@@ -58,6 +58,33 @@ pub enum HitLocation {
     Body,
 }
 
+/// Separate head and body hitbox dimensions, configurable via the simulation
+/// config. Hitboxes are separate from the visible character geometry; they
+/// drive all server-authoritative hit registration.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HitboxConfig {
+    /// Head hitbox radius in metres, centred above the torso.
+    pub head_radius_m: f32,
+    /// Body hitbox radius in metres, centred on the torso.
+    pub body_radius_m: f32,
+    /// Vertical offset from the player's feet position to the head hitbox centre
+    /// (up axis +Y).
+    pub head_offset_y_m: f32,
+    /// Vertical offset from the player's feet position to the body hitbox centre.
+    pub body_offset_y_m: f32,
+}
+
+impl Default for HitboxConfig {
+    fn default() -> Self {
+        Self {
+            head_radius_m: crate::sim::constants::HITBOX_HEAD_RADIUS_M,
+            body_radius_m: crate::sim::constants::HITBOX_BODY_RADIUS_M,
+            head_offset_y_m: crate::sim::constants::HITBOX_HEAD_OFFSET_Y_M,
+            body_offset_y_m: crate::sim::constants::HITBOX_BODY_OFFSET_Y_M,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PlayerState {
     pub id: PlayerId,
@@ -184,33 +211,6 @@ impl Default for MovementConfig {
             spawn_vertical_speed: 4.5,
             wall_restitution: WALL_RESTITUTION,
             floor_restitution: FLOOR_RESTITUTION,
-        }
-    }
-}
-
-/// Separate head and body hitbox dimensions, configurable via the simulation
-/// config. Hitboxes are separate from the visible character geometry; they
-/// drive all server-authoritative hit registration.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct HitboxConfig {
-    /// Head hitbox radius in metres, centred above the torso.
-    pub head_radius_m: f32,
-    /// Body hitbox radius in metres, centred on the torso.
-    pub body_radius_m: f32,
-    /// Vertical offset from the player's feet position to the head hitbox centre
-    /// (up axis +Y).
-    pub head_offset_y_m: f32,
-    /// Vertical offset from the player's feet position to the body hitbox centre.
-    pub body_offset_y_m: f32,
-}
-
-impl Default for HitboxConfig {
-    fn default() -> Self {
-        Self {
-            head_radius_m: HITBOX_HEAD_RADIUS_M,
-            body_radius_m: HITBOX_BODY_RADIUS_M,
-            head_offset_y_m: HITBOX_HEAD_OFFSET_Y_M,
-            body_offset_y_m: HITBOX_BODY_OFFSET_Y_M,
         }
     }
 }
