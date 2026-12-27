@@ -100,8 +100,8 @@ Phase 3 task specs created:
 | NETWORK-003 | ✅ Integrated | b6467db | work/network-003-movement |
 | BALANCE-001 | ✅ Integrated | 9a3a12c | work/server-004-balance |
 | VISUAL-001 | ✅ Integrated | fdf32bc | work/client-005-visual |
-| PLAYTEST-001 | ⏳ Waiting | — | (worktree not created) |
-| PERF-001 | ⏳ Waiting | — | (worktree not created) |
+| PLAYTEST-001 | 🔄 Running | — | work/test-003-playtest |
+| PERF-001 | 🔄 Running | — | work/test-004-perf |
 
 ### MOVEMENT-001 — Server Movement Redesign: Walking and Jumping
 
