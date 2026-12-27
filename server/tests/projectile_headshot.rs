@@ -10,6 +10,7 @@ use slugger_server::game_contract::{
     NAILGUN_HEADSHOT_DAMAGE, RAILGUN_DAMAGE,
 };
 use slugger_server::sim::constants::HITBOX_BODY_OFFSET_Y_M;
+use slugger_server::sim::hitbox::{Hitbox, PlayerHitboxes};
 use slugger_server::sim::railgun::Railgun;
 use slugger_server::sim::Simulation;
 
@@ -42,6 +43,23 @@ fn head_aim_target(position: Vec3) -> Vec3 {
 
 fn body_center(position: Vec3) -> Vec3 {
     Vec3::new(position.x, position.y + HITBOX_BODY_OFFSET_Y_M, position.z)
+}
+
+/// Builds `(PlayerId, PlayerHitboxes, health)` for a player at the given
+/// position, using the default hitbox config.
+fn test_player(id: u64, x: f32, y: f32, z: f32, health: i32) -> (PlayerId, PlayerHitboxes, i32) {
+    let config = slugger_server::game_contract::HitboxConfig::default();
+    let hitboxes = PlayerHitboxes {
+        head: Hitbox {
+            position: Vec3::new(x, y + config.head_offset_y_m, z),
+            radius: config.head_radius_m,
+        },
+        body: Hitbox {
+            position: Vec3::new(x, y + config.body_offset_y_m, z),
+            radius: config.body_radius_m,
+        },
+    };
+    (PlayerId(id), hitboxes, health)
 }
 
 fn wait_for_hit(sim: &mut Simulation, target: PlayerId) {
@@ -124,9 +142,21 @@ fn railgun_headshot_is_instant_death_regardless_of_health() {
 
     let shooter_position = Vec3::new(0.0, 0.75, 0.0);
     let target_position = Vec3::new(10.0, 0.75, 0.0);
-    let other_players = vec![(PlayerId(2), target_position, 100)];
+    let other_players = vec![test_player(
+        2,
+        target_position.x,
+        target_position.y,
+        target_position.z,
+        100,
+    )];
 
-    let aim = aim(shooter_position, target_position);
+    // Aim at the body hitbox centre so the railgun strikes it.
+    let body_centre = Vec3::new(
+        target_position.x,
+        target_position.y + HITBOX_BODY_OFFSET_Y_M,
+        target_position.z,
+    );
+    let aim = aim(shooter_position, body_centre);
     let command = slugger_server::game_contract::FireCommand {
         sequence: 1,
         weapon_id: WeaponId::Railgun,

@@ -7,10 +7,11 @@
 //! server; clients cannot claim a hit.
 
 use crate::game_contract::{
-    ArenaConfig, DamageEvent, FireCommand, HitLocation, PlayerId, ShotResult, Vec3, WeaponId,
-    WeaponState, RAILGUN_CHARGE_MS, RAILGUN_DAMAGE,
+    ArenaConfig, DamageEvent, FireCommand, PlayerId, ShotResult, Vec3, WeaponId, WeaponState,
+    RAILGUN_CHARGE_MS, RAILGUN_DAMAGE,
 };
-use crate::sim::hitscan::{trace_beam, SphereTarget};
+use crate::sim::hitbox::PlayerHitboxes;
+use crate::sim::hitscan::{trace_beam, PlayerHitboxTarget};
 
 /// Default knockback impulse magnitude applied to a hit target (m/s).
 const DEFAULT_KNOCKBACK_MAGNITUDE: f32 = 8.0;
@@ -146,7 +147,7 @@ impl Railgun {
         weapon_state: &mut WeaponState,
         shooter_position: Vec3,
         shooter_id: PlayerId,
-        other_players: &[(PlayerId, Vec3, i32)],
+        other_players: &[(PlayerId, PlayerHitboxes, i32)],
         arena: &ArenaConfig,
         command: &FireCommand,
         server_tick: u64,
@@ -175,14 +176,13 @@ impl Railgun {
 
         let aim_direction = normalize_direction(command.aim_direction)?;
 
-        // Build sphere targets for the hitscan trace (radius is the player
-        // radius; health is looked up separately for the damage event).
-        let targets: Vec<SphereTarget> = other_players
+        // Build head/body hitbox targets for the hitscan trace.
+        let targets: Vec<PlayerHitboxTarget> = other_players
             .iter()
-            .map(|(id, position, _health)| SphereTarget {
+            .map(|(id, hitboxes, _health)| PlayerHitboxTarget {
                 id: *id,
-                position: *position,
-                radius: crate::game_contract::PLAYER_RADIUS,
+                head: hitboxes.head,
+                body: hitboxes.body,
             })
             .collect();
 
@@ -203,18 +203,22 @@ impl Railgun {
         };
 
         let (damage_event, knockback) = if let Some(target_id) = scan.target_id {
-            let (target_position, target_health) = other_players
+            let (target_hitboxes, target_health) = other_players
                 .iter()
                 .find(|(id, _, _)| *id == target_id)
-                .map(|(_, position, health)| (*position, *health))
+                .map(|(_, hitboxes, health)| (hitboxes, *health))
                 .ok_or(RailgunError::PlayerNotFound(target_id))?;
 
             let knockback = compute_knockback(
                 shooter_position,
-                target_position,
+                target_hitboxes.body.position,
                 aim_direction,
                 self.knockback_magnitude,
             );
+
+            let hit_location = scan
+                .hit_location
+                .expect("hit location must be set when a player is hit");
 
             let damage_event = DamageEvent {
                 event_id: self.next_event_id,
@@ -224,7 +228,7 @@ impl Railgun {
                 remaining_health: target_health.saturating_sub(RAILGUN_DAMAGE),
                 knockback,
                 server_tick,
-                hit_location: HitLocation::Body,
+                hit_location,
             };
             self.next_event_id = self.next_event_id.saturating_add(1);
             (Some(damage_event), knockback)
@@ -291,13 +295,26 @@ fn compute_knockback(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game_contract::HitLocation;
+    use crate::sim::hitbox::Hitbox;
 
     fn default_arena() -> ArenaConfig {
         ArenaConfig::default()
     }
 
-    fn player(id: u64, x: f32, y: f32, z: f32, health: i32) -> (PlayerId, Vec3, i32) {
-        (PlayerId(id), Vec3::new(x, y, z), health)
+    fn player(id: u64, x: f32, y: f32, z: f32, health: i32) -> (PlayerId, PlayerHitboxes, i32) {
+        let config = crate::game_contract::HitboxConfig::default();
+        let hitboxes = PlayerHitboxes {
+            head: Hitbox {
+                position: Vec3::new(x, y + config.head_offset_y_m, z),
+                radius: config.head_radius_m,
+            },
+            body: Hitbox {
+                position: Vec3::new(x, y + config.body_offset_y_m, z),
+                radius: config.body_radius_m,
+            },
+        };
+        (PlayerId(id), hitboxes, health)
     }
 
     fn fire_command(sequence: u64, aim: Vec3, view_tick: u64) -> FireCommand {
@@ -396,14 +413,16 @@ mod tests {
     }
 
     #[test]
-    fn fire_hits_player_and_applies_damage() {
+    fn fire_hits_player_body_and_applies_damage() {
         let mut railgun = Railgun::with_defaults();
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
         };
-        let shooter_position = Vec3::new(0.0, 0.75, 0.0);
-        let other_players = vec![player(2, 10.0, 0.75, 0.0, 100)];
+        // Shooter at body-hitbox height (feet_y + body_offset_y = 0 + 0.90).
+        let shooter_position = Vec3::new(0.0, 0.90, 0.0);
+        // Target feet on the floor; body hitbox centre at y = 0.90.
+        let other_players = vec![player(2, 10.0, 0.0, 0.0, 100)];
 
         let result = railgun
             .fire(
@@ -428,6 +447,7 @@ mod tests {
         assert_eq!(damage_event.damage, RAILGUN_DAMAGE);
         assert_eq!(damage_event.remaining_health, 0); // 100 - 100
         assert_eq!(damage_event.server_tick, 300);
+        assert_eq!(damage_event.hit_location, HitLocation::Body);
 
         // Knockback points from shooter to target (+X).
         assert!((result.knockback.x - DEFAULT_KNOCKBACK_MAGNITUDE).abs() < 1e-3);
@@ -439,15 +459,45 @@ mod tests {
     }
 
     #[test]
+    fn fire_hits_player_head_records_headshot() {
+        let mut railgun = Railgun::with_defaults();
+        let mut weapon_state = WeaponState {
+            selected: WeaponId::Railgun,
+            railgun_charge_start_tick: Some(0),
+        };
+        // Shooter at head-hitbox height (feet_y + head_offset_y = 0 + 1.45).
+        let shooter_position = Vec3::new(0.0, 1.45, 0.0);
+        // Target feet on the floor; head hitbox centre at y = 1.45.
+        let other_players = vec![player(2, 10.0, 0.0, 0.0, 100)];
+
+        let result = railgun
+            .fire(
+                &mut weapon_state,
+                shooter_position,
+                PlayerId(1),
+                &other_players,
+                &default_arena(),
+                &fire_command(1, Vec3::new(1.0, 0.0, 0.0), 100),
+                300,
+            )
+            .unwrap();
+
+        assert!(result.shot_result.hit);
+        assert_eq!(result.shot_result.target_id, Some(PlayerId(2)));
+        let damage_event = result.damage_event.expect("damage event on hit");
+        assert_eq!(damage_event.hit_location, HitLocation::Head);
+    }
+
+    #[test]
     fn fire_miss_produces_no_damage_event() {
         let mut railgun = Railgun::with_defaults();
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
         };
-        let shooter_position = Vec3::new(0.0, 0.75, 0.0);
-        // Player far off to the side, not in the beam path.
-        let other_players = vec![player(2, 0.0, 0.75, 50.0, 100)];
+        let shooter_position = Vec3::new(0.0, 0.90, 0.0);
+        // Player far off to the side (+Z), not in the beam path (+X).
+        let other_players = vec![player(2, 0.0, 0.0, 50.0, 100)];
 
         let result = railgun
             .fire(
@@ -473,8 +523,8 @@ mod tests {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
         };
-        let shooter_position = Vec3::new(0.0, 0.75, 0.0);
-        let other_players = vec![player(2, 10.0, 0.75, 0.0, 100)];
+        let shooter_position = Vec3::new(0.0, 0.90, 0.0);
+        let other_players = vec![player(2, 10.0, 0.0, 0.0, 100)];
 
         // First shot succeeds.
         railgun
@@ -533,7 +583,7 @@ mod tests {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
         };
-        let shooter_position = Vec3::new(0.0, 0.75, 0.0);
+        let shooter_position = Vec3::new(0.0, 0.90, 0.0);
         let other_players = vec![];
 
         // Sequence 0 is accepted (no previous sequence).
@@ -605,10 +655,10 @@ mod tests {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
         };
-        let shooter_position = Vec3::new(0.0, 0.75, 0.0);
+        let shooter_position = Vec3::new(0.0, 0.90, 0.0);
         let other_players = vec![
-            player(3, 20.0, 0.75, 0.0, 100), // farther
-            player(2, 10.0, 0.75, 0.0, 100), // closer
+            player(3, 20.0, 0.0, 0.0, 100), // farther
+            player(2, 10.0, 0.0, 0.0, 100), // closer
         ];
 
         let result = railgun
@@ -636,9 +686,9 @@ mod tests {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
         };
-        let shooter_position = Vec3::new(0.0, 0.75, 0.0);
+        let shooter_position = Vec3::new(0.0, 0.90, 0.0);
         // Player beyond the arena wall (half extent is 24 m).
-        let other_players = vec![player(2, 100.0, 0.75, 0.0, 100)];
+        let other_players = vec![player(2, 100.0, 0.0, 0.0, 100)];
 
         let result = railgun
             .fire(
@@ -664,9 +714,9 @@ mod tests {
             selected: WeaponId::Railgun,
             railgun_charge_start_tick: Some(0),
         };
-        // Shooter at origin, target to the north (+Z).
-        let shooter_position = Vec3::new(0.0, 0.75, 0.0);
-        let other_players = vec![player(2, 0.0, 0.75, 10.0, 100)];
+        // Shooter at body-hitbox height, target to the north (+Z).
+        let shooter_position = Vec3::new(0.0, 0.90, 0.0);
+        let other_players = vec![player(2, 0.0, 0.0, 10.0, 100)];
 
         let result = railgun
             .fire(
