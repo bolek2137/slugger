@@ -99,7 +99,7 @@ Phase 3 task specs created:
 | CAMERA-001 | ✅ Integrated | 5d402d0 | work/client-004-camera |
 | NETWORK-003 | ✅ Integrated | b6467db | work/network-003-movement |
 | BALANCE-001 | ✅ Integrated | 9a3a12c | work/server-004-balance |
-| VISUAL-001 | ⏳ Waiting | — | (worktree not created) |
+| VISUAL-001 | 🔄 Launching | — | (worktree not created) |
 | PLAYTEST-001 | ⏳ Waiting | — | (worktree not created) |
 | PERF-001 | ⏳ Waiting | — | (worktree not created) |
 
