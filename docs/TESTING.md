@@ -185,7 +185,92 @@ Environment: Linux (headless), Playwright Python, Chromium 159.0.8154.6, Firefox
 
 Known limitation: None — Firefox WebGL2 positive rendering has been verified in both headless and desktop environments.
 
-## CI
+## Playtest (Phase 3)
+
+The playtest harness (`scripts/playtest.py`) drives two real browser clients
+(Chromium via Playwright) against a locally-running Rust server and collects
+movement and combat measurements. It does **not** modify server or client
+source — it measures through the public WebSocket protocol and the client's
+exposed debug state (`window.__SLUGGER_GAME__`).
+
+### Prerequisites
+
+- Python 3.12 (`python3`)
+- Playwright Python package with Chromium browser installed:
+
+```bash
+pip install playwright
+playwright install chromium
+```
+
+- The Rust server binary (built automatically by the harness if missing)
+- The Vite client built (built automatically by the harness if missing)
+
+### Playtest commands
+
+Movement scenario (walking speed, acceleration, stopping, jump apex):
+
+```bash
+python3 scripts/playtest.py --scenario movement --duration 60
+```
+
+Combat scenario (railgun/nailgun hit rates, headshots, lifespan, sleeping):
+
+```bash
+python3 scripts/playtest.py --scenario combat --duration 120
+```
+
+### What the playtest measures
+
+| Metric | Source | Expected |
+|--------|--------|----------|
+| Average walking speed | Snapshot position deltas | ≈ 6.0 m/s (max walk speed) |
+| Acceleration time | Time to reach ~5 m/s | Determined by 12 m/s² steering |
+| Stopping time | Time to near-stop after release | Determined by 10 m/s² ground friction |
+| Jump apex | Max Y position during jump | 36 m (20 × 1.8 m character height) |
+| Jump duration | Airborne-to-landing time | ≈ 4 s (2 s up + 2 s down) |
+| Grounded/airborne ratio | Snapshot `grounded` flag | Varies by scenario |
+| Railgun hit rate | `shotResult` events with hit=true | Scenario-dependent |
+| Railgun headshot % | `damageEvent` with hitLocation=head, damage=100 | Scenario-dependent |
+| Nailgun hit rate | `damageEvent` with damage 5 or 30 | Scenario-dependent |
+| Average player lifespan | First-to-last `deathEvent` gap | Scenario-dependent |
+| Average sleeping duration | Death-to-respawn tick gap | Scenario-dependent |
+| Health pickups per player | `pickupEvent` collectedBy | Scenario-dependent |
+| Tick overruns | Server log "simulation overrun" lines | 0 under normal load |
+
+### Unit tests
+
+The harness includes pure measurement helpers covered by unit tests:
+
+```bash
+python3 scripts/playtest_test.py
+# or
+python3 -m unittest discover -s scripts -p 'playtest_test.py'
+```
+
+These test distance/speed helpers, jump metrics, hit-rate/overrun counting,
+snapshot parsing, and lifespan/sleeping helpers without starting a server or
+browser.
+
+### Results
+
+Results are written to `playtest_results.json` in the repository root and
+printed to stdout. The harness exits 0 if all measured metrics are within
+expected ranges, non-zero otherwise.
+
+### Known limitations
+
+- Playwright/Chromium must be installed; headless mode requires a working
+  software/OpenGL renderer (use `--use-gl=angle --use-angle=swiftshader` flags
+  on headless Linux).
+- The combat scenario's hit rate depends on player aim and positioning; zero
+  hits is a valid measurement (players were not on target), not a harness
+  failure.
+- `grounded`/`lifecycle` are read from raw WebSocket snapshot messages, not
+  from `window.__SLUGGER_GAME__` (which exposes only position/velocity).
+- The harness does not enforce a hard scenario duration; `--duration` is
+  recorded for reporting but the scripted phases run to completion.
+
 
 GitHub Actions workflow: `.github/workflows/ci.yml`.
 
