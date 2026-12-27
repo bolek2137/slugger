@@ -10,13 +10,7 @@ describe('camera controller', () => {
   it('tracks a target at eye level', () => {
     const document = {
       pointerLockElement: null as unknown,
-      addEventListener: vi.fn(
-        (type: string, callback: (event: MouseEvent) => void) => {
-          if (type === 'mousemove') {
-            // no-op
-          }
-        },
-      ),
+      addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     };
     vi.stubGlobal('document', document);

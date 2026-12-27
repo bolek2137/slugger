@@ -73,28 +73,31 @@ function updateRenderPlayers(
   sampled: readonly SampledPlayer[],
   localPlayerId: number | null,
 ): void {
-  target.length = sampled.length;
-  for (let index = 0; index < sampled.length; index += 1) {
-    const player = sampled[index];
-    const existing = target[index];
+  target.length = 0;
+  for (const player of sampled) {
+    // Skip the local player so they don't see their own model in first-person.
+    if (player.playerId === localPlayerId) {
+      continue;
+    }
+    const existing = target.find((p) => p.playerId === player.playerId);
     const previousState = previousAnimationStates.get(player.playerId) ?? null;
     const animationState = computeAnimationState(player, previousState);
     previousAnimationStates.set(player.playerId, animationState);
-    if (existing && existing.playerId === player.playerId) {
+    if (existing) {
       existing.position = player.position;
       existing.velocity = player.velocity;
       existing.isLocal = player.playerId === localPlayerId;
       existing.animationState = animationState;
       continue;
     }
-    target[index] = {
+    target.push({
       playerId: player.playerId,
       position: player.position,
       velocity: player.velocity,
       color: playerColor(player.playerId),
       isLocal: player.playerId === localPlayerId,
       animationState,
-    };
+    });
   }
 }
 
