@@ -96,6 +96,7 @@ describe('combat HUD', () => {
       remainingHealth: 0,
       knockback: { x: 0, y: 0, z: 0 },
       serverTick: 10,
+      hitLocation: 'head',
     };
     hud.onDamageEvent(killEvent);
 
@@ -109,6 +110,7 @@ describe('combat HUD', () => {
       remainingHealth: 20,
       knockback: { x: 0, y: 0, z: 0 },
       serverTick: 11,
+      hitLocation: 'body',
     };
     hud.onDamageEvent(woundEvent);
 

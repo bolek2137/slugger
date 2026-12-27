@@ -3,6 +3,8 @@
 //! These drive the public `Simulation` API (fire nailgun, fixed-step advance,
 //! damage events and player health) to prove projectiles move, collide and
 //! apply exactly 5 HP of damage server-side, with no trajectory disruption.
+//! Projectiles now collide with head/body hitboxes; aim targets the body
+//! hitbox centre (feet position + body offset).
 
 use slugger_server::game_contract::{PlayerId, SimulationConfig, Vec3};
 use slugger_server::sim::Simulation;
@@ -18,9 +20,18 @@ fn open_arena_config() -> SimulationConfig {
     config
 }
 
+/// Vertical offset from feet to body hitbox centre.
+const BODY_OFFSET_Y: f32 = 0.90;
+
 /// Normalizes `from` -> `to` so the nailgun receives a unit aim direction.
+/// Aims at the target's body hitbox centre (feet Y + body offset).
 fn aim(from: Vec3, to: Vec3) -> Vec3 {
-    let delta = Vec3::new(to.x - from.x, to.y - from.y, to.z - from.z);
+    let body_center = Vec3::new(to.x, to.y + BODY_OFFSET_Y, to.z);
+    let delta = Vec3::new(
+        body_center.x - from.x,
+        body_center.y - from.y,
+        body_center.z - from.z,
+    );
     let length = (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).sqrt();
     assert!(length > 0.0, "aim source and target must differ");
     Vec3::new(delta.x / length, delta.y / length, delta.z / length)

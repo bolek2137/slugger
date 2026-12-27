@@ -5,7 +5,7 @@
 //! here before any gameplay state is touched.
 
 use crate::game_contract::{
-    InputState, LifecycleState, PlayerState, Vec3, WeaponId, PROTOCOL_VERSION,
+    HitLocation, InputState, LifecycleState, PlayerState, Vec3, WeaponId, PROTOCOL_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -292,6 +292,8 @@ pub struct DamageEventMessage {
     pub remaining_health: i32,
     pub knockback: Vec3,
     pub server_tick: u64,
+    /// Which hitbox was struck: head or body. Server-authoritative.
+    pub hit_location: HitLocation,
 }
 
 /// Server → client: player death.

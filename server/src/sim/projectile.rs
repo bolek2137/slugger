@@ -11,8 +11,12 @@
 
 use std::collections::BTreeMap;
 
-use crate::game_contract::{ArenaConfig, LifecycleState, PlayerId, Vec3, NAILGUN_DAMAGE};
+use crate::game_contract::{
+    ArenaConfig, HitLocation, HitboxConfig, LifecycleState, PlayerId, Vec3, NAILGUN_DAMAGE,
+    NAILGUN_HEADSHOT_DAMAGE,
+};
 use crate::sim::constants;
+use crate::sim::hitbox::{compute_player_hitboxes, PlayerHitboxes};
 use crate::sim::PlayerRecord;
 
 /// The outcome of a projectile colliding with a player during one tick.
@@ -24,7 +28,9 @@ pub struct ProjectileHit {
     pub target_id: PlayerId,
     /// The player that fired the projectile (the damage attacker).
     pub attacker_id: PlayerId,
-    /// Damage to apply, in HP.
+    /// Which hitbox was struck: head or body.
+    pub hit_location: HitLocation,
+    /// Damage to apply, in HP (headshot = 30, body = 5).
     pub damage: i32,
 }
 
@@ -120,19 +126,28 @@ impl ProjectileSystem {
     /// Advances all projectiles by one fixed timestep.
     ///
     /// Handles movement, lifetime expiry, maximum range, arena-bounds
-    /// culling and player-sphere collision. Returns the hits produced this
-    /// tick; struck projectiles are marked dead internally and pruned.
+    /// culling and player-head/body-hitbox collision. Returns the hits
+    /// produced this tick; struck projectiles are marked dead internally and
+    /// pruned. Headshots deal `NAILGUN_HEADSHOT_DAMAGE` (30 HP), body hits
+    /// deal `NAILGUN_DAMAGE` (5 HP).
     pub(crate) fn step(
         &mut self,
         players: &BTreeMap<PlayerId, PlayerRecord>,
+        hitbox_config: &HitboxConfig,
         arena: &ArenaConfig,
         current_tick: u64,
         timestep_seconds: f32,
     ) -> Vec<ProjectileHit> {
         let mut hits: Vec<ProjectileHit> = Vec::new();
         let horizontal_bound = arena.half_extent;
-        let radius_sum = self.config.collision_radius + arena.player_radius;
-        let radius_sum_sq = radius_sum * radius_sum;
+
+        // Pre-compute hitboxes for all active players.
+        let player_hitboxes: BTreeMap<PlayerId, PlayerHitboxes> = players
+            .iter()
+            .filter_map(|(id, record)| {
+                compute_player_hitboxes(&record.state, hitbox_config).map(|hb| (*id, hb))
+            })
+            .collect();
 
         for projectile in &mut self.projectiles {
             if !projectile.alive {
@@ -171,8 +186,10 @@ impl ProjectileSystem {
                 continue;
             }
 
-            // Player-sphere collision: first struck player wins, one hit per
-            // projectile. The owner cannot be hit by their own projectile.
+            // Player head/body hitbox collision: first struck player wins,
+            // one hit per projectile. Head is tested before body ("head before
+            // body when overlapping"). The owner cannot be hit by their own
+            // projectile.
             for (target_id, record) in players.iter() {
                 if *target_id == projectile.owner_id {
                     continue;
@@ -180,16 +197,39 @@ impl ProjectileSystem {
                 if record.state.lifecycle != LifecycleState::Active {
                     continue;
                 }
-                let dx = projectile.position.x - record.state.position.x;
-                let dy = projectile.position.y - record.state.position.y;
-                let dz = projectile.position.z - record.state.position.z;
-                let dist_sq = dx * dx + dy * dy + dz * dz;
-                if dist_sq <= radius_sum_sq {
+                let Some(hitboxes) = player_hitboxes.get(target_id) else {
+                    continue;
+                };
+
+                let dx_head = projectile.position.x - hitboxes.head.position.x;
+                let dy_head = projectile.position.y - hitboxes.head.position.y;
+                let dz_head = projectile.position.z - hitboxes.head.position.z;
+                let dist_head_sq = dx_head * dx_head + dy_head * dy_head + dz_head * dz_head;
+                let head_radius = hitboxes.head.radius;
+                if dist_head_sq <= head_radius * head_radius {
                     hits.push(ProjectileHit {
                         projectile_id: projectile.id,
                         target_id: *target_id,
                         attacker_id: projectile.owner_id,
-                        damage: self.config.damage,
+                        hit_location: HitLocation::Head,
+                        damage: NAILGUN_HEADSHOT_DAMAGE,
+                    });
+                    projectile.alive = false;
+                    break;
+                }
+
+                let dx_body = projectile.position.x - hitboxes.body.position.x;
+                let dy_body = projectile.position.y - hitboxes.body.position.y;
+                let dz_body = projectile.position.z - hitboxes.body.position.z;
+                let dist_body_sq = dx_body * dx_body + dy_body * dy_body + dz_body * dz_body;
+                let body_radius = hitboxes.body.radius;
+                if dist_body_sq <= body_radius * body_radius {
+                    hits.push(ProjectileHit {
+                        projectile_id: projectile.id,
+                        target_id: *target_id,
+                        attacker_id: projectile.owner_id,
+                        hit_location: HitLocation::Body,
+                        damage: NAILGUN_DAMAGE,
                     });
                     projectile.alive = false;
                     break;
@@ -258,7 +298,8 @@ mod tests {
             height: 10.0,
             player_radius: 0.75,
         };
-        system.step(&players, &arena, 1, dt);
+        let hitbox_config = HitboxConfig::default();
+        system.step(&players, &hitbox_config, &arena, 1, dt);
 
         let p = &system.projectiles()[0];
         // 30 m/s * (1/120) s = 0.25 m per tick along -Z.
@@ -281,9 +322,10 @@ mod tests {
             height: 10.0,
             player_radius: 0.75,
         };
+        let hitbox_config = HitboxConfig::default();
         // 2.0 s lifetime at 120 Hz = 240 ticks.
         for tick in 1..=240 {
-            system.step(&players, &arena, tick, dt);
+            system.step(&players, &hitbox_config, &arena, tick, dt);
         }
         assert!(
             system.is_empty(),
@@ -308,9 +350,10 @@ mod tests {
             height: 10.0,
             player_radius: 0.75,
         };
+        let hitbox_config = HitboxConfig::default();
         // 0.5 m range at 30 m/s is reached after 2 ticks (0.5 m / 0.25 m per tick).
         for tick in 1..=10 {
-            system.step(&players, &arena, tick, dt);
+            system.step(&players, &hitbox_config, &arena, tick, dt);
             if system.is_empty() {
                 break;
             }
@@ -335,8 +378,9 @@ mod tests {
             height: 10.0,
             player_radius: 0.75,
         };
+        let hitbox_config = HitboxConfig::default();
         for tick in 1..=10 {
-            system.step(&players, &arena, tick, dt);
+            system.step(&players, &hitbox_config, &arena, tick, dt);
             if system.is_empty() {
                 break;
             }
@@ -348,10 +392,12 @@ mod tests {
     }
 
     #[test]
-    fn projectile_hits_player_and_is_removed() {
+    fn projectile_hits_player_body_and_is_removed() {
         let mut system = ProjectileSystem::new(default_config());
         let origin = Vec3::new(0.0, 1.0, 0.0);
-        let target = Vec3::new(5.0, 1.0, 0.0);
+        // Target feet at y=0.10 so body hitbox centre is at y = 0.10 + 0.90 = 1.0,
+        // matching the projectile path.
+        let target = Vec3::new(5.0, 0.10, 0.0);
         let direction = Vec3::new(1.0, 0.0, 0.0); // straight at the target
         system.spawn(origin, direction, PlayerId(1), 0);
 
@@ -363,10 +409,11 @@ mod tests {
             player_radius: 0.75,
         };
         let dt = 1.0 / 120.0;
+        let hitbox_config = HitboxConfig::default();
 
         let mut hit: Option<ProjectileHit> = None;
         for tick in 1..=240 {
-            let hits = system.step(&players, &arena, tick, dt);
+            let hits = system.step(&players, &hitbox_config, &arena, tick, dt);
             if !hits.is_empty() {
                 hit = hits.into_iter().next();
                 break;
@@ -378,7 +425,48 @@ mod tests {
         assert_eq!(hit.projectile_id, 0);
         assert_eq!(hit.target_id, PlayerId(2));
         assert_eq!(hit.attacker_id, PlayerId(1));
-        assert_eq!(hit.damage, 5);
+        assert_eq!(hit.hit_location, HitLocation::Body);
+        assert_eq!(hit.damage, NAILGUN_DAMAGE); // body hit = 5 HP
+    }
+
+    #[test]
+    fn projectile_hits_player_head_is_headshot() {
+        let mut system = ProjectileSystem::new(default_config());
+        // Aim at y=1.70: above the body's top edge (0.90 + 0.75 = 1.65) but
+        // within the head's range (1.45 +/- 0.30 = [1.15, 1.75]). This ensures
+        // only the head hitbox is struck, not the body.
+        let origin = Vec3::new(0.0, 1.70, 0.0);
+        // Target feet at y=0.0; head hitbox centre at y = 0.0 + 1.45 = 1.45.
+        let target = Vec3::new(5.0, 0.0, 0.0);
+        let direction = Vec3::new(1.0, 0.0, 0.0); // straight at the target
+        system.spawn(origin, direction, PlayerId(1), 0);
+
+        let mut players = std::collections::BTreeMap::new();
+        players.insert(PlayerId(2), record_at(target));
+        let arena = ArenaConfig {
+            half_extent: 24.0,
+            height: 10.0,
+            player_radius: 0.75,
+        };
+        let dt = 1.0 / 120.0;
+        let hitbox_config = HitboxConfig::default();
+
+        let mut hit: Option<ProjectileHit> = None;
+        for tick in 1..=240 {
+            let hits = system.step(&players, &hitbox_config, &arena, tick, dt);
+            if !hits.is_empty() {
+                hit = hits.into_iter().next();
+                break;
+            }
+        }
+
+        let hit = hit.expect("projectile should hit the player");
+        assert!(system.is_empty(), "struck projectile should be removed");
+        assert_eq!(hit.projectile_id, 0);
+        assert_eq!(hit.target_id, PlayerId(2));
+        assert_eq!(hit.attacker_id, PlayerId(1));
+        assert_eq!(hit.hit_location, HitLocation::Head);
+        assert_eq!(hit.damage, NAILGUN_HEADSHOT_DAMAGE); // headshot = 30 HP
     }
 
     #[test]
@@ -396,8 +484,9 @@ mod tests {
             player_radius: 0.75,
         };
         let dt = 1.0 / 120.0;
+        let hitbox_config = HitboxConfig::default();
         for _ in 1..=240 {
-            let hits = system.step(&players, &arena, 1, dt);
+            let hits = system.step(&players, &hitbox_config, &arena, 1, dt);
             assert!(
                 hits.is_empty(),
                 "owner should never be hit by own projectile"
@@ -425,8 +514,14 @@ mod tests {
             player_radius: 0.75,
         };
         let dt = 1.0 / 120.0;
+        let hitbox_config = HitboxConfig::default();
         for _ in 1..=240 {
-            assert!(system.step(&players, &arena, 1, dt).is_empty());
+            assert!(
+                system
+                    .step(&players, &hitbox_config, &arena, 1, dt)
+                    .is_empty(),
+                "dead player should not be hit"
+            );
             if system.is_empty() {
                 break;
             }
@@ -442,17 +537,19 @@ mod tests {
 
         let mut players = std::collections::BTreeMap::new();
         // Two players stacked at the same location; projectile must hit only one.
-        players.insert(PlayerId(2), record_at(Vec3::new(5.0, 1.0, 0.0)));
-        players.insert(PlayerId(3), record_at(Vec3::new(5.0, 1.0, 0.0)));
+        // Feet at y=0.10 so body hitbox centre is at y=1.0, matching projectile path.
+        players.insert(PlayerId(2), record_at(Vec3::new(5.0, 0.10, 0.0)));
+        players.insert(PlayerId(3), record_at(Vec3::new(5.0, 0.10, 0.0)));
         let arena = ArenaConfig {
             half_extent: 24.0,
             height: 10.0,
             player_radius: 0.75,
         };
         let dt = 1.0 / 120.0;
+        let hitbox_config = HitboxConfig::default();
         let mut hit_count = 0;
         for _ in 1..=240 {
-            hit_count += system.step(&players, &arena, 1, dt).len();
+            hit_count += system.step(&players, &hitbox_config, &arena, 1, dt).len();
             if system.is_empty() {
                 break;
             }

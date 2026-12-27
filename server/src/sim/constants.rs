@@ -48,6 +48,18 @@ pub const ARENA_HEIGHT_M: f32 = 45.0;
 /// Player collision radius in metres (sphere/hitbox radius).
 pub const PLAYER_RADIUS_M: f32 = 0.75;
 
+/// Head hitbox radius in metres, centred above the torso.
+pub const HITBOX_HEAD_RADIUS_M: f32 = 0.30;
+
+/// Body hitbox radius in metres, centred on the torso.
+pub const HITBOX_BODY_RADIUS_M: f32 = 0.75;
+
+/// Vertical offset from the player's feet position to the head hitbox centre (+Y up).
+pub const HITBOX_HEAD_OFFSET_Y_M: f32 = 1.45;
+
+/// Vertical offset from the player's feet position to the body hitbox centre.
+pub const HITBOX_BODY_OFFSET_Y_M: f32 = 0.90;
+
 /// Gravity in metres per second squared.
 pub const GRAVITY_M_S2: f32 = 18.0;
 
@@ -142,5 +154,25 @@ mod tests {
         const {
             assert!(FLOOR_RESTITUTION >= 0.0 && FLOOR_RESTITUTION <= 1.0);
         }
+    }
+
+    #[test]
+    fn hitbox_head_is_smaller_than_body() {
+        const { assert!(HITBOX_HEAD_RADIUS_M < HITBOX_BODY_RADIUS_M) };
+    }
+
+    #[test]
+    fn hitbox_head_is_above_body() {
+        const { assert!(HITBOX_HEAD_OFFSET_Y_M > HITBOX_BODY_OFFSET_Y_M) };
+    }
+
+    #[test]
+    fn hitbox_dimensions_are_positive() {
+        const {
+            assert!(HITBOX_HEAD_RADIUS_M > 0.0);
+            assert!(HITBOX_BODY_RADIUS_M > 0.0);
+            assert!(HITBOX_HEAD_OFFSET_Y_M > 0.0);
+            assert!(HITBOX_BODY_OFFSET_Y_M > 0.0);
+        };
     }
 }
