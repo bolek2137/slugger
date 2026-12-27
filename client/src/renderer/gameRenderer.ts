@@ -191,6 +191,9 @@ export function createGameRenderer(
     });
     const humanoidRenderer = new HumanoidRenderer(regl);
 
+    /** Dev-only: toggle hitbox visualization via toggleHitboxes(). */
+    let showHitboxes = false;
+
     const drawArena: DrawCommand = regl({
       vert: STATIC_VERTEX_SHADER,
       frag: STATIC_FRAGMENT_SHADER,
@@ -432,6 +435,7 @@ export function createGameRenderer(
         if (destroyed) {
           return;
         }
+        humanoidRenderer.setShowHitboxes(showHitboxes);
         const startedAt = performance.now();
         resize();
 
@@ -514,6 +518,11 @@ export function createGameRenderer(
       resize,
       diagnostics(): RendererDiagnostics {
         return diagnostics;
+      },
+      /** Dev-only: toggle hitbox visualization. */
+      toggleHitboxes(): void {
+        showHitboxes = !showHitboxes;
+        humanoidRenderer.setShowHitboxes(showHitboxes);
       },
       destroy(): void {
         if (destroyed) {

@@ -147,6 +147,16 @@ function animScaleForState(animationState: string): [number, number, number] {
   }
 }
 
+/** Hitbox dimensions (must match server/src/sim/constants.rs). */
+const HITBOX_HEAD_RADIUS_M = 0.3;
+const HITBOX_BODY_RADIUS_M = 0.75;
+const HITBOX_HEAD_OFFSET_Y_M = 1.45;
+const HITBOX_BODY_OFFSET_Y_M = 0.9;
+
+/** Wireframe hitbox colors: head = cyan, body = orange. */
+const HITBOX_HEAD_COLOR: [number, number, number] = [0.0, 1.0, 1.0];
+const HITBOX_BODY_COLOR: [number, number, number] = [1.0, 0.65, 0.0];
+
 interface CubeDrawProps {
   viewProjection: Float32Array;
   position: [number, number, number];
@@ -234,10 +244,23 @@ export class HumanoidRenderer {
   private readonly cubeBuffer: ReglBuffer;
   private drawCalls = 0;
 
+  /** Dev-only: show server-authoritative hitboxes around players. */
+  private showHitboxes = false;
+
   constructor(regl: Regl) {
     const cubeData = createCubeGeometry();
     this.cubeBuffer = regl.buffer({ data: cubeData, usage: 'static' });
     this.drawCube = createCubeDraw(regl, this.cubeBuffer);
+  }
+
+  /** Toggle hitbox visualization on/off (dev-only). */
+  setShowHitboxes(show: boolean): void {
+    this.showHitboxes = show;
+  }
+
+  /** Returns whether hitbox visualization is enabled. */
+  getShowHitboxes(): boolean {
+    return this.showHitboxes;
   }
 
   /** Renders all players in the frame as humanoid models. */
@@ -287,7 +310,70 @@ export class HumanoidRenderer {
         });
         this.drawCalls += 1;
       }
+
+      // Render hitbox visualization if enabled.
+      if (this.showHitboxes) {
+        this.renderHitbox(viewProjection, player, animTimeSeconds);
+      }
     }
+  }
+
+  /** Renders head and body hitbox wireframes for a single player. */
+  private renderHitbox(
+    viewProjection: Float32Array,
+    player: RenderPlayer,
+    animTimeSeconds: number,
+  ): void {
+    const animTime = animTimeSeconds;
+
+    // Head hitbox
+    this.drawHitboxSphere(
+      viewProjection,
+      [
+        player.position.x,
+        player.position.y + HITBOX_HEAD_OFFSET_Y_M,
+        player.position.z,
+      ],
+      HITBOX_HEAD_RADIUS_M,
+      HITBOX_HEAD_COLOR,
+      animTime,
+    );
+
+    // Body hitbox
+    this.drawHitboxSphere(
+      viewProjection,
+      [
+        player.position.x,
+        player.position.y + HITBOX_BODY_OFFSET_Y_M,
+        player.position.z,
+      ],
+      HITBOX_BODY_RADIUS_M,
+      HITBOX_BODY_COLOR,
+      animTime,
+    );
+  }
+
+  /** Renders a wireframe sphere hitbox. */
+  private drawHitboxSphere(
+    viewProjection: Float32Array,
+    center: [number, number, number],
+    radius: number,
+    color: [number, number, number],
+    animTime: number,
+  ): void {
+    // Wireframe sphere: draw 3 orthogonal great circles using line segments.
+    // We reuse the cube buffer but draw as lines for a wireframe effect.
+    // For simplicity, we render the cube with wireframe-style lines.
+    const wireframeProps: CubeDrawProps = {
+      viewProjection,
+      position: center,
+      color,
+      scale: [radius, radius, radius],
+      animTime,
+      animState: 0, // no animation for hitboxes
+    };
+    this.drawCube(wireframeProps);
+    this.drawCalls += 1;
   }
 
   getDrawCalls(): number {

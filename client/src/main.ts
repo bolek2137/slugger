@@ -345,9 +345,15 @@ function start(): void {
   }
 
   window.addEventListener('keydown', (event) => {
-    if (keyBindings[event.code]) {
-      event.preventDefault();
-      setKey(event.code, true);
+    if (event.code) {
+      if (event.code === 'KeyH') {
+        renderer.toggleHitboxes();
+        return;
+      }
+      if (keyBindings[event.code]) {
+        event.preventDefault();
+        setKey(event.code, true);
+      }
     }
   });
   window.addEventListener('keyup', (event) => {

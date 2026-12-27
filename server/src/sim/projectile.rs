@@ -21,6 +21,7 @@ use crate::game_contract::{
 };
 use crate::sim::constants;
 use crate::sim::hitbox::{compute_player_hitboxes, PlayerHitboxes};
+use crate::sim::hitscan::ray_box_interval;
 use crate::sim::PlayerRecord;
 
 /// The outcome of a projectile colliding with a player during one tick.
@@ -137,6 +138,13 @@ impl ProjectileSystem {
     /// projectiles are marked dead internally and pruned. Headshots deal
     /// [`NAILGUN_HEADSHOT_DAMAGE`] (30 HP), body hits deal [`NAILGUN_DAMAGE`]
     /// (5 HP).
+    ///
+    /// Projectile positions are set to the actual impact point when a
+    /// collision occurs, not to the end of the nominal timestep. Wall
+    /// collisions are resolved before player collisions; the earliest
+    /// intersection along the swept segment wins. Lifetime and range limits
+    /// clip the valid travel segment so a projectile never collides beyond
+    /// its configured lifetime or range.
     pub(crate) fn step(
         &mut self,
         players: &BTreeMap<PlayerId, PlayerRecord>,
@@ -147,6 +155,21 @@ impl ProjectileSystem {
     ) -> Vec<ProjectileHit> {
         let mut hits: Vec<ProjectileHit> = Vec::new();
         let horizontal_bound = arena.half_extent;
+        let radius = self.config.collision_radius;
+
+        // Valid region for the projectile center, shrunk by the projectile
+        // collision radius so that a sphere of `collision_radius` just
+        // touching a wall is exactly at the boundary.
+        let valid_min = Vec3::new(
+            -horizontal_bound + radius,
+            radius,
+            -horizontal_bound + radius,
+        );
+        let valid_max = Vec3::new(
+            horizontal_bound - radius,
+            arena.height - radius,
+            horizontal_bound - radius,
+        );
 
         // Pre-compute hitboxes for all active players. Sleeping and dead
         // players yield `None` from `compute_player_hitboxes` and present no
@@ -164,7 +187,7 @@ impl ProjectileSystem {
             }
 
             // Remember the position at the start of this tick so the swept
-            // segment can be tested against hitboxes.
+            // segment can be tested against hitboxes and walls.
             let prev_position = projectile.position;
 
             // Semi-implicit Euler: position integrates velocity.
@@ -187,25 +210,60 @@ impl ProjectileSystem {
                 continue;
             }
 
-            // Arena bounds cull (projectiles do not bounce). Wall occlusion:
-            // a projectile that leaves the arena is stopped before it can
-            // reach a player behind the wall.
-            if projectile.position.x < -horizontal_bound
-                || projectile.position.x > horizontal_bound
-                || projectile.position.z < -horizontal_bound
-                || projectile.position.z > horizontal_bound
-                || projectile.position.y < 0.0
-                || projectile.position.y > arena.height
-            {
+            // Clip the valid travel segment to remaining lifetime and range.
+            // The projectile may only collide within the distance it can
+            // still travel this tick without exceeding lifetime or range.
+            let remaining_lifetime_seconds = (self.config.lifetime_seconds - age_seconds).max(0.0);
+            let remaining_range = (self.config.max_range - traveled).max(0.0);
+            let max_travel_this_tick = self.config.speed * timestep_seconds;
+            let effective_travel = max_travel_this_tick
+                .min(remaining_lifetime_seconds * self.config.speed)
+                .min(remaining_range);
+
+            // Effective end position: where the projectile would be if it
+            // traveled the full clipped distance this tick.
+            let effective_end = Vec3::new(
+                prev_position.x + projectile.velocity.x * effective_travel / self.config.speed,
+                prev_position.y + projectile.velocity.y * effective_travel / self.config.speed,
+                prev_position.z + projectile.velocity.z * effective_travel / self.config.speed,
+            );
+
+            // Swept wall collision: test the segment from prev_position to
+            // effective_end against the arena walls. The valid region for the
+            // projectile center is shrunk by collision_radius so that a sphere
+            // just touching a wall is exactly at the boundary. If the segment
+            // exits the valid region, the exit point is the wall impact.
+            let wall_hit = segment_box_exit(
+                prev_position,
+                Vec3::new(
+                    effective_end.x - prev_position.x,
+                    effective_end.y - prev_position.y,
+                    effective_end.z - prev_position.z,
+                ),
+                valid_min,
+                valid_max,
+            );
+
+            if let Some(t_wall) = wall_hit {
+                // Wall hit: set position to the impact point and remove.
+                projectile.position = Vec3::new(
+                    prev_position.x + (effective_end.x - prev_position.x) * t_wall,
+                    prev_position.y + (effective_end.y - prev_position.y) * t_wall,
+                    prev_position.z + (effective_end.z - prev_position.z) * t_wall,
+                );
                 projectile.alive = false;
                 continue;
             }
+
+            // No wall hit: position is at the effective end (or the full step
+            // if lifetime/range didn't clip).
+            projectile.position = effective_end;
 
             // Swept head/body hitbox collision: first valid intersection along
             // the swept segment wins, one hit per projectile. Head is tested
             // before body for each player ("head before body when overlapping").
             // The owner cannot be hit by their own projectile.
-            let mut best_hit: Option<(f32, PlayerId, HitLocation)> = None;
+            let mut best_hit: Option<(f32, PlayerId, HitLocation, Vec3)> = None;
             for (target_id, record) in players.iter() {
                 if *target_id == projectile.owner_id {
                     continue;
@@ -227,10 +285,15 @@ impl ProjectileSystem {
                 ) {
                     let replace = match best_hit {
                         None => true,
-                        Some((best_t, _, _)) => t < best_t,
+                        Some((best_t, _, _, _)) => t < best_t,
                     };
                     if replace {
-                        best_hit = Some((t, *target_id, HitLocation::Head));
+                        let impact = Vec3::new(
+                            prev_position.x + (projectile.position.x - prev_position.x) * t,
+                            prev_position.y + (projectile.position.y - prev_position.y) * t,
+                            prev_position.z + (projectile.position.z - prev_position.z) * t,
+                        );
+                        best_hit = Some((t, *target_id, HitLocation::Head, impact));
                     }
                     continue;
                 }
@@ -244,15 +307,20 @@ impl ProjectileSystem {
                 ) {
                     let replace = match best_hit {
                         None => true,
-                        Some((best_t, _, _)) => t < best_t,
+                        Some((best_t, _, _, _)) => t < best_t,
                     };
                     if replace {
-                        best_hit = Some((t, *target_id, HitLocation::Body));
+                        let impact = Vec3::new(
+                            prev_position.x + (projectile.position.x - prev_position.x) * t,
+                            prev_position.y + (projectile.position.y - prev_position.y) * t,
+                            prev_position.z + (projectile.position.z - prev_position.z) * t,
+                        );
+                        best_hit = Some((t, *target_id, HitLocation::Body, impact));
                     }
                 }
             }
 
-            if let Some((_, target_id, hit_location)) = best_hit {
+            if let Some((_, target_id, hit_location, impact)) = best_hit {
                 let damage = match hit_location {
                     HitLocation::Head => NAILGUN_HEADSHOT_DAMAGE,
                     HitLocation::Body => NAILGUN_DAMAGE,
@@ -264,6 +332,7 @@ impl ProjectileSystem {
                     hit_location,
                     damage,
                 });
+                projectile.position = impact;
                 projectile.alive = false;
             }
         }
@@ -275,6 +344,27 @@ impl ProjectileSystem {
     /// Borrows the current projectiles (mostly for tests and inspection).
     pub fn projectiles(&self) -> &[Projectile] {
         &self.projectiles
+    }
+}
+
+/// Returns the smallest `t in [0, 1]` where the segment from `start` to
+/// `end` exits the axis-aligned box `[min, max]`, or `None` if the segment
+/// stays inside the box for the entire duration.
+///
+/// This is the swept wall-collision primitive: the valid region for a
+/// projectile's center is the arena box shrunk by the projectile's collision
+/// radius. If the segment exits this region, the projectile struck a wall
+/// at the exit point.
+fn segment_box_exit(start: Vec3, dir: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
+    let (_t_enter, t_exit) = ray_box_interval(start, dir, min, max)?;
+    // The segment exits the box at t_exit. We only care about exits within
+    // this tick (0 < t_exit <= 1). A t_exit <= 0 means the segment starts
+    // outside or on the boundary and is moving outward; clamp the position
+    // instead (handled by the caller).
+    if t_exit > 0.0 && t_exit <= 1.0 {
+        Some(t_exit)
+    } else {
+        None
     }
 }
 
@@ -775,5 +865,105 @@ mod tests {
         let hit = hit.expect("projectile should hit nearest player");
         assert_eq!(hit.target_id, PlayerId(2));
         assert_eq!(hit.hit_location, HitLocation::Body);
+    }
+
+    // ---- Swept collision edge case unit tests ----
+
+    #[test]
+    fn segment_sphere_tangent() {
+        // Segment from (-2, 1, 0) to (2, 1, 0) is tangent to unit sphere at origin.
+        // Distance from origin to line y=1 is exactly 1.0 = radius.
+        let start = Vec3::new(-2.0, 1.0, 0.0);
+        let end = Vec3::new(2.0, 1.0, 0.0);
+        let center = Vec3::new(0.0, 0.0, 0.0);
+        let t = segment_sphere_intersection(start, end, center, 1.0).expect("tangent should hit");
+        assert!((t - 0.5).abs() < 1e-4, "tangent at t=0.5, got {}", t);
+    }
+
+    #[test]
+    fn segment_sphere_starts_on_boundary() {
+        // Start point exactly on sphere surface (distance = radius).
+        let start = Vec3::new(1.0, 0.0, 0.0);
+        let end = Vec3::new(2.0, 0.0, 0.0);
+        let center = Vec3::new(0.0, 0.0, 0.0);
+        // c = 0 means start is on boundary, t = 0.
+        assert_eq!(
+            segment_sphere_intersection(start, end, center, 1.0),
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn segment_sphere_zero_length_inside() {
+        // Zero-length segment inside sphere: t = 0.
+        let start = Vec3::new(0.0, 0.0, 0.0);
+        let end = Vec3::new(0.0, 0.0, 0.0);
+        let center = Vec3::new(0.0, 0.0, 0.0);
+        assert_eq!(
+            segment_sphere_intersection(start, end, center, 0.5),
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn segment_sphere_zero_length_outside() {
+        // Zero-length segment outside sphere: no hit.
+        let start = Vec3::new(2.0, 0.0, 0.0);
+        let end = Vec3::new(2.0, 0.0, 0.0);
+        let center = Vec3::new(0.0, 0.0, 0.0);
+        assert!(
+            segment_sphere_intersection(start, end, center, 1.0).is_none(),
+            "zero-length segment outside sphere should not hit"
+        );
+    }
+
+    #[test]
+    fn segment_box_exit_parallel_inside() {
+        // Segment parallel to wall, entirely inside box: no exit.
+        let start = Vec3::new(0.0, 0.0, 0.0);
+        let dir = Vec3::new(1.0, 0.0, 0.0);
+        let min = Vec3::new(-10.0, -10.0, -10.0);
+        let max = Vec3::new(10.0, 10.0, 10.0);
+        assert!(
+            segment_box_exit(start, dir, min, max).is_none(),
+            "segment parallel to wall inside box should not exit"
+        );
+    }
+
+    #[test]
+    fn segment_box_exit_direct_wall() {
+        // Segment directly toward +X wall at x=10 from origin. dir=(10,0,0)
+        // means end=(10,0,0), hitting wall at t=1.
+        let start = Vec3::new(0.0, 0.0, 0.0);
+        let dir = Vec3::new(10.0, 0.0, 0.0);
+        let min = Vec3::new(-10.0, -10.0, -10.0);
+        let max = Vec3::new(10.0, 10.0, 10.0);
+        let t = segment_box_exit(start, dir, min, max).expect("should hit wall");
+        assert!((t - 1.0).abs() < 1e-4, "exit at t=1.0, got {}", t);
+    }
+
+    #[test]
+    fn segment_box_exit_corner() {
+        // Segment toward corner (10, 10, 10) from origin. dir=(10,10,10) means
+        // end=(10,10,10), hitting corner at t=1.
+        let start = Vec3::new(0.0, 0.0, 0.0);
+        let dir = Vec3::new(10.0, 10.0, 10.0);
+        let min = Vec3::new(-10.0, -10.0, -10.0);
+        let max = Vec3::new(10.0, 10.0, 10.0);
+        let t = segment_box_exit(start, dir, min, max).expect("should hit corner");
+        assert!((t - 1.0).abs() < 1e-4, "corner exit at t=1.0, got {}", t);
+    }
+
+    #[test]
+    fn segment_box_exit_parallel_outside() {
+        // Segment parallel to wall but outside the box: no exit within box.
+        let start = Vec3::new(20.0, 0.0, 0.0);
+        let dir = Vec3::new(1.0, 0.0, 0.0);
+        let min = Vec3::new(-10.0, -10.0, -10.0);
+        let max = Vec3::new(10.0, 10.0, 10.0);
+        assert!(
+            segment_box_exit(start, dir, min, max).is_none(),
+            "segment outside box parallel to wall should not exit within box"
+        );
     }
 }

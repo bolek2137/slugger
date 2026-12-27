@@ -90,7 +90,7 @@ fn ray_sphere_intersection(
 ///
 /// Uses the slab method. A ray parallel to a slab is only accepted if the
 /// origin already lies within that slab.
-fn ray_box_interval(origin: Vec3, direction: Vec3, min: Vec3, max: Vec3) -> Option<(f32, f32)> {
+pub fn ray_box_interval(origin: Vec3, direction: Vec3, min: Vec3, max: Vec3) -> Option<(f32, f32)> {
     let mut t_enter = f32::NEG_INFINITY;
     let mut t_exit = f32::INFINITY;
 

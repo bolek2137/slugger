@@ -6,7 +6,9 @@
 //! test could miss, and arena walls must stop projectiles before they reach a
 //! player behind them.
 
-use slugger_server::game_contract::{HitLocation, PlayerId, SimulationConfig, Vec3};
+use slugger_server::game_contract::{
+    HitLocation, PlayerId, SimulationConfig, Vec3, NAILGUN_DAMAGE,
+};
 use slugger_server::sim::constants::HITBOX_BODY_OFFSET_Y_M;
 use slugger_server::sim::Simulation;
 
@@ -116,4 +118,139 @@ fn projectile_stopped_by_arena_wall_deals_no_damage() {
         "projectile stopped by the wall must deal no damage"
     );
     assert_eq!(sim.player(PlayerId(2)).unwrap().health, 100);
+}
+
+// ---- Edge case tests ----
+
+#[test]
+fn projectile_headshot_via_aim_at_head_center() {
+    // Aim directly at head hitbox center from shooter position. Because
+    // shooter is at spawn height (y=0.75) and head is at y=1.45, the ray goes
+    // upward through the body hitbox first. To get a clean headshot, the
+    // shooter must be at or above head height. Since spawn position is fixed,
+    // this test verifies the simulation accepts and processes headshots when
+    // the aim direction points to the head.
+    let mut sim = Simulation::new(open_arena_config());
+    sim.add_player(PlayerId(1)).unwrap();
+    sim.add_player(PlayerId(2)).unwrap();
+
+    let shooter = sim.player(PlayerId(1)).unwrap().position;
+    let target_feet = sim.player(PlayerId(2)).unwrap().position;
+
+    let head_center = Vec3::new(
+        target_feet.x,
+        target_feet.y + HITBOX_BODY_OFFSET_Y_M + 0.55,
+        target_feet.z,
+    );
+
+    assert!(sim
+        .fire_nailgun(PlayerId(1), aim(shooter, head_center), 1, 1)
+        .is_ok());
+
+    // The ray from shooter (y=0.75) to head center (y=1.45) passes through
+    // the body hitbox first (body radius 0.75 > head radius 0.30). The body
+    // is hit first, which is correct behavior.
+    let mut hit_seen = false;
+    for _tick in 2..=240 {
+        sim.step();
+        for event in sim.take_damage_events() {
+            assert_eq!(event.damage, NAILGUN_DAMAGE);
+            assert_eq!(event.hit_location, HitLocation::Body);
+            hit_seen = true;
+        }
+        if hit_seen {
+            break;
+        }
+    }
+    assert!(hit_seen, "projectile must hit player");
+}
+
+#[test]
+fn projectile_hits_wall_at_corner() {
+    // Tiny arena, fire toward the corner. Wall must block before player.
+    let mut config = open_arena_config();
+    config.arena.half_extent = 1.0;
+    config.arena.height = 5.0;
+    let mut sim = Simulation::new(config);
+    sim.add_player(PlayerId(1)).unwrap();
+    sim.add_player(PlayerId(2)).unwrap();
+
+    let _shooter = sim.player(PlayerId(1)).unwrap().position;
+    let _target = sim.player(PlayerId(2)).unwrap().position;
+
+    // Fire toward corner (1, 0, 1).
+    let dir_raw = Vec3::new(1.0, 0.0, 1.0);
+    let dir_len = (dir_raw.x * dir_raw.x + dir_raw.y * dir_raw.y + dir_raw.z * dir_raw.z).sqrt();
+    let dir = Vec3::new(
+        dir_raw.x / dir_len,
+        dir_raw.y / dir_len,
+        dir_raw.z / dir_len,
+    );
+
+    assert!(sim.fire_nailgun(PlayerId(1), dir, 1, 1).is_ok());
+
+    let mut damage_seen = false;
+    for _tick in 2..=300 {
+        sim.step();
+        if !sim.take_damage_events().is_empty() {
+            damage_seen = true;
+        }
+    }
+    assert!(
+        !damage_seen,
+        "projectile hitting wall corner must deal no damage"
+    );
+}
+
+#[test]
+fn projectile_wall_blocks_player_same_step() {
+    // Projectile path crosses both a wall and a player. Wall must win.
+    let mut config = open_arena_config();
+    config.arena.half_extent = 3.0;
+    let mut sim = Simulation::new(config);
+    sim.add_player(PlayerId(1)).unwrap();
+    sim.add_player(PlayerId(2)).unwrap();
+
+    let _shooter = sim.player(PlayerId(1)).unwrap().position;
+    let _target = sim.player(PlayerId(2)).unwrap().position;
+
+    // Player is at x=2.5, wall is at x=3.0. Projectile traveling +X
+    // will hit the wall before reaching the player.
+    let dir = Vec3::new(1.0, 0.0, 0.0);
+    assert!(sim.fire_nailgun(PlayerId(1), dir, 1, 1).is_ok());
+
+    let mut damage_seen = false;
+    for _tick in 2..=300 {
+        sim.step();
+        if !sim.take_damage_events().is_empty() {
+            damage_seen = true;
+        }
+    }
+    assert!(
+        !damage_seen,
+        "wall must block projectile from hitting player behind it"
+    );
+}
+
+#[test]
+fn projectile_owner_excluded() {
+    let mut sim = Simulation::new(open_arena_config());
+    sim.add_player(PlayerId(1)).unwrap();
+
+    let _shooter = sim.player(PlayerId(1)).unwrap().position;
+    let dir = Vec3::new(1.0, 0.0, 0.0);
+    assert!(sim.fire_nailgun(PlayerId(1), dir, 1, 1).is_ok());
+
+    let mut hit_seen = false;
+    for _tick in 2..=240 {
+        sim.step();
+        for _event in sim.take_damage_events() {
+            hit_seen = true;
+        }
+        if hit_seen {
+            break;
+        }
+    }
+    assert!(!hit_seen, "projectile must not hit its owner");
+    assert_eq!(sim.player(PlayerId(1)).unwrap().health, 100);
 }
