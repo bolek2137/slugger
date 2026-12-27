@@ -1,5 +1,6 @@
 import {
   DEFAULT_SERVER_URL,
+  computeAnimationState,
   inputForCameraYaw,
   playerColor,
   RAILGUN_DAMAGE,
@@ -54,6 +55,19 @@ function serverUrlFromLocation(): string {
   }
 }
 
+// Previous animation state per player, used to detect landing transitions.
+const previousAnimationStates = new Map<
+  number,
+  | 'idle'
+  | 'walking'
+  | 'jumping'
+  | 'falling'
+  | 'landing'
+  | 'dead'
+  | 'sleeping'
+  | null
+>();
+
 function updateRenderPlayers(
   target: RenderPlayer[],
   sampled: readonly SampledPlayer[],
@@ -63,10 +77,14 @@ function updateRenderPlayers(
   for (let index = 0; index < sampled.length; index += 1) {
     const player = sampled[index];
     const existing = target[index];
+    const previousState = previousAnimationStates.get(player.playerId) ?? null;
+    const animationState = computeAnimationState(player, previousState);
+    previousAnimationStates.set(player.playerId, animationState);
     if (existing && existing.playerId === player.playerId) {
       existing.position = player.position;
       existing.velocity = player.velocity;
       existing.isLocal = player.playerId === localPlayerId;
+      existing.animationState = animationState;
       continue;
     }
     target[index] = {
@@ -75,6 +93,7 @@ function updateRenderPlayers(
       velocity: player.velocity,
       color: playerColor(player.playerId),
       isLocal: player.playerId === localPlayerId,
+      animationState,
     };
   }
 }
