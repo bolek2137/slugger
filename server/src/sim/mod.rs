@@ -358,20 +358,22 @@ impl Simulation {
         sequence: u64,
         current_tick: u64,
     ) -> Result<ShotResult, SimulationError> {
-        let nailgun = self
-            .nailguns
-            .get_mut(&player_id)
+        let player = self
+            .players
+            .get(&player_id)
             .ok_or(SimulationError::PlayerNotFound(player_id))?;
-
-        nailgun.can_fire(current_tick)?;
-
+        let origin = player.state.position;
         let aim = validate_aim(aim_direction)?;
-        let _ = aim;
-
-        nailgun.record_fire(current_tick);
-
         Ok(ShotResult {
             sequence,
+            shooter_id: player_id,
+            weapon_id: crate::game_contract::WeaponId::Railgun,
+            origin,
+            end: Vec3 {
+                x: origin.x + aim.x * 100.0,
+                y: origin.y + aim.y * 100.0,
+                z: origin.z + aim.z * 100.0,
+            },
             hit: false,
             target_id: None,
             server_tick: current_tick,
@@ -405,11 +407,19 @@ impl Simulation {
             .players
             .get(&player_id)
             .ok_or(SimulationError::PlayerNotFound(player_id))?;
-        self.projectiles
-            .spawn(player.state.position, aim, player_id, current_tick);
+        let origin = player.state.position;
+        self.projectiles.spawn(origin, aim, player_id, current_tick);
 
         Ok(ShotResult {
             sequence,
+            shooter_id: player_id,
+            weapon_id: crate::game_contract::WeaponId::Nailgun,
+            origin,
+            end: Vec3 {
+                x: origin.x + aim.x * 100.0,
+                y: origin.y + aim.y * 100.0,
+                z: origin.z + aim.z * 100.0,
+            },
             hit: false,
             target_id: None,
             server_tick: current_tick,
@@ -582,6 +592,10 @@ impl SimulationApi for Simulation {
         Simulation::new(config)
     }
 
+    fn config(&self) -> &SimulationConfig {
+        Simulation::config(self)
+    }
+
     fn add_player(&mut self, id: PlayerId) -> Result<(), SimulationError> {
         Simulation::add_player(self, id)
     }
@@ -604,6 +618,10 @@ impl SimulationApi for Simulation {
 
     fn player(&self, id: PlayerId) -> Option<&PlayerState> {
         Simulation::player(self, id)
+    }
+
+    fn player_mut(&mut self, id: PlayerId) -> Option<&mut PlayerState> {
+        Simulation::player_mut(self, id)
     }
 
     fn snapshot(&self) -> SimulationSnapshot {

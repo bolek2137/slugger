@@ -1,13 +1,16 @@
 //! Fixed-tick world owner. No transport types live here.
 
 use crate::game_contract::{
-    FixedStepAccumulator, InputCommand, PlayerId, SimulationApi, SimulationConfig, SimulationError,
-    Vec3, WeaponId,
+    FireCommand, FixedStepAccumulator, InputCommand, PlayerId, SimulationApi, SimulationConfig,
+    SimulationError, Vec3, WeaponId, WeaponState, DEFAULT_WEAPON_STATE,
 };
 use crate::network::combat::FireCommandDedup;
 use crate::protocol::{
-    PlayerSnapshotMessage, RespawnEventMessage, ServerMessage, WorldSnapshotMessage,
+    DamageEventMessage, DeathEventMessage, PlayerSnapshotMessage, RespawnEventMessage,
+    ServerMessage, ShotResultMessage, WorldSnapshotMessage,
 };
+use crate::sim::hitbox::compute_player_hitboxes;
+use crate::sim::railgun::{Railgun, RailgunError};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -87,6 +90,8 @@ struct World<S> {
     last_snapshot_tick: Option<u64>,
     fire_dedup: FireCommandDedup,
     wake_dedup: HashMap<PlayerId, u64>,
+    weapon_states: HashMap<PlayerId, WeaponState>,
+    railgun: Railgun,
 }
 
 impl<S: SimulationApi> World<S> {
@@ -99,6 +104,8 @@ impl<S: SimulationApi> World<S> {
             last_snapshot_tick: None,
             fire_dedup: FireCommandDedup::new(),
             wake_dedup: HashMap::new(),
+            weapon_states: HashMap::new(),
+            railgun: Railgun::with_defaults(),
         }
     }
 
@@ -113,6 +120,7 @@ impl<S: SimulationApi> World<S> {
                 self.next_player_id = self.next_player_id.saturating_add(1);
                 let result = self.simulation.add_player(player_id).map(|()| {
                     self.sessions.insert(player_id, ());
+                    self.weapon_states.insert(player_id, DEFAULT_WEAPON_STATE);
                     RegisterResponse {
                         player_id,
                         server_tick: self.simulation.tick(),
@@ -135,6 +143,7 @@ impl<S: SimulationApi> World<S> {
             }
             WorldCommand::Disconnect { player_id } => {
                 if self.sessions.remove(&player_id).is_some() {
+                    self.weapon_states.remove(&player_id);
                     match self.simulation.remove_player(player_id) {
                         Ok(()) => {
                             let message =
@@ -158,6 +167,11 @@ impl<S: SimulationApi> World<S> {
             } => {
                 let accepted = self.sessions.contains_key(&player_id);
                 if accepted {
+                    if let Some(state) = self.weapon_states.get_mut(&player_id) {
+                        state.selected = weapon_id;
+                        // Selecting a weapon clears in-progress railgun charge.
+                        state.railgun_charge_start_tick = None;
+                    }
                     debug!(
                         player_id = player_id.0,
                         ?weapon_id,
@@ -212,28 +226,160 @@ impl<S: SimulationApi> World<S> {
                 view_tick,
                 response,
             } => {
-                let accepted = self.sessions.contains_key(&player_id)
-                    && !self.fire_dedup.is_duplicate(player_id, sequence);
-                if accepted {
-                    self.fire_dedup.record(player_id, sequence);
-                    debug!(
-                        player_id = player_id.0,
-                        ?weapon_id,
-                        sequence,
-                        view_tick,
-                        aim = ?aim_direction,
-                        "fire command accepted"
-                    );
+                let tick = self.simulation.tick();
+                let session_exists = self.sessions.contains_key(&player_id);
+                let duplicate = self.fire_dedup.is_duplicate(player_id, sequence);
+                if !session_exists {
+                    let _ = response.send(Err(SimulationError::PlayerNotFound(player_id)));
+                    return;
                 }
-                let last = self.fire_dedup.last_sequence(player_id);
-                let _ = response.send(if accepted {
-                    Ok(())
-                } else {
-                    Err(SimulationError::StaleInput {
+                if duplicate {
+                    let last = self.fire_dedup.last_sequence(player_id);
+                    let _ = response.send(Err(SimulationError::StaleInput {
                         last,
                         received: sequence,
-                    })
-                });
+                    }));
+                    return;
+                }
+
+                // Mark sequence as seen before execution so replays are rejected.
+                self.fire_dedup.record(player_id, sequence);
+
+                let result = match weapon_id {
+                    WeaponId::Railgun => {
+                        let Some(weapon_state) = self.weapon_states.get_mut(&player_id) else {
+                            let _ = response.send(Err(SimulationError::PlayerNotFound(player_id)));
+                            return;
+                        };
+                        // Ensure selected weapon matches command.
+                        weapon_state.selected = WeaponId::Railgun;
+
+                        let Some(shooter) = self.simulation.player(player_id) else {
+                            let _ = response.send(Err(SimulationError::PlayerNotFound(player_id)));
+                            return;
+                        };
+                        let shooter_position = shooter.position;
+
+                        // Build targets from active players.
+                        let snapshot = self.simulation.snapshot();
+                        let mut other_players = Vec::new();
+                        for p in &snapshot.players {
+                            if p.id == player_id {
+                                continue;
+                            }
+                            if let Some(hitboxes) =
+                                compute_player_hitboxes(p, &self.simulation.config().hitbox)
+                            {
+                                other_players.push((p.id, hitboxes, p.health));
+                            }
+                        }
+
+                        let command = FireCommand {
+                            sequence,
+                            weapon_id,
+                            aim_direction,
+                            view_tick,
+                        };
+                        match self.railgun.fire(
+                            weapon_state,
+                            shooter_position,
+                            player_id,
+                            &other_players,
+                            &self.simulation.config().arena,
+                            &command,
+                            tick,
+                        ) {
+                            Ok(fire) => {
+                                let shot_msg = ServerMessage::ShotResult(ShotResultMessage {
+                                    sequence: fire.shot_result.sequence,
+                                    shooter_id: fire.shot_result.shooter_id.0,
+                                    weapon_id: fire.shot_result.weapon_id,
+                                    origin: fire.shot_result.origin,
+                                    end: fire.shot_result.end,
+                                    hit: fire.shot_result.hit,
+                                    target_id: fire.shot_result.target_id.map(|id| id.0),
+                                    server_tick: fire.shot_result.server_tick,
+                                });
+                                broadcast_event(broadcast_tx, &shot_msg);
+
+                                if let Some(damage) = fire.damage_event {
+                                    let damage_msg =
+                                        ServerMessage::DamageEvent(DamageEventMessage {
+                                            event_id: damage.event_id,
+                                            attacker_id: damage.attacker_id.0,
+                                            target_id: damage.target_id.0,
+                                            damage: damage.damage,
+                                            remaining_health: damage.remaining_health,
+                                            knockback: damage.knockback,
+                                            server_tick: damage.server_tick,
+                                            hit_location: damage.hit_location,
+                                        });
+                                    broadcast_event(broadcast_tx, &damage_msg);
+
+                                    // Apply authoritative damage.
+                                    if let Some(target) =
+                                        self.simulation.player_mut(damage.target_id)
+                                    {
+                                        if target.lifecycle
+                                            == crate::game_contract::LifecycleState::Active
+                                        {
+                                            target.health = damage.remaining_health;
+                                            if target.health <= 0 {
+                                                target.lifecycle =
+                                                    crate::game_contract::LifecycleState::Dead;
+                                                let death_msg =
+                                                    ServerMessage::DeathEvent(DeathEventMessage {
+                                                        player_id: damage.target_id.0,
+                                                        server_tick: tick,
+                                                    });
+                                                broadcast_event(broadcast_tx, &death_msg);
+                                            }
+                                        }
+                                    }
+                                }
+                                debug!(
+                                    player_id = player_id.0,
+                                    sequence, view_tick, "railgun fire accepted"
+                                );
+                                Ok(())
+                            }
+                            Err(err) => {
+                                // Return sequence errors as stale input; others rejected authoritatively.
+                                match err {
+                                    RailgunError::DuplicateFireCommand { last, received } => {
+                                        Err(SimulationError::StaleInput {
+                                            last: Some(last),
+                                            received,
+                                        })
+                                    }
+                                    RailgunError::RecoveryNotComplete
+                                    | RailgunError::ChargeNotComplete
+                                    | RailgunError::WeaponNotRailgun
+                                    | RailgunError::InvalidAimDirection => {
+                                        debug!(
+                                            player_id = player_id.0,
+                                            sequence,
+                                            ?err,
+                                            "railgun fire rejected"
+                                        );
+                                        Ok(())
+                                    }
+                                    RailgunError::PlayerNotFound(id) => {
+                                        Err(SimulationError::PlayerNotFound(id))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    WeaponId::Nailgun => {
+                        // Preserve existing behavior (network-side dedup/accept).
+                        // Nailgun projectile spawning remains simulation-owned.
+                        let _ = (aim_direction, tick);
+                        Ok(())
+                    }
+                };
+
+                let _ = response.send(result);
             }
         }
     }

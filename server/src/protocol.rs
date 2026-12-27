@@ -295,6 +295,10 @@ pub struct WakeCommandMessage {
 #[serde(rename_all = "camelCase")]
 pub struct ShotResultMessage {
     pub sequence: u64,
+    pub shooter_id: u64,
+    pub weapon_id: WeaponId,
+    pub origin: Vec3,
+    pub end: Vec3,
     pub hit: bool,
     pub target_id: Option<u64>,
     pub server_tick: u64,

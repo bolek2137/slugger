@@ -137,6 +137,7 @@ fn railgun_headshot_is_instant_death_regardless_of_health() {
     let mut weapon_state = slugger_server::game_contract::WeaponState {
         selected: WeaponId::Railgun,
         railgun_charge_start_tick: None,
+        railgun_recovery_end_tick: None,
     };
     railgun.start_charge(&mut weapon_state, 0);
 

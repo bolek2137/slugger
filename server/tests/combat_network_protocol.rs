@@ -86,14 +86,25 @@ fn rejects_non_finite_and_out_of_range_aim_directly() {
 fn serializes_server_combat_events() {
     let shot = ServerMessage::ShotResult(ShotResultMessage {
         sequence: 3,
+        shooter_id: 1,
+        weapon_id: slugger_server::game_contract::WeaponId::Railgun,
+        origin: Vec3::new(0.0, 1.0, 0.0),
+        end: Vec3::new(10.0, 1.0, 0.0),
         hit: true,
         target_id: Some(2),
         server_tick: 120,
     })
     .encode()
     .unwrap();
-    assert!(shot
-        .contains(r#""type":"shotResult","sequence":3,"hit":true,"targetId":2,"serverTick":120"#));
+    assert!(shot.contains(r#""type":"shotResult""#));
+    assert!(shot.contains(r#""sequence":3"#));
+    assert!(shot.contains(r#""shooterId":1"#));
+    assert!(shot.contains(r#""weaponId":"railgun""#));
+    assert!(shot.contains(r#""origin":{"x":0.0,"y":1.0,"z":0.0}"#));
+    assert!(shot.contains(r#""end":{"x":10.0,"y":1.0,"z":0.0}"#));
+    assert!(shot.contains(r#""hit":true"#));
+    assert!(shot.contains(r#""targetId":2"#));
+    assert!(shot.contains(r#""serverTick":120"#));
 
     let damage = ServerMessage::DamageEvent(DamageEventMessage {
         event_id: 1,
