@@ -23,8 +23,10 @@
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
-| 0.3.0 | ✅ Released to `origin/main` | 498d3a1 | main | Version bumped 0.2.0 → 0.3.0 via `scripts/release.sh --ship`; all 11 `check.sh` stages passed; client deployed to `https://blaze.pl/slugger/` via integrated release.sh deploy step (copies client/dist to slugger root, renders + reloads nginx); client/server version parity verified. |
-| 0.2.0 | ✅ Released to `origin/main` | 98d49e4 | main | Version bumped 0.1.0 → 0.2.0 via `scripts/release.sh --ship`; all 11 `check.sh` stages passed; client deployed to `https://blaze.pl/slugger/` (manual deploy, later automated in release.sh); client/server version parity verified. |
+| 0.7.0 | ✅ Released to `origin/main` | bb13b99 | main | Version bumped 0.6.0 → 0.7.0 via `scripts/release.sh --ship`; all 11 `check.sh` stages passed; server listen port moved to 10003 via `server/server.cfg` (not hardcoded); server binds to `0.0.0.0:10003` for remote client access; client `DEFAULT_SERVER_URL` changed to `ws://blaze.pl:10003` so remote browsers connect to the server (not their own localhost); client deployed to `https://blaze.pl/slugger/` via integrated release.sh deploy step; client/server version parity verified. Requires port `10003/TCP` open on firewall for remote clients. |
+| 0.6.0 | ✅ Released to `origin/main` | 421e0e5 | main | Version bumped 0.5.0 → 0.6.0 via `scripts/release.sh --ship`; all 11 `check.sh` stages passed; `release.sh` now restarts the authoritative server after deploy so config changes (e.g. listen port) take effect; client/server version parity verified. |
+| 0.5.0 | ✅ Released to `origin/main` | c526062 | main | Version bumped 0.4.0 → 0.5.0 via `scripts/release.sh --ship`; server binds to `0.0.0.0:10003` for remote client access; client deployed to `https://blaze.pl/slugger/`; client/server version parity verified. |
+| 0.4.0 | ✅ Released to `origin/main` | 964cb25 | main | Version bumped 0.3.0 → 0.4.0 via `scripts/release.sh --ship`; all 11 `check.sh` stages passed; client deployed to `https://blaze.pl/slugger/`; client/server version parity verified. |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
 

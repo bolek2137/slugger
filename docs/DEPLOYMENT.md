@@ -42,6 +42,18 @@ SLUGGER game server:
 Port 10001 is used by coturn for TURN fallback (TCP+UDP on `127.0.0.1` and
 `192.168.1.215`).
 
+The SLUGGER game server listens on `0.0.0.0:10003` (TCP) by default
+(configured in `server/server.cfg`). For remote clients to connect,
+port **10003/TCP** must be open on the host firewall. Per the host's port
+policy (see `HANDOVER.md`), only ports `443`, `10000`, and `10001` are
+currently allowed on the internet — port `10003` must be added before
+remote clients can reach the game server.
+
+The client's `DEFAULT_SERVER_URL` is `ws://blaze.pl:10003`, so browsers
+loading `https://blaze.pl/slugger/` connect to `blaze.pl:10003` for the
+authoritative WebSocket game server. Local development can override with
+`?server=ws://127.0.0.1:10003` in the page URL.
+
 ## Release path update
 
 Every client/server release (`scripts/release.sh --ship`) automatically:
