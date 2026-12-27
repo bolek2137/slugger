@@ -9,7 +9,14 @@
 | PROJECTILE-001 | ✅ Integrated | 6b4f92f | work/server-002-projectile |
 | PROJECTILE-HITBOX-001 | ✅ Integrated | e979014 | work/server-005-projectile-hitbox |
 | AUDIO-001 | ✅ Integrated | 146e8cc | work/client-003-audio |
-| PLAYTEST-001 | 🔄 Running | — | work/test-003-playtest |
+| MOVEMENT-001 | ✅ Integrated | f777315 | work/server-003-movement |
+| NETWORK-003 | ✅ Integrated | b6467db | work/network-003-movement |
+| CAMERA-001 | ✅ Integrated | 5d402d0 | work/client-004-camera |
+| VISUAL-001 | ✅ Integrated | fdf32bc | work/client-005-visual |
+| BALANCE-001 | ✅ Integrated | 5cea578 | work/server-004-balance |
+| FIX-006 | ✅ Integrated | 882f774 | work/fix-006-player-snapshot-hud |
+| PERF-001 | ✅ Integrated | ab834b3 | work/test-004-perf |
+| PLAYTEST-001 | ✅ Integrated | 559d713 | work/test-003-playtest |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
 
@@ -46,3 +53,74 @@
 - **Dependencies:** CHARACTER-001 ✅, PROJECTILE-001 ✅, NETWORK-002 ✅, CLIENT-002 ✅ — all complete.
 - **Checks:** `npm --prefix client run test` passes, `cargo test` passes, `./scripts/check.sh` 11/11 PASS.
 - **Key changes:** `playHeadshotSound()` added to combat audio; Web Audio API synthesis (oscillator + noise burst, no external assets); `DamageEvent.hit_location = Head` triggers bone-crunch sound; purely cosmetic; server decides all outcomes.
+
+### MOVEMENT-001 — Server Movement Redesign (Walking and Jumping)
+
+- **Status:** ✅ Integrated into `main` at commit `f777315` (merge via `work/phase-1-integration` e8833a0).
+- **Task spec:** `docs/tasks/MOVEMENT-001.md`
+- **Worktree:** `/home/aiagent/slugger-movement` (branch `work/server-003-movement`, base `63389dd`)
+- **Dependencies:** SIMULATION-001 (complete).
+- **Checks:** Included in `main`'s green `./scripts/check.sh` run (server fmt/clippy/test/release-build, client build/test, version parity all PASS).
+- **Key changes:** Replaced bouncing movement with conventional WASD ground walking + SPACE jumping (one jump per press, only when grounded); `PlayerState` tracks `grounded`/`jump_ready` server-authoritatively; floor contact stops without bounce; ceiling kills upward velocity; walls reflect with restitution; ground friction brings player to a complete stop; air control scales airborne steering; jump velocity derived from ballistic formula for 20× character height (36 m apex); 120 Hz fixed timestep.
+
+### NETWORK-003 — Movement Input Serialization and Grounded Sync
+
+- **Status:** ✅ Integrated into `main` at commit `b6467db` (branch `work/network-003-movement`).
+- **Task spec:** `docs/tasks/NETWORK-003.md`
+- **Worktree:** `/home/aiagent/slugger-network-003` (branch `work/network-003-movement`, base `63389dd`)
+- **Dependencies:** NETWORK-002, MOVEMENT-001 (complete).
+- **Checks:** Included in `main`'s green `./scripts/check.sh` run.
+- **Key changes:** Deserialize jump flag from client movement input; sync grounded state in snapshots; `InputCommand` carries a discrete `jump` boolean; network jump protocol tests.
+
+### CAMERA-001 — Client Camera and Controls for Walking/Jumping
+
+- **Status:** ✅ Integrated into `main` at commit `5d402d0` (branch `work/client-004-camera`).
+- **Task spec:** `docs/tasks/CAMERA-001.md`
+- **Worktree:** `/home/aiagent/slugger-camera` (branch `work/client-004-camera`, base `4e6a098`)
+- **Dependencies:** MOVEMENT-001, CLIENT-002 (complete).
+- **Checks:** Included in `main`'s green `./scripts/check.sh` run (client fmt/lint/test/build, version parity PASS).
+- **Key changes:** SPACE → jump when active/grounded, wake when sleeping (wake input consumed so it does not immediately jump after respawn); left mouse button → fire selected weapon; third-person camera follows character through 36 m jump apex/descent without clipping; camera clamped to taller arena bounds; mouse-look aim preserved.
+
+### VISUAL-001 — Character Animation and Rendering for Walking/Jumping
+
+- **Status:** ✅ Integrated into `main` at commit `fdf32bc` (branch `work/client-005-visual`).
+- **Task spec:** `docs/tasks/VISUAL-001.md`
+- **Worktree:** `/home/aiagent/slugger-visual` (branch `work/client-005-visual`, base `4e6a098`)
+- **Dependencies:** MOVEMENT-001, CAMERA-001, CHARACTER-001 (complete).
+- **Checks:** Included in `main`'s green `./scripts/check.sh` run (client fmt/lint/test/build, version parity PASS).
+- **Key changes:** Character animation states (idle, walking, jumping, falling, landing, death, sleeping) derived from sampled velocity/lifecycle; character orientation follows movement; sleeping players visually distinct; railgun/headshot hit feedback; health above 100 HP displayed; crosshair feedback; arena rendered at taller height; WebGL2 + regl, no per-frame allocation.
+
+### BALANCE-001 — Gameplay Configuration and Combat Balancing
+
+- **Status:** ✅ Integrated into `main` at commit `5cea578` (branch `work/server-004-balance`).
+- **Task spec:** `docs/tasks/BALANCE-001.md`
+- **Worktree:** `/home/aiagent/slugger-balance` (branch `work/server-004-balance`, base `4e6a098`)
+- **Dependencies:** MOVEMENT-001 (complete).
+- **Checks:** `cargo test` PASS, `cargo clippy ... -D warnings` PASS, `cargo fmt --check` PASS, `cargo build --release` PASS, `./scripts/check.sh` PASS.
+- **Key changes:** All movement/combat tuning values centralized in `server/src/sim/constants.rs` with documented rationale; jump velocity derived from `v0 = sqrt(2 × g × H)` ballistic formula; definitive damage values unchanged (railgun 100/instant headshot kill, nailgun 5/30, spawn/respawn 100 HP, pickup +1 HP no cap); `docs/GAME_RULES.md` updated; balance unit/integration tests (`tests/balance_constants.rs`).
+
+### FIX-006 — Send Authoritative Player HUD Fields in Snapshots
+
+- **Status:** ✅ Integrated into `main` at commit `882f774` (branch `work/fix-006-player-snapshot-hud`, merge `5781ff0`).
+- **Task spec:** `docs/tasks/FIX-006.md`
+- **Worktree:** `/home/aiagent/slugger-hudfix` (branch `work/fix-006-player-snapshot-hud`, base `4e6a098`)
+- **Dependencies:** COMBAT-001, CHARACTER-001 (complete).
+- **Checks:** Included in `main`'s green `./scripts/check.sh` run.
+- **Key changes:** Authoritative player HUD fields (health, weapon, lifecycle) sent in snapshots so the client can render HUD/crosshair from server truth rather than client prediction.
+
+### PERF-001 — Release Automation
+
+- **Status:** ✅ Integrated into `main` at commit `ab834b3` (branch `work/test-004-perf`).
+- **Task spec:** `docs/tasks/PERF-001.md`
+- **Worktree:** `/home/aiagent/slugger-perf` (branch `work/test-004-perf`)
+- **Checks:** `ci` release script added; included in `main`'s green `./scripts/check.sh` run.
+- **Key changes:** Added `scripts/release.sh` for version bump and push automation.
+
+### PLAYTEST-001 — Playtest Scenarios and Measurement for Phase 3
+
+- **Status:** ✅ Integrated into `main` at commit `559d713` (branch `work/test-003-playtest`).
+- **Task spec:** `docs/tasks/PLAYTEST-001.md`
+- **Worktree:** `/home/aiagent/slugger-playtest` (branch `work/test-003-playtest`, base `4e6a098`)
+- **Dependencies:** MOVEMENT-001, CAMERA-001, NETWORK-003, BALANCE-001, VISUAL-001 (all complete).
+- **Checks:** Included in `main`'s green `./scripts/check.sh` run; playtest harness `scripts/playtest.py` added (local/manual, not a CI gate).
+- **Key changes:** Two-real-browser playtest harness measuring movement and combat metrics (walking speed, jump apex, hit rates, lifespan, tick overruns); `scripts/playtest_test.py` unit tests; `docs/TESTING.md` playtest procedures; results written to `playtest_results.json`.
