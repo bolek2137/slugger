@@ -23,8 +23,8 @@ This document is the gameplay contract. Implementations and tests must follow it
 
 ## Health and death
 
-- Maximum health: 100 HP.
-- Railgun hit: exactly 100 damage.
+- Normal spawn/respawn health: exactly 100 HP.
+- Health pickups restore exactly 1 HP; health accumulates without an artificial maximum cap.
 - Death occurs when health reaches zero or below.
 - On death, player automatically respawns at a randomly selected valid spawn point.
 - Respawn health: 100 HP.
@@ -33,10 +33,20 @@ This document is the gameplay contract. Implementations and tests must follow it
 ## Health pickups
 
 - Restore exactly 1 HP.
-- Health cannot exceed 100.
+- Health accumulates without an artificial maximum cap.
 - Spawn relatively rarely at random valid positions.
 - Spawn/despawn and pickup collection are server-authoritative.
 - Spawn interval/count and pickup lifetime are tuning values to be selected and documented centrally.
+
+## Players and hitboxes
+
+- Player collision uses separate head and body server-authoritative hitboxes.
+- Head hitbox: sphere, radius 0.30 m, centred at feet Y + 1.45 m.
+- Body hitbox: sphere, radius 0.75 m, centred at feet Y + 0.90 m.
+- Head hitbox is strictly above the torso and smaller than the body hitbox.
+- Hitboxes are computed from the authoritative player position; they follow player movement including walking, jumping, and airborne states.
+- Sleeping and dead players have no active hitboxes and cannot be hit.
+- The client never decides authoritative hitbox positions or dimensions; these are computed server-authoritatively.
 
 ## Railgun
 
@@ -45,11 +55,11 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Left mouse button is the fire control.
 - The shot is an instantaneous hitscan beam, not a physical slug.
 - Server validates charge completion and firing eligibility.
-- Server performs the hit test.
-- Damage: 100 HP.
+- Server performs the hit test using server-authoritative head/body hitboxes.
+- Damage: 100 HP (instant death at full health).
 - Confirmed hit causes a small trajectory-changing knockback/disruption.
 - Arena walls block the beam.
-- First valid collision along the beam wins.
+- First valid collision along the beam wins. Head takes priority over body when both overlap.
 - Client may draw an immediate cosmetic beam, but confirmed hit feedback comes from the server.
 - Exact charge input semantics (hold-to-charge/auto-fire versus release-to-fire) must be settled in the task implementation and then updated here before implementation is considered complete. Do not silently assume it.
 
@@ -57,10 +67,11 @@ This document is the gameplay contract. Implementations and tests must follow it
 
 - Selected with key `2`.
 - Fires 4 projectiles per second.
-- Projectiles are simulated and collision-tested by the server.
-- Hit damage is not yet specified; mark as an open gameplay decision rather than inventing a value.
+- Projectiles are simulated and collision-tested by the server using swept collision (segment-vs-hitbox) to prevent tunneling.
+- Hit damage: 5 HP (body), 30 HP (headshot).
+- Hit location is determined by which hitbox (head or body) the projectile's swept segment intersects first.
 - Nailgun hits do not change target trajectory.
-- Projectile speed, lifetime and range are tuning values requiring specification.
+- Projectile speed: 30 m/s, lifetime: 2 s, max range: 60 m, collision radius: 0.15 m.
 
 ## Controls
 
