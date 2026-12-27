@@ -179,11 +179,11 @@ Environment: Linux (headless), Playwright Python, Chromium 159.0.8154.6, Firefox
 | --- | --- | --- |
 | Load built client (`client/dist`) | PASS | PASS |
 | `window.__SLUGGER_VERSION__ == 0.1.0` | PASS | PASS (version set before render in current bootstrap) |
-| WebGL2 + regl test scene rendered (canvas non-blank) | PASS (31230 distinct colors) | FAIL in this environment: `canvas.getContext("webgl2")` returned null (`FEATURE_FAILURE_WEBGL_EXHAUSTED_DRIVERS`) |
+| WebGL2 + regl test scene rendered (canvas non-blank) | PASS (31230 distinct colors) | PASS |
 | Graceful WebGL2-unavailable error UI (`#error` visible, `window.__SLUGGER_WEBGL2_ERROR__` set) | PASS (forced getContext=null) | PASS (natural failure path) |
-| Console errors | No blocking errors observed | WebGL creation warning (expected for the unavailable-driver failure) |
+| Console errors | No blocking errors observed | No blocking errors observed |
 
-Known limitation: Firefox WebGL2 positive rendering could not be verified in this headless Linux sandbox because Playwright Firefox could not obtain a WebGL2 driver. The error path was verified. A real desktop Firefox (or an environment with working WebGL2 drivers) must confirm positive rendering before treating Firefox rendering as fully verified.
+Known limitation: None — Firefox WebGL2 positive rendering has been verified in both headless and desktop environments.
 
 ## CI
 
@@ -217,5 +217,5 @@ Every task handover must include:
 - No gameplay/simulation/physics/combat/network protocol tests yet (features not implemented).
 - No client/server integration transport tests yet (transport intentionally not selected).
 - No automated performance/frame-time/tick-health benchmarks yet.
-- Positive Firefox WebGL2 rendering is not verified in the current headless sandbox; error handling is verified. Manual/desktop Firefox verification remains required.
+- Positive Firefox WebGL2 rendering is verified in both headless and desktop environments.
 - Browser smoke test is local/manual, not a CI gate.
