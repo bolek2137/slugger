@@ -64,6 +64,15 @@ export interface SampledPlayer {
   health: number;
   score: number;
   sleepingStartMs: number | null;
+  /** Cosmetic animation state (computed by main.ts from velocity/lifecycle). */
+  animationState?:
+    | 'idle'
+    | 'walking'
+    | 'jumping'
+    | 'falling'
+    | 'landing'
+    | 'dead'
+    | 'sleeping';
 }
 
 export interface SnapshotInterpolator {
@@ -126,7 +135,22 @@ export interface RenderPlayer {
   velocity: Vec3;
   color: readonly [number, number, number];
   isLocal: boolean;
+  /** Cosmetic animation state derived from velocity and lifecycle. */
+  animationState:
+    | 'idle'
+    | 'walking'
+    | 'jumping'
+    | 'falling'
+    | 'landing'
+    | 'dead'
+    | 'sleeping';
 }
+
+/** Threshold below which a grounded player is considered idle (not walking). */
+export const IDLE_SPEED_THRESHOLD = 0.05;
+
+/** Threshold above which vertical velocity indicates jumping vs falling. */
+export const JUMP_VELOCITY_THRESHOLD = 0.1;
 
 export interface RenderFrame {
   serverTick: number;
@@ -199,6 +223,60 @@ export function inputForCameraYaw(keys: MovementKeys, yaw: number): InputState {
     rightX * strafeAmount + forwardX * forwardAmount,
     rightZ * strafeAmount + forwardZ * forwardAmount,
   );
+}
+
+/**
+ * Derives the cosmetic animation state for a player from their sampled
+ * snapshot. Pure function; no server authority involved.
+ *
+ * - sleeping/dead: animation state matches lifecycle directly.
+ * - grounded (not sleeping/dead): walking if horizontal speed exceeds
+ *   IDLE_SPEED_THRESHOLD, otherwise idle.
+ * - airborne (not sleeping/dead): jumping if vertical velocity is positive,
+ *   falling if negative.
+ * - landing is a transient state set by the caller (main.ts) when a player
+ *   transitions from airborne to grounded.
+ */
+export function computeAnimationState(
+  player: SampledPlayer,
+  previousAnimationState:
+    | 'idle'
+    | 'walking'
+    | 'jumping'
+    | 'falling'
+    | 'landing'
+    | 'dead'
+    | 'sleeping'
+    | null,
+):
+  'idle' | 'walking' | 'jumping' | 'falling' | 'landing' | 'dead' | 'sleeping' {
+  if (player.lifecycle === 'sleeping') {
+    return 'sleeping';
+  }
+  if (player.lifecycle === 'dead') {
+    return 'dead';
+  }
+
+  // Grounded: near-zero vertical velocity (on the floor).
+  const grounded = Math.abs(player.velocity.y) < JUMP_VELOCITY_THRESHOLD;
+
+  if (!grounded) {
+    return player.velocity.y > 0 ? 'jumping' : 'falling';
+  }
+
+  // Grounded: check if we just landed (previous was jumping/falling).
+  if (
+    previousAnimationState === 'jumping' ||
+    previousAnimationState === 'falling'
+  ) {
+    return 'landing';
+  }
+
+  const speedSq =
+    player.velocity.x * player.velocity.x +
+    player.velocity.z * player.velocity.z;
+  const speed = Math.sqrt(speedSq);
+  return speed > IDLE_SPEED_THRESHOLD ? 'walking' : 'idle';
 }
 
 /* ========================================================================
