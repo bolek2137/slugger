@@ -17,7 +17,7 @@
 | FIX-006 | ✅ Integrated | 882f774 | work/fix-006-player-snapshot-hud |
 | PERF-001 | ✅ Integrated | ab834b3 | work/test-004-perf |
 | PLAYTEST-001 | ✅ Integrated | 559d713 | work/test-003-playtest |
-| INPUT-001 | ✅ Integrated | — | work/input-001-controls |
+| INPUT-001 | ✅ Integrated | 56d266f | work/input-001-controls (merged to main) |
 
 ## Release
 
