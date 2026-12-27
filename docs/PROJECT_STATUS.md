@@ -52,8 +52,8 @@ This is the authoritative execution ledger for SLUGGER. The Lead maintains it fr
 | WEAPON-002 | ✅ Integrated | 25a2267 | work/weapon-002-nailgun |
 | NETWORK-002 | ✅ Integrated | ad5e20f | work/network-002-combat |
 | CLIENT-002 | ✅ Integrated | 240b568 | work/client-002-combat-ui |
-| CHARACTER-001 | ⚠️ Blocked | — | work/renderer-002-character |
-| PROJECTILE-001 | ⚠️ Blocked | — | work/server-002-projectile |
+| CHARACTER-001 | 🔄 Retry attempt 3 (running) | — | work/renderer-002-character |
+| PROJECTILE-001 | ⚠️ HTTP 429 attempt 3 — retrying in 15s | — | work/server-002-projectile |
 | AUDIO-001 | ⏳ Waiting | — | work/client-003-audio |
 
 ### CHARACTER-001 — Humanoid Character Model with Head/Body Hitboxes
@@ -100,7 +100,7 @@ Phase 3 task specs created:
 | NETWORK-003 | ✅ Integrated | b6467db | work/network-003-movement |
 | BALANCE-001 | ✅ Integrated | 9a3a12c | work/server-004-balance |
 | VISUAL-001 | ✅ Integrated | fdf32bc | work/client-005-visual |
-| PLAYTEST-001 | ⚠️ Blocked | — | work/test-003-playtest |
+| PLAYTEST-001 | 🔄 Running (retry 1) | — | work/test-003-playtest |
 | PERF-001 | ✅ Integrated | 5ce1117 | work/test-004-perf |
 
 ### MOVEMENT-001 — Server Movement Redesign: Walking and Jumping
