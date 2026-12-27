@@ -78,6 +78,11 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Crosshair changes on server-confirmed hit.
 - Railgun shot and confirmed hit sounds.
 - Confirmed hit sound: short, distinctive cracking sound.
+- Confirmed headshot hit: cosmetic bone-crunch sound on the client, synthesised
+  from Web Audio API oscillators and noise (no external assets). The sound plays
+  only when the server confirms a headshot via `DamageEvent.hitLocation =
+  'head'`; it never plays on body hits or on client-side prediction. Sound is
+  purely cosmetic — the server decides all authoritative outcomes.
 - No elaborate weapon model or animation required.
 
 ## Open decisions

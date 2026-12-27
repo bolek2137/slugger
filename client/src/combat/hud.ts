@@ -72,6 +72,13 @@ export function createCombatHUD(
       } else {
         audio.playDamageTaken();
       }
+
+      // Server-confirmed headshot: cosmetic bone-crunch feedback. Plays on any
+      // authoritative headshot (railgun kill or nailgun wound), never on body
+      // hits and never on client-side prediction.
+      if (event.hitLocation === 'head') {
+        audio.playHeadshotSound();
+      }
     },
 
     onShotResult(event: ShotResult): void {

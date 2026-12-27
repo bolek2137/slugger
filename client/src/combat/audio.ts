@@ -127,6 +127,8 @@ export interface CombatAudio {
   playRespawn(): void;
   /** Health pickup collected. */
   playPickup(): void;
+  /** Server-confirmed headshot: bone-crunch feedback (cosmetic only). */
+  playHeadshotSound(): void;
   /** Release the AudioContext. */
   destroy(): void;
 }
@@ -216,6 +218,17 @@ export function createCombatAudio(): CombatAudio {
       // Bright high chime.
       playTone(c, 1047, 'sine', 0.2, 0.18, now);
       playTone(c, 1319, 'sine', 0.2, 0.14, now + 0.08);
+    },
+
+    playHeadshotSound(): void {
+      if (destroyed) return;
+      const c = context();
+      const now = c.currentTime;
+      // Bone-crunch: a low, rapidly descending sweep (the "crunch") layered
+      // with a short noise burst for texture. Low pitch and moderate volume so
+      // it is impactful but not painful.
+      playSweep(c, 220, 55, 0.3, 'sawtooth', 0.18, now);
+      playNoiseBurst(c, 0.1, 0.12, now);
     },
 
     destroy(): void {
