@@ -20,7 +20,7 @@
 | INPUT-001 | ✅ Integrated | 56d266f | work/input-001-controls (merged to main) |
 | RAILGUN-FEEDBACK-001 | ✅ Integrated | 908c735 | work/railgun-feedback-001 |
 | FIX-009 | ✅ Integrated | 5c72681 | work/fix-009-railgun-beam-recovery |
-| FIX-010 | ✅ Implemented | (pending integration) | work/fix-010-railgun-beam-audio |
+| FIX-010 | ✅ Integrated | 5293321 | work/fix-010-railgun-beam-audio |
 
 ## Release
 
@@ -167,7 +167,7 @@
 
 ### FIX-010 — Visible Railgun Beam and Confirmed-Shot Audio Sync
 
-- **Status:** ✅ Implemented on `work/fix-010-railgun-beam-audio`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `5293321` (branch commit `b7d0809`).
 - **Task spec:** `docs/tasks/FIX-010.md`
 - **Worktree:** `/home/aiagent/slugger-beamfix` (branch `work/fix-010-railgun-beam-audio`, base `031d524`)
 - **Goal:** Render the authoritative beam reliably in WebGL and play the discharge sound from the same confirmed `shotResult` event.
