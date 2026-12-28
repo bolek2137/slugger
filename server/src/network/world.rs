@@ -6,8 +6,8 @@ use crate::game_contract::{
 };
 use crate::network::combat::FireCommandDedup;
 use crate::protocol::{
-    DamageEventMessage, DeathEventMessage, PlayerSnapshotMessage, RespawnEventMessage,
-    ServerMessage, ShotResultMessage, WorldSnapshotMessage,
+    DamageEventMessage, DeathEventMessage, PlayerSnapshotMessage, ProjectileSpawnMessage,
+    RespawnEventMessage, ServerMessage, ShotResultMessage, WorldSnapshotMessage,
 };
 use crate::sim::hitbox::compute_player_hitboxes;
 use crate::sim::railgun::{Railgun, RailgunError};
@@ -390,15 +390,70 @@ impl<S: SimulationApi> World<S> {
                         }
                     }
                     WeaponId::Nailgun => {
-                        // Preserve existing behavior (network-side dedup/accept).
-                        // Nailgun projectile spawning remains simulation-owned.
-                        let _ = (aim_direction, tick);
-                        Ok(())
+                        let result =
+                            self.simulation
+                                .fire_nailgun(player_id, aim_direction, sequence, tick);
+                        if let Ok(shot) = &result {
+                            let shot_msg = ServerMessage::ShotResult(ShotResultMessage {
+                                sequence: shot.sequence,
+                                shooter_id: shot.shooter_id.0,
+                                weapon_id: shot.weapon_id,
+                                origin: shot.origin,
+                                end: shot.end,
+                                hit: shot.hit,
+                                target_id: shot.target_id.map(|id| id.0),
+                                server_tick: shot.server_tick,
+                            });
+                            broadcast_event(broadcast_tx, &shot_msg);
+                            self.drain_combat_events(broadcast_tx);
+                        }
+                        result.map(|_| ())
                     }
                 };
 
                 let _ = response.send(result);
             }
+        }
+    }
+
+    fn drain_combat_events(&mut self, broadcast_tx: &broadcast::Sender<BroadcastMessage>) {
+        for spawn in self.simulation.take_projectile_spawns() {
+            let message = ServerMessage::ProjectileSpawn(ProjectileSpawnMessage {
+                projectile_id: spawn.projectile_id,
+                owner_id: spawn.owner_id.0,
+                position: spawn.position.into(),
+                velocity: spawn.velocity.into(),
+                weapon_id: spawn.weapon_id,
+                server_tick: self.simulation.tick(),
+            });
+            broadcast_event(broadcast_tx, &message);
+        }
+        for event in self.simulation.take_damage_events() {
+            let message = ServerMessage::DamageEvent(DamageEventMessage {
+                event_id: event.event_id,
+                attacker_id: event.attacker_id.0,
+                target_id: event.target_id.0,
+                damage: event.damage,
+                remaining_health: event.remaining_health,
+                knockback: event.knockback,
+                server_tick: event.server_tick,
+                hit_location: event.hit_location,
+            });
+            broadcast_event(broadcast_tx, &message);
+        }
+        for event in self.simulation.take_death_events() {
+            let message = ServerMessage::DeathEvent(DeathEventMessage {
+                player_id: event.player_id.0,
+                server_tick: event.server_tick,
+            });
+            broadcast_event(broadcast_tx, &message);
+        }
+        for event in self.simulation.take_respawn_events() {
+            let message = ServerMessage::RespawnEvent(RespawnEventMessage {
+                player_id: event.player_id.0,
+                server_tick: event.server_tick,
+            });
+            broadcast_event(broadcast_tx, &message);
         }
     }
 
@@ -475,6 +530,7 @@ pub(crate) async fn run<S>(
                     world.simulation.step();
                     shared_tick.store(world.simulation.tick(), Ordering::Relaxed);
                 }
+                world.drain_combat_events(&broadcast_tx);
                 // Keep railgun charging whenever ready (not in recovery, no charge in progress).
                 let tick = world.simulation.tick();
                 for state in world.weapon_states.values_mut() {

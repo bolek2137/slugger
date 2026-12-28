@@ -9,6 +9,7 @@ import type {
   DamageEvent,
   DeathEvent,
   PickupEvent,
+  ProjectileSpawnEvent,
   RespawnEvent,
   ShotResult,
 } from '../game/contract';
@@ -65,6 +66,17 @@ describe('combat event decoding', () => {
         type: 'pickupEvent',
         pickupId: 3,
         collectedBy: 1,
+        serverTick: 5,
+      }),
+    ).toBe(true);
+    expect(
+      isServerCombatEvent({
+        type: 'projectileSpawn',
+        projectileId: 1,
+        ownerId: 1,
+        position: { x: 0, y: 1, z: 0 },
+        velocity: { x: 0, y: 0, z: -30 },
+        weaponId: 'nailgun',
         serverTick: 5,
       }),
     ).toBe(true);
@@ -166,12 +178,14 @@ describe('combat network', () => {
     const onDeathEvent = vi.fn();
     const onRespawnEvent = vi.fn();
     const onPickupEvent = vi.fn();
+    const onProjectileSpawn = vi.fn();
 
     network.onShotResult(onShotResult);
     network.onDamageEvent(onDamageEvent);
     network.onDeathEvent(onDeathEvent);
     network.onRespawnEvent(onRespawnEvent);
     network.onPickupEvent(onPickupEvent);
+    network.onProjectileSpawn(onProjectileSpawn);
 
     const shotResult: ShotResult = {
       type: 'shotResult',
@@ -211,18 +225,29 @@ describe('combat network', () => {
       collectedBy: 1,
       serverTick: 14,
     };
+    const projectileSpawn: ProjectileSpawnEvent = {
+      type: 'projectileSpawn',
+      projectileId: 1,
+      ownerId: 1,
+      position: { x: 0, y: 1, z: 0 },
+      velocity: { x: 0, y: 0, z: -30 },
+      weaponId: 'nailgun',
+      serverTick: 15,
+    };
 
     network.socketCallbacks.onShotResult(shotResult);
     network.socketCallbacks.onDamageEvent(damageEvent);
     network.socketCallbacks.onDeathEvent(deathEvent);
     network.socketCallbacks.onRespawnEvent(respawnEvent);
     network.socketCallbacks.onPickupEvent(pickupEvent);
+    network.socketCallbacks.onProjectileSpawn(projectileSpawn);
 
     expect(onShotResult).toHaveBeenCalledWith(shotResult);
     expect(onDamageEvent).toHaveBeenCalledWith(damageEvent);
     expect(onDeathEvent).toHaveBeenCalledWith(deathEvent);
     expect(onRespawnEvent).toHaveBeenCalledWith(respawnEvent);
     expect(onPickupEvent).toHaveBeenCalledWith(pickupEvent);
+    expect(onProjectileSpawn).toHaveBeenCalledWith(projectileSpawn);
 
     network.destroy();
   });

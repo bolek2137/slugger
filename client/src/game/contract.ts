@@ -370,6 +370,17 @@ export interface ProjectileState {
   weaponId: WeaponId;
 }
 
+/** Server → client: a projectile was spawned by a player. */
+export interface ProjectileSpawnEvent {
+  type: 'projectileSpawn';
+  projectileId: number;
+  ownerId: number;
+  position: Vec3;
+  velocity: Vec3;
+  weaponId: WeaponId;
+  serverTick: number;
+}
+
 /** Server → client: health pickup snapshot entry. */
 export interface HealthPickupState {
   pickupId: number;
@@ -434,4 +445,5 @@ export type ServerCombatEvent =
   | DeathEvent
   | SleepingEvent
   | RespawnEvent
-  | PickupEvent;
+  | PickupEvent
+  | ProjectileSpawnEvent;

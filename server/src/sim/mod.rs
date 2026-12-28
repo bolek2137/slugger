@@ -47,8 +47,8 @@ use std::collections::BTreeMap;
 
 use crate::game_contract::{
     DamageEvent, DeathEvent, InputCommand, InputState, LifecycleState, PickupEvent, PlayerId,
-    PlayerState, RespawnEvent, ShotResult, SimulationConfig, SimulationError, SimulationSnapshot,
-    Vec3,
+    PlayerState, ProjectileState, RespawnEvent, ShotResult, SimulationConfig, SimulationError,
+    SimulationSnapshot, Vec3,
 };
 pub use crate::game_contract::{FixedStepAccumulator, SimulationApi, StepAdvance};
 pub use crate::sim::nailgun::{fire_interval_ticks, validate_aim, Nailgun, NailgunError};
@@ -76,6 +76,9 @@ pub struct Simulation {
     projectiles: ProjectileSystem,
     nailgun_fire_interval_ticks: u64,
     pending_damage_events: Vec<DamageEvent>,
+    pending_death_events: Vec<DeathEvent>,
+    pending_respawn_events: Vec<RespawnEvent>,
+    pending_projectile_spawns: Vec<ProjectileState>,
     next_damage_event_id: u64,
 }
 
@@ -103,6 +106,9 @@ impl Simulation {
             projectiles: ProjectileSystem::new(ProjectileConfig::default()),
             nailgun_fire_interval_ticks,
             pending_damage_events: Vec::new(),
+            pending_death_events: Vec::new(),
+            pending_respawn_events: Vec::new(),
+            pending_projectile_spawns: Vec::new(),
             next_damage_event_id: 1,
         }
     }
@@ -232,7 +238,8 @@ impl Simulation {
 
         // Players who died this tick transition to Sleeping. Sleeping players
         // whose maximum sleeping duration has elapsed auto-respawn.
-        self.process_lifecycle(self.tick);
+        let respawn_events = self.process_lifecycle(self.tick);
+        self.pending_respawn_events.extend(respawn_events);
 
         // Health pickup spawning, collection and despawn.
         self.update_pickups(self.tick);
@@ -248,8 +255,8 @@ impl Simulation {
             current_tick,
             timestep,
         );
-        self.pending_damage_events.clear();
         for hit in hits {
+            let mut death_event = None;
             if let Some(record) = self.players.get_mut(&hit.target_id) {
                 record.state.health = record.state.health.saturating_sub(hit.damage).max(0);
                 self.pending_damage_events.push(DamageEvent {
@@ -263,12 +270,22 @@ impl Simulation {
                     hit_location: hit.hit_location,
                 });
                 self.next_damage_event_id = self.next_damage_event_id.saturating_add(1);
-                // Award kill point to the attacker if the target died
                 if record.state.health <= 0 {
+                    if record.state.lifecycle != LifecycleState::Dead {
+                        lifecycle::mark_dead(&mut record.state);
+                        death_event = Some(DeathEvent {
+                            player_id: hit.target_id,
+                            server_tick: current_tick,
+                        });
+                    }
+                    // Award kill point to the attacker if the target died.
                     if let Some(attacker) = self.players.get_mut(&hit.attacker_id) {
                         attacker.state.score += 1;
                     }
                 }
+            }
+            if let Some(event) = death_event {
+                self.pending_death_events.push(event);
             }
         }
     }
@@ -408,7 +425,20 @@ impl Simulation {
             .get(&player_id)
             .ok_or(SimulationError::PlayerNotFound(player_id))?;
         let origin = player.state.position;
-        self.projectiles.spawn(origin, aim, player_id, current_tick);
+        let projectile_id = self.projectiles.spawn(origin, aim, player_id, current_tick);
+        let velocity = self
+            .projectiles
+            .projectiles()
+            .last()
+            .map(|projectile| projectile.velocity)
+            .unwrap_or(Vec3::ZERO);
+        self.pending_projectile_spawns.push(ProjectileState {
+            projectile_id,
+            owner_id: player_id,
+            position: origin,
+            velocity,
+            weapon_id: crate::game_contract::WeaponId::Nailgun,
+        });
 
         Ok(ShotResult {
             sequence,
@@ -430,6 +460,21 @@ impl Simulation {
     /// most recent [`step`].
     pub fn take_damage_events(&mut self) -> Vec<DamageEvent> {
         std::mem::take(&mut self.pending_damage_events)
+    }
+
+    /// Drains projectile spawn events produced by nailgun fire.
+    pub fn take_projectile_spawns(&mut self) -> Vec<ProjectileState> {
+        std::mem::take(&mut self.pending_projectile_spawns)
+    }
+
+    /// Drains death events produced by combat damage.
+    pub fn take_death_events(&mut self) -> Vec<DeathEvent> {
+        std::mem::take(&mut self.pending_death_events)
+    }
+
+    /// Drains respawn events produced by the lifecycle step.
+    pub fn take_respawn_events(&mut self) -> Vec<RespawnEvent> {
+        std::mem::take(&mut self.pending_respawn_events)
     }
 
     /// Processes the player lifecycle at the end of each tick:
@@ -630,6 +675,32 @@ impl SimulationApi for Simulation {
 
     fn respawn_player(&mut self, id: PlayerId, tick: u64) -> Result<RespawnEvent, SimulationError> {
         Simulation::respawn_player(self, id, tick)
+    }
+
+    fn take_projectile_spawns(&mut self) -> Vec<ProjectileState> {
+        Simulation::take_projectile_spawns(self)
+    }
+
+    fn take_damage_events(&mut self) -> Vec<DamageEvent> {
+        Simulation::take_damage_events(self)
+    }
+
+    fn take_death_events(&mut self) -> Vec<DeathEvent> {
+        Simulation::take_death_events(self)
+    }
+
+    fn take_respawn_events(&mut self) -> Vec<RespawnEvent> {
+        Simulation::take_respawn_events(self)
+    }
+
+    fn fire_nailgun(
+        &mut self,
+        player_id: PlayerId,
+        aim_direction: Vec3,
+        sequence: u64,
+        tick: u64,
+    ) -> Result<ShotResult, SimulationError> {
+        Simulation::fire_nailgun(self, player_id, aim_direction, sequence, tick)
     }
 }
 
