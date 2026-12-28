@@ -9,6 +9,7 @@ use crate::protocol::{
     DamageEventMessage, DeathEventMessage, PlayerSnapshotMessage, ProjectileSpawnMessage,
     RespawnEventMessage, ServerMessage, ShotResultMessage, WorldSnapshotMessage,
 };
+use crate::sim::constants::PLAYER_EYE_HEIGHT_M;
 use crate::sim::hitbox::compute_player_hitboxes;
 use crate::sim::railgun::{Railgun, RailgunError};
 use std::collections::HashMap;
@@ -276,7 +277,11 @@ impl<S: SimulationApi> World<S> {
                             let _ = response.send(Err(SimulationError::PlayerNotFound(player_id)));
                             return;
                         };
-                        let shooter_position = shooter.position;
+                        let shooter_position = Vec3 {
+                            x: shooter.position.x,
+                            y: shooter.position.y + PLAYER_EYE_HEIGHT_M,
+                            z: shooter.position.z,
+                        };
 
                         // Build targets from active players.
                         let snapshot = self.simulation.snapshot();
@@ -531,12 +536,14 @@ pub(crate) async fn run<S>(
                     shared_tick.store(world.simulation.tick(), Ordering::Relaxed);
                 }
                 world.drain_combat_events(&broadcast_tx);
-                // Keep railgun charging whenever ready (not in recovery, no charge in progress).
+                // Keep railgun charging whenever a charge is not in progress.
+                // Charging intentionally overlaps post-shot recovery: the 2 s
+                // charge may complete during the 3 s recovery, but firing
+                // remains blocked until the recovery boundary.
                 let tick = world.simulation.tick();
                 for state in world.weapon_states.values_mut() {
                     if state.selected == WeaponId::Railgun
                         && state.railgun_charge_start_tick.is_none()
-                        && !world.railgun.is_in_recovery(state, tick)
                     {
                         world.railgun.start_charge(state, tick);
                     }
