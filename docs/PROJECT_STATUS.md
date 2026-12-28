@@ -20,6 +20,7 @@
 | INPUT-001 | ✅ Integrated | 56d266f | work/input-001-controls (merged to main) |
 | RAILGUN-FEEDBACK-001 | ✅ Integrated | 908c735 | work/railgun-feedback-001 |
 | FIX-009 | ✅ Integrated | 5c72681 | work/fix-009-railgun-beam-recovery |
+| FIX-010 | ✅ Implemented | (pending integration) | work/fix-010-railgun-beam-audio |
 
 ## Release
 
@@ -163,3 +164,12 @@
 - **Goal:** Trace from the authoritative eye/aim line so shooter and observers see the same beam; preserve the 2 s charge while allowing it to complete during the 3 s recovery lockout.
 - **Key changes:** Eye-height authoritative shot origin; railgun charge restarts immediately after a confirmed shot instead of waiting for recovery to end.
 - **Checks:** `cargo test --manifest-path server/Cargo.toml --test railgun_network_integration` PASS; `cargo test --manifest-path server/Cargo.toml --test railgun --test combat_network_protocol --test railgun_network_integration` PASS; `./scripts/check.sh` 11/11 PASS.
+
+### FIX-010 — Visible Railgun Beam and Confirmed-Shot Audio Sync
+
+- **Status:** ✅ Implemented on `work/fix-010-railgun-beam-audio`; pending integration into `main`.
+- **Task spec:** `docs/tasks/FIX-010.md`
+- **Worktree:** `/home/aiagent/slugger-beamfix` (branch `work/fix-010-railgun-beam-audio`, base `031d524`)
+- **Goal:** Render the authoritative beam reliably in WebGL and play the discharge sound from the same confirmed `shotResult` event.
+- **Key changes:** Preallocated beam vertex buffer with `subdata` updates (fixes stale regl VAO); four-sided tube geometry visible to the shooter; near-camera visual start offset; event-driven sound with user-gesture audio unlock.
+- **Checks:** Browser verification: visible beam on confirmed shot, observer receives the same shot, no discharge on charging/rejected clicks, one discharge on confirmation, no console errors. `npm --prefix client run typecheck` PASS; `npx vitest run src/combat src/network src/renderer` 41/41 PASS; `./scripts/check.sh` 11/11 PASS.

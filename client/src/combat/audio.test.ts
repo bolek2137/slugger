@@ -61,6 +61,7 @@ describe('combat audio', () => {
     const { createCombatAudio } = await import('./audio');
     const audio = createCombatAudio();
 
+    audio.unlock();
     audio.playRailgunFire();
     audio.playRailgunHit(true);
     audio.playRailgunHit(false);
@@ -132,6 +133,18 @@ describe('combat audio', () => {
 
     expect(context.createOscillator).not.toHaveBeenCalled();
     expect(context.createBufferSource).not.toHaveBeenCalled();
+  });
+
+  it('resumes a suspended audio context when unlocked from a user gesture', async () => {
+    const { context } = mockAudioContext();
+    context.state = 'suspended';
+    const { createCombatAudio } = await import('./audio');
+    const audio = createCombatAudio();
+
+    audio.unlock();
+
+    expect(context.resume).toHaveBeenCalled();
+    audio.destroy();
   });
 
   it('resumes a suspended audio context before playing the headshot sound', async () => {

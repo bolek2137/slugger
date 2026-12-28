@@ -19,6 +19,8 @@ interface SluggerDebugState {
   players: SluggerDebugPlayer[];
   drawCalls: number;
   playerInstances: number;
+  /** Number of live railgun traces currently being rendered. */
+  activeBeams: number;
   frameCpuMs: number;
   lastError: string | null;
 }

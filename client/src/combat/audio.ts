@@ -111,6 +111,8 @@ function playSweep(
 }
 
 export interface CombatAudio {
+  /** Unlock/resume the browser AudioContext from a user gesture. */
+  unlock(): void;
   /** Railgun discharge (charge release + sharp zap). */
   playRailgunFire(): void;
   /** Railgun impact: `isKill` for 100 damage kill feedback. */
@@ -145,6 +147,11 @@ export function createCombatAudio(): CombatAudio {
   };
 
   return {
+    unlock(): void {
+      if (destroyed) return;
+      context();
+    },
+
     playRailgunFire(): void {
       if (destroyed) return;
       const c = context();
