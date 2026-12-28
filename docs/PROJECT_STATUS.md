@@ -21,7 +21,7 @@
 | RAILGUN-FEEDBACK-001 | ✅ Integrated | 908c735 | work/railgun-feedback-001 |
 | FIX-009 | ✅ Integrated | 5c72681 | work/fix-009-railgun-beam-recovery |
 | FIX-010 | ✅ Integrated | 5293321 | work/fix-010-railgun-beam-audio |
-| BOT-001 | ✅ Implemented | (pending integration) | work/bot-001-combat-scenarios |
+| BOT-001 | ✅ Integrated | 5a6f123 | work/bot-001-combat-scenarios |
 
 ## Release
 
@@ -177,7 +177,7 @@
 
 ### BOT-001 — Two-Bot Combat Scenarios and Data Capture
 
-- **Status:** ✅ Implemented on `work/bot-001-combat-scenarios`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `5a6f123` (branch commit `1ad1bc0`).
 - **Task spec:** `docs/tasks/BOT-001.md`
 - **Worktree:** `/home/aiagent/slugger-bots` (branch `work/bot-001-combat-scenarios`, base `db0db56`)
 - **Goal:** Run repeatable two-bot fights over the real WebSocket protocol and capture authoritative data for combat/hitbox analysis.
