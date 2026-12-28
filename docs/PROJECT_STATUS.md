@@ -21,6 +21,7 @@
 | RAILGUN-FEEDBACK-001 | ✅ Integrated | 908c735 | work/railgun-feedback-001 |
 | FIX-009 | ✅ Integrated | 5c72681 | work/fix-009-railgun-beam-recovery |
 | FIX-010 | ✅ Integrated | 5293321 | work/fix-010-railgun-beam-audio |
+| BOT-001 | ✅ Implemented | (pending integration) | work/bot-001-combat-scenarios |
 
 ## Release
 
@@ -173,3 +174,12 @@
 - **Goal:** Render the authoritative beam reliably in WebGL and play the discharge sound from the same confirmed `shotResult` event.
 - **Key changes:** Preallocated beam vertex buffer with `subdata` updates (fixes stale regl VAO); four-sided tube geometry visible to the shooter; near-camera visual start offset; event-driven sound with user-gesture audio unlock.
 - **Checks:** Browser verification: visible beam on confirmed shot, observer receives the same shot, no discharge on charging/rejected clicks, one discharge on confirmation, no console errors. `npm --prefix client run typecheck` PASS; `npx vitest run src/combat src/network src/renderer` 41/41 PASS; `./scripts/check.sh` 11/11 PASS.
+
+### BOT-001 — Two-Bot Combat Scenarios and Data Capture
+
+- **Status:** ✅ Implemented on `work/bot-001-combat-scenarios`; pending integration into `main`.
+- **Task spec:** `docs/tasks/BOT-001.md`
+- **Worktree:** `/home/aiagent/slugger-bots` (branch `work/bot-001-combat-scenarios`, base `db0db56`)
+- **Goal:** Run repeatable two-bot fights over the real WebSocket protocol and capture authoritative data for combat/hitbox analysis.
+- **Key changes:** Reusable bot/server/recorder helpers; railgun body-hit, headshot, and head-miss scenarios; a 6-second free fight with a railgun bot and a nailgun bot; JSONL and summary output under `target/bot-combat/`.
+- **Checks:** All four scenarios pass individually and together; free-fight data shows railgun/nailgun shots, projectile spawns, hits, damage, death, and no unmatched railgun hits. `cargo clippy --manifest-path server/Cargo.toml --test bot_combat -- -D warnings` PASS; `./scripts/check.sh` 11/11 PASS.
