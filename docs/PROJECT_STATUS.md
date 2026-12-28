@@ -19,7 +19,7 @@
 | PLAYTEST-001 | ✅ Integrated | 559d713 | work/test-003-playtest |
 | INPUT-001 | ✅ Integrated | 56d266f | work/input-001-controls (merged to main) |
 | RAILGUN-FEEDBACK-001 | ✅ Integrated | 908c735 | work/railgun-feedback-001 |
-| FIX-009 | ✅ Implemented | (pending integration) | work/fix-009-railgun-beam-recovery |
+| FIX-009 | ✅ Integrated | 5c72681 | work/fix-009-railgun-beam-recovery |
 
 ## Release
 
@@ -157,7 +157,7 @@
 
 ### FIX-009 — Railgun Trace Origin and Recovery Cadence
 
-- **Status:** ✅ Implemented on `work/fix-009-railgun-beam-recovery`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `5c72681` (branch commit `c7a66ef`).
 - **Task spec:** `docs/tasks/FIX-009.md`
 - **Worktree:** `/home/aiagent/slugger-railgunfix` (branch `work/fix-009-railgun-beam-recovery`, base `ff642aa`)
 - **Goal:** Trace from the authoritative eye/aim line so shooter and observers see the same beam; preserve the 2 s charge while allowing it to complete during the 3 s recovery lockout.
