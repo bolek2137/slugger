@@ -9,6 +9,7 @@ import type {
   DamageEvent,
   DeathEvent,
   PickupEvent,
+  ProjectileSpawnEvent,
   RespawnEvent,
   ShotResult,
   ServerCombatEvent,
@@ -141,7 +142,8 @@ export type ServerMessage =
   | DamageEvent
   | DeathEvent
   | RespawnEvent
-  | PickupEvent;
+  | PickupEvent
+  | ProjectileSpawnEvent;
 
 export function encodeClientHello(
   productVersion: string,

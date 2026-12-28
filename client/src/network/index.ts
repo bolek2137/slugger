@@ -16,6 +16,7 @@ import type {
   InputState,
   MultiplayerClient,
   PickupEvent,
+  ProjectileSpawnEvent,
   RespawnEvent,
   SampledPlayer,
   SessionInfo,
@@ -46,6 +47,7 @@ export interface CombatClient extends MultiplayerClient {
   onDeathEvent(handler: (event: DeathEvent) => void): void;
   onRespawnEvent(handler: (event: RespawnEvent) => void): void;
   onPickupEvent(handler: (event: PickupEvent) => void): void;
+  onProjectileSpawn(handler: (event: ProjectileSpawnEvent) => void): void;
 }
 
 /** Creates a connected multiplayer client over WebSocket with combat support. */
@@ -198,6 +200,9 @@ export function createMultiplayerClient(): CombatClient {
     },
     onPickupEvent(handler: (event: PickupEvent) => void): void {
       combat.onPickupEvent(handler);
+    },
+    onProjectileSpawn(handler: (event: ProjectileSpawnEvent) => void): void {
+      combat.onProjectileSpawn(handler);
     },
     sample(nowMs: number): readonly SampledPlayer[] {
       return interpolator.sample(nowMs);

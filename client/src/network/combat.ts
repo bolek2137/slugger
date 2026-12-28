@@ -13,6 +13,7 @@ import type {
   DamageEvent,
   DeathEvent,
   PickupEvent,
+  ProjectileSpawnEvent,
   RespawnEvent,
   ShotResult,
   Vec3,
@@ -21,7 +22,12 @@ import type {
 import type { GameSocket } from './socket';
 
 export type ServerCombatMessage =
-  ShotResult | DamageEvent | DeathEvent | RespawnEvent | PickupEvent;
+  | ShotResult
+  | DamageEvent
+  | DeathEvent
+  | RespawnEvent
+  | PickupEvent
+  | ProjectileSpawnEvent;
 
 const COMBAT_EVENT_TYPES = new Set([
   'shotResult',
@@ -29,6 +35,7 @@ const COMBAT_EVENT_TYPES = new Set([
   'deathEvent',
   'respawnEvent',
   'pickupEvent',
+  'projectileSpawn',
 ]);
 
 export function encodeWeaponSelection(weaponId: WeaponId): string {
@@ -91,6 +98,8 @@ export interface CombatNetwork {
   onRespawnEvent(handler: (event: RespawnEvent) => void): void;
   /** Server -> client: health pickup collected. */
   onPickupEvent(handler: (event: PickupEvent) => void): void;
+  /** Server -> client: projectile spawned by a player. */
+  onProjectileSpawn(handler: (event: ProjectileSpawnEvent) => void): void;
   /** Socket callbacks to forward combat messages into this network. Pass these
    *  to the `GameSocket` constructor alongside the other callbacks. */
   readonly socketCallbacks: {
@@ -99,6 +108,7 @@ export interface CombatNetwork {
     onDeathEvent: (event: DeathEvent) => void;
     onRespawnEvent: (event: RespawnEvent) => void;
     onPickupEvent: (event: PickupEvent) => void;
+    onProjectileSpawn: (event: ProjectileSpawnEvent) => void;
   };
   /** Bind a `GameSocket` so send methods can transmit over WebSocket. */
   bind(socket: GameSocket): void;
@@ -113,6 +123,9 @@ export function createCombatNetwork(): CombatNetwork {
   const deathEventHandlers = new Set<(event: DeathEvent) => void>();
   const respawnEventHandlers = new Set<(event: RespawnEvent) => void>();
   const pickupEventHandlers = new Set<(event: PickupEvent) => void>();
+  const projectileSpawnHandlers = new Set<
+    (event: ProjectileSpawnEvent) => void
+  >();
 
   let socket: GameSocket | null = null;
 
@@ -141,6 +154,11 @@ export function createCombatNetwork(): CombatNetwork {
       handler(event);
     }
   };
+  const dispatchProjectileSpawn = (event: ProjectileSpawnEvent): void => {
+    for (const handler of projectileSpawnHandlers) {
+      handler(event);
+    }
+  };
 
   const socketCallbacks = {
     onShotResult: dispatchShotResult,
@@ -148,6 +166,7 @@ export function createCombatNetwork(): CombatNetwork {
     onDeathEvent: dispatchDeathEvent,
     onRespawnEvent: dispatchRespawnEvent,
     onPickupEvent: dispatchPickupEvent,
+    onProjectileSpawn: dispatchProjectileSpawn,
   };
 
   return {
@@ -196,6 +215,10 @@ export function createCombatNetwork(): CombatNetwork {
       pickupEventHandlers.add(handler);
     },
 
+    onProjectileSpawn(handler: (event: ProjectileSpawnEvent) => void): void {
+      projectileSpawnHandlers.add(handler);
+    },
+
     get socketCallbacks() {
       return socketCallbacks;
     },
@@ -210,6 +233,7 @@ export function createCombatNetwork(): CombatNetwork {
       deathEventHandlers.clear();
       respawnEventHandlers.clear();
       pickupEventHandlers.clear();
+      projectileSpawnHandlers.clear();
       socket = null;
     },
   };

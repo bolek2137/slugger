@@ -13,6 +13,7 @@ import type {
   DeathEvent,
   InputState,
   PickupEvent,
+  ProjectileSpawnEvent,
   RespawnEvent,
   ShotResult,
   Vec3,
@@ -46,6 +47,7 @@ export interface SocketCallbacks {
   onDeathEvent?: (event: DeathEvent) => void;
   onRespawnEvent?: (event: RespawnEvent) => void;
   onPickupEvent?: (event: PickupEvent) => void;
+  onProjectileSpawn?: (event: ProjectileSpawnEvent) => void;
 }
 
 export class GameSocket {
@@ -192,6 +194,10 @@ export class GameSocket {
       }
       case 'pong': {
         this.callbacks.onPong(value.nonce, value.serverTick);
+        break;
+      }
+      case 'projectileSpawn': {
+        this.callbacks.onProjectileSpawn?.(value);
         break;
       }
       case 'error': {

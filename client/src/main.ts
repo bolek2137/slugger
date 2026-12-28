@@ -348,11 +348,11 @@ function start(): void {
     } else {
       // Nailgun projectile: cosmetic linear movement.
       const velocity: [number, number, number] = [
-        forwardArray[0] * 60,
-        forwardArray[1] * 60,
-        forwardArray[2] * 60,
+        forwardArray[0] * 30,
+        forwardArray[1] * 30,
+        forwardArray[2] * 30,
       ];
-      renderer.spawnProjectile(originArray, velocity, selectedWeapon, 800);
+      renderer.spawnProjectile(originArray, velocity, selectedWeapon, 2000);
       audio.playNailgunFire();
     }
   }
@@ -435,6 +435,18 @@ function start(): void {
         1000,
       );
     }
+  });
+
+  client.onProjectileSpawn((event) => {
+    if (event.ownerId === client.localPlayerId) {
+      return;
+    }
+    renderer.spawnProjectile(
+      [event.position.x, event.position.y, event.position.z],
+      [event.velocity.x, event.velocity.y, event.velocity.z],
+      event.weaponId,
+      2000,
+    );
   });
 
   client.onDamageEvent((event) => {

@@ -389,6 +389,17 @@ pub trait SimulationApi {
     fn player_mut(&mut self, id: PlayerId) -> Option<&mut PlayerState>;
     fn snapshot(&self) -> SimulationSnapshot;
     fn respawn_player(&mut self, id: PlayerId, tick: u64) -> Result<RespawnEvent, SimulationError>;
+    fn take_projectile_spawns(&mut self) -> Vec<ProjectileState>;
+    fn take_damage_events(&mut self) -> Vec<DamageEvent>;
+    fn take_death_events(&mut self) -> Vec<DeathEvent>;
+    fn take_respawn_events(&mut self) -> Vec<RespawnEvent>;
+    fn fire_nailgun(
+        &mut self,
+        player_id: PlayerId,
+        aim_direction: Vec3,
+        sequence: u64,
+        tick: u64,
+    ) -> Result<ShotResult, SimulationError>;
 }
 
 #[cfg(test)]
@@ -539,6 +550,7 @@ pub struct PickupEvent {
 #[serde(rename_all = "snake_case")]
 pub struct ProjectileState {
     pub projectile_id: u64,
+    pub owner_id: PlayerId,
     pub position: Vec3,
     pub velocity: Vec3,
     pub weapon_id: WeaponId,
