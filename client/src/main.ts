@@ -22,6 +22,7 @@ import {
 import { formatInitError } from './renderer/scene';
 import { createCombatHUD } from './combat/hud';
 import { createCombatAudio } from './combat/audio';
+import { applyConfirmedShotFeedback } from './combat/feedback';
 import { productVersion } from './version';
 
 const DEFAULT_INPUT: InputState = { moveX: 0, moveZ: 0, jump: false };
@@ -115,6 +116,7 @@ function createDebugState(serverUrl: string): SluggerDebugState {
     players: [],
     drawCalls: 0,
     playerInstances: 0,
+    activeBeams: 0,
     frameCpuMs: 0,
     lastError: null,
   };
@@ -343,8 +345,9 @@ function start(): void {
     const forwardArray: [number, number, number] = [aim[0], aim[1], aim[2]];
 
     if (selectedWeapon === 'railgun') {
-      // Authoritative beam trace is rendered when the server confirms the shot.
-      audio.playRailgunFire();
+      // Unlock audio on the user gesture. The actual discharge sound is
+      // triggered by the server-confirmed shot result alongside the beam.
+      audio.unlock();
     } else {
       // Nailgun projectile: cosmetic linear movement.
       const velocity: [number, number, number] = [
@@ -428,13 +431,9 @@ function start(): void {
   // The client never decides a hit — it only renders what the server confirms.
   client.onShotResult((event) => {
     hud.onShotResult(event);
-    if (event.weaponId === 'railgun') {
-      renderer.spawnBeam(
-        [event.origin.x, event.origin.y, event.origin.z],
-        [event.end.x, event.end.y, event.end.z],
-        1000,
-      );
-    }
+    // Beam and discharge sound are emitted together from the authoritative
+    // shot event, so charging/rejected clicks remain silent and unsynced.
+    applyConfirmedShotFeedback(event, renderer, audio);
   });
 
   client.onProjectileSpawn((event) => {
@@ -500,6 +499,7 @@ function start(): void {
     debug.interpolationBufferSize = network.bufferedSnapshots;
     debug.drawCalls = rendererStats.drawCalls;
     debug.playerInstances = rendererStats.playerInstances;
+    debug.activeBeams = rendererStats.activeBeams;
     debug.frameCpuMs = rendererStats.frameCpuMs;
     debug.lastError = network.lastError ?? debug.lastError;
 

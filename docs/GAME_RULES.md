@@ -91,7 +91,7 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Health displayed at bottom of HUD.
 - Simple crosshair.
 - Crosshair changes on server-confirmed hit.
-- Railgun shot and confirmed hit sounds.
+- Railgun shot and confirmed hit sounds. The discharge sound is triggered by the same server-confirmed `shotResult` event that spawns the beam; charging or rejected clicks do not play it.
 - Confirmed hit sound: short, distinctive cracking sound.
 - Confirmed headshot hit: cosmetic bone-crunch sound on the client, synthesised
   from Web Audio API oscillators and noise (no external assets). The sound plays

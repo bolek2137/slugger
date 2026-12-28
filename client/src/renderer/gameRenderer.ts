@@ -4,6 +4,7 @@ import type {
   ArenaConfig,
   RenderFrame,
   RendererDiagnostics,
+  Vec3,
   WeaponId,
 } from '../game/contract';
 import { mat4LookAt, mat4Multiply, mat4Perspective } from './math';
@@ -116,6 +117,9 @@ const LIGHT_DIRECTION: [number, number, number] = [-0.35, -1, -0.25];
 interface ViewProjectionProps {
   viewProjection: Float32Array;
 }
+
+/** Number of vertices in the four-sided beam tube (4 sides × 2 triangles × 3 vertices). */
+const BEAM_VERTEX_COUNT = 24;
 
 /** Transient railgun beam drawn from shooter to confirmed hit point. */
 interface ActiveBeam {
@@ -257,13 +261,20 @@ export function createGameRenderer(
 
     // Combat cosmetic effects (railgun beams, nailgun projectiles, hit flashes).
     // These are client-side predictions only; the server decides outcomes.
-    const beamBuffer = regl.buffer({ usage: 'dynamic' });
+    // Preallocate the exact tube size once and update it with subdata. Creating a
+    // zero-length buffer and later replacing its data leaves regl's cached
+    // vertex-array state stale, which made confirmed beams invisible.
+    const beamBuffer = regl.buffer({
+      data: new Float32Array(BEAM_VERTEX_COUNT * 3),
+      usage: 'dynamic',
+    });
     const drawBeam: DrawCommand = regl({
       vert: BEAM_VERTEX_SHADER,
       frag: BEAM_FRAGMENT_SHADER,
       attributes: {
         aPosition: {
           buffer: beamBuffer,
+          size: 3,
           stride: 0,
           offset: 0,
         },
@@ -286,7 +297,7 @@ export function createGameRenderer(
           dstAlpha: 1,
         },
       },
-      count: regl.prop<{ count: number }, 'count'>('count'),
+      count: BEAM_VERTEX_COUNT,
       primitive: 'triangles',
       depth: { enable: false },
     });
@@ -337,6 +348,7 @@ export function createGameRenderer(
     function drawCombatEffects(
       viewProjection: Float32Array,
       time: number,
+      cameraPosition: Vec3,
     ): void {
       // --- Railgun beams (lines) ---
       const liveBeams: ActiveBeam[] = [];
@@ -369,6 +381,25 @@ export function createGameRenderer(
         dx /= len;
         dy /= len;
         dz /= len;
+
+        // The shooter's camera sits on the authoritative origin. Offset the
+        // visual start slightly down the ray so near-plane clipping does not
+        // turn the tube into a screen-filling flash; observers still see the
+        // beam emerge from the shooter's eye/aim line.
+        let visualStartX = sx;
+        let visualStartY = sy;
+        let visualStartZ = sz;
+        const cameraDistance = Math.hypot(
+          sx - cameraPosition.x,
+          sy - cameraPosition.y,
+          sz - cameraPosition.z,
+        );
+        if (cameraDistance < 0.25) {
+          const offset = Math.min(0.75, len * 0.5);
+          visualStartX += dx * offset;
+          visualStartY += dy * offset;
+          visualStartZ += dz * offset;
+        }
         // Perpendicular for beam thickness.
         let px = -dz;
         let py = 0;
@@ -393,47 +424,58 @@ export function createGameRenderer(
         qy /= qlen;
         qz /= qlen;
 
-        const makeQuad = (
-          halfWidth: number,
-          ax: number,
-          ay: number,
-          az: number,
-        ): Float32Array => {
-          const ox = ax * halfWidth;
-          const oy = ay * halfWidth;
-          const oz = az * halfWidth;
-          return new Float32Array([
-            sx - ox,
-            sy - oy,
-            sz - oz,
-            sx + ox,
-            sy + oy,
-            sz + oz,
-            ex + ox,
-            ey + oy,
-            ez + oz,
-            sx - ox,
-            sy - oy,
-            sz - oz,
-            ex + ox,
-            ey + oy,
-            ez + oz,
-            ex - ox,
-            ey - oy,
-            ez - oz,
-          ]);
+        const makeTube = (radius: number): Float32Array => {
+          const corners: Array<[number, number, number]> = [];
+          for (let index = 0; index < 4; index += 1) {
+            const angle = Math.PI / 4 + (index * Math.PI) / 2;
+            const c = Math.cos(angle);
+            const s = Math.sin(angle);
+            corners.push([
+              (px * c + qx * s) * radius,
+              (py * c + qy * s) * radius,
+              (pz * c + qz * s) * radius,
+            ]);
+          }
+
+          // Four rectangular sides make a tube around the beam axis. Unlike
+          // crossed planes through the axis, this remains visible when the
+          // shooter's camera looks straight down the beam.
+          const vertices: number[] = [];
+          for (let index = 0; index < 4; index += 1) {
+            const a = corners[index];
+            const b = corners[(index + 1) % 4];
+            vertices.push(
+              visualStartX + a[0],
+              visualStartY + a[1],
+              visualStartZ + a[2],
+              ex + a[0],
+              ey + a[1],
+              ez + a[2],
+              ex + b[0],
+              ey + b[1],
+              ez + b[2],
+              visualStartX + a[0],
+              visualStartY + a[1],
+              visualStartZ + a[2],
+              ex + b[0],
+              ey + b[1],
+              ez + b[2],
+              visualStartX + b[0],
+              visualStartY + b[1],
+              visualStartZ + b[2],
+            );
+          }
+          return new Float32Array(vertices);
         };
 
         const drawPass = (
-          halfWidth: number,
+          radius: number,
           color: [number, number, number],
           a: number,
         ): void => {
-          beamBuffer({ data: makeQuad(halfWidth, px, py, pz) });
-          drawBeam({ viewProjection, uColor: color, uAlpha: a, count: 6 });
-          beamBuffer({ data: makeQuad(halfWidth, qx, qy, qz) });
-          drawBeam({ viewProjection, uColor: color, uAlpha: a, count: 6 });
-          drawCalls += 2;
+          beamBuffer.subdata(makeTube(radius));
+          drawBeam({ viewProjection, uColor: color, uAlpha: a });
+          drawCalls += 1;
         };
 
         // Outer blue glow (thicker) + bright blue core.
@@ -498,6 +540,7 @@ export function createGameRenderer(
     const diagnostics: RendererDiagnostics = {
       drawCalls: 0,
       playerInstances: 0,
+      activeBeams: 0,
       frameCpuMs: 0,
     };
     let destroyed = false;
@@ -563,13 +606,14 @@ export function createGameRenderer(
         humanoidRenderer.render(viewProjection, frame.players, animTimeSeconds);
         drawCalls += humanoidRenderer.getDrawCalls();
 
-        diagnostics.drawCalls = drawCalls;
-        diagnostics.playerInstances = frame.players.length;
-        diagnostics.frameCpuMs = performance.now() - startedAt;
-
         // Draw and age combat cosmetic effects.
         const t = now();
-        drawCombatEffects(viewProjection, t);
+        drawCombatEffects(viewProjection, t, frame.camera.position);
+
+        diagnostics.drawCalls = drawCalls;
+        diagnostics.playerInstances = frame.players.length;
+        diagnostics.activeBeams = activeBeams.length;
+        diagnostics.frameCpuMs = performance.now() - startedAt;
       },
       /** Spawn a railgun beam trace (cosmetic only). */
       spawnBeam(

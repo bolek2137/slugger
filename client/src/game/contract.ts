@@ -162,6 +162,8 @@ export interface RenderFrame {
 export interface RendererDiagnostics {
   drawCalls: number;
   playerInstances: number;
+  /** Number of live railgun traces currently being rendered. */
+  activeBeams: number;
   frameCpuMs: number;
 }
 
