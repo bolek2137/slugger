@@ -106,6 +106,37 @@ cargo run --manifest-path server/Cargo.toml -- --version
 cargo run --manifest-path server/Cargo.toml   # starts until SIGINT/SIGTERM
 ```
 
+### Two-bot combat scenarios (BOT-001)
+
+Headless bots connect to the real in-process WebSocket server. They move, select weapons, and fire while the harness records authoritative snapshots/events and checks combat invariants. No browser is required.
+
+Run all scenarios (about 13 seconds):
+```bash
+cargo test --manifest-path server/Cargo.toml --test bot_combat -- --nocapture
+```
+
+Run one scenario:
+```bash
+BOT_COMBAT_SCENARIO=railgun_body_hit cargo test --manifest-path server/Cargo.toml --test bot_combat -- --nocapture
+BOT_COMBAT_SCENARIO=railgun_headshot cargo test --manifest-path server/Cargo.toml --test bot_combat -- --nocapture
+BOT_COMBAT_SCENARIO=railgun_head_miss cargo test --manifest-path server/Cargo.toml --test bot_combat -- --nocapture
+BOT_COMBAT_SCENARIO=free_fight cargo test --manifest-path server/Cargo.toml --test bot_combat -- --nocapture
+```
+
+Write output to a specific directory and optionally enable server debug logs:
+```bash
+BOT_COMBAT_OUT=/tmp/opencode/bot-combat BOT_COMBAT_DEBUG=1 \
+  cargo test --manifest-path server/Cargo.toml --test bot_combat -- --nocapture
+```
+
+Each scenario writes `<scenario>.jsonl` (every server message observed by each bot, tagged with `botId`) and `<scenario>.summary.json` (assertions and aggregate metrics). The free-fight summary includes shots, hits, damage events, deaths, projectile spawns, headshots, and unmatched railgun-hit invariants.
+
+Coverage:
+- `railgun_body_hit`: body hit location, 100 damage, death, eye-height origin, and body endpoint.
+- `railgun_headshot`: head hit location, 100 damage, and head endpoint.
+- `railgun_head_miss`: aim just outside the head/body hitboxes; no hit, damage, or health loss.
+- `free_fight`: 6-second two-bot movement/combat run with railgun and nailgun, validating finite positions, projectile spawns, and matching railgun damage events.
+
 ## How to add tests
 
 ### Unit tests
