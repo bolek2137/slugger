@@ -60,6 +60,12 @@ pub const HITBOX_HEAD_OFFSET_Y_M: f32 = 1.45;
 /// Vertical offset from the player's feet position to the body hitbox centre.
 pub const HITBOX_BODY_OFFSET_Y_M: f32 = 0.90;
 
+/// First-person eye/aim-line height above the player's feet (+Y up).
+///
+/// This matches the browser camera's eye height so authoritative hitscan
+/// origins line up with the player's crosshair.
+pub const PLAYER_EYE_HEIGHT_M: f32 = 1.6;
+
 /// Gravity in metres per second squared.
 pub const GRAVITY_M_S2: f32 = 18.0;
 

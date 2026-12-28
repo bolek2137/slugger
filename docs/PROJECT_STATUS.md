@@ -18,7 +18,8 @@
 | PERF-001 | ✅ Integrated | ab834b3 | work/test-004-perf |
 | PLAYTEST-001 | ✅ Integrated | 559d713 | work/test-003-playtest |
 | INPUT-001 | ✅ Integrated | 56d266f | work/input-001-controls (merged to main) |
-| RAILGUN-FEEDBACK-001 | 🟡 In worktree (not integrated) | - | work/railgun-feedback-001 |
+| RAILGUN-FEEDBACK-001 | ✅ Integrated | 908c735 | work/railgun-feedback-001 |
+| FIX-009 | ✅ Implemented | (pending integration) | work/fix-009-railgun-beam-recovery |
 
 ## Release
 
@@ -147,9 +148,18 @@
 
 ### RAILGUN-FEEDBACK-001 — Railgun Recovery and Quake-Style Shot Trace
 
-- **Status:** 🟡 Implemented in worktree (not integrated into `main`)
+- **Status:** ✅ Integrated into `main` via merge commit `908c735`; follow-up fixes tracked as FIX-009.
 - **Task spec:** `docs/tasks/RAILGUN-FEEDBACK-001.md`
 - **Worktree:** `/home/aiagent/slugger-railgun-feedback` (branch `work/railgun-feedback-001`, base `d0cdc55`)
 - **Source/decision:** Recovery duration = **3000 ms (3 s, 360 ticks @ 120 Hz)** per user instruction (2026-12-27); documented as `RAILGUN_RECOVERY_MS`.
 - **Key changes:** Server railgun has distinct post-shot recovery (`RAILGUN_RECOVERY_MS`, tick-based) and rejects fire during recovery; shot result protocol includes authoritative `shooterId/weaponId/origin/end` for trace rendering; world broadcasts shot/damage/death events for railgun fire; client renders 1s fading beam traces (core + glow) from server shot results.
 - **Checks:** `cargo test --manifest-path server/Cargo.toml` PASS (includes new railgun recovery tests); `npm --prefix client run typecheck` PASS; `npm --prefix client run test` PASS. Full `./scripts/check.sh` and browser multiplayer verification still to run before integration.
+
+### FIX-009 — Railgun Trace Origin and Recovery Cadence
+
+- **Status:** ✅ Implemented on `work/fix-009-railgun-beam-recovery`; pending integration into `main`.
+- **Task spec:** `docs/tasks/FIX-009.md`
+- **Worktree:** `/home/aiagent/slugger-railgunfix` (branch `work/fix-009-railgun-beam-recovery`, base `ff642aa`)
+- **Goal:** Trace from the authoritative eye/aim line so shooter and observers see the same beam; preserve the 2 s charge while allowing it to complete during the 3 s recovery lockout.
+- **Key changes:** Eye-height authoritative shot origin; railgun charge restarts immediately after a confirmed shot instead of waiting for recovery to end.
+- **Checks:** `cargo test --manifest-path server/Cargo.toml --test railgun_network_integration` PASS; `cargo test --manifest-path server/Cargo.toml --test railgun --test combat_network_protocol --test railgun_network_integration` PASS; `./scripts/check.sh` 11/11 PASS.

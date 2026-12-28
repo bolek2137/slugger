@@ -98,6 +98,8 @@ cargo fmt --manifest-path server/Cargo.toml -- --check
 cargo fmt --manifest-path server/Cargo.toml
 cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path server/Cargo.toml
+# Focused railgun trace/recovery regression (two real WebSocket clients):
+cargo test --manifest-path server/Cargo.toml --test railgun_network_integration
 cargo build --manifest-path server/Cargo.toml
 cargo build --manifest-path server/Cargo.toml --release
 cargo run --manifest-path server/Cargo.toml -- --version
@@ -182,6 +184,7 @@ Verifies the canonical control scheme (Mouse 1 = fire, Mouse 2 = jump, Space = w
 1. Open two browser windows to the client URL.
 2. Confirm both players connect and appear in the arena.
 3. **Mouse 1 fire:** Left-click on the canvas while active → a fire command is sent; the server responds with `shotResult` (railgun charge preserved, nailgun cadence preserved).
+   - **Railgun trace/recovery (FIX-009):** After the 2-second charge, fire once. Both clients must show the same blue trace from the shooter's eye/crosshair line to the authoritative impact/wall endpoint, fading over 1 second. Repeated clicks before 3 seconds must produce no shot/beam. At or after the 3-second recovery boundary, the next click must fire without an additional 2-second wait.
 4. **Mouse 2 jump:** Right-click on the canvas while active and grounded → player jumps (vertical velocity becomes positive). Holding right-click does not repeat jumps.
 5. **Space while alive:** Press Space while active → nothing happens (no jump, no fire).
 6. **Space wake after death:** Wait for player to die → press Space → player respawns at a server-selected valid spawn point.

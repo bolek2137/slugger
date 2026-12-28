@@ -54,6 +54,7 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Selected with key `1`.
 - Charge duration: 2 seconds (`RAILGUN_CHARGE_MS = 2000`).
 - Post-shot recovery duration: 3 seconds (`RAILGUN_RECOVERY_MS = 3000`, authoritative tick-based timing at 120 Hz; 360 ticks). Recovery starts on confirmed fire and blocks firing until complete.
+- The 2-second charge resumes during post-shot recovery, so a ready railgun can fire again at the 3-second recovery boundary; recovery is a firing lockout, not an extra charge delay.
 - Left mouse button is the fire control.
 - The shot is an instantaneous hitscan beam, not a physical slug.
 - Server validates charge completion, recovery completion, and firing eligibility.
@@ -62,7 +63,7 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Confirmed hit causes a small trajectory-changing knockback/disruption.
 - Arena walls block the beam.
 - First valid collision along the beam wins. Head takes priority over body when both overlap.
-- Client renders the authoritative railgun beam trace from server shot events (1.0 s fade, cosmetic only); confirmed hit feedback comes from the server.
+- Client renders the authoritative railgun beam trace from server shot events (1.0 s fade, cosmetic only); confirmed hit feedback comes from the server. The trace starts on the server-authoritative eye/aim line, not at the player's feet.
 - Exact charge input semantics (hold-to-charge/auto-fire versus release-to-fire) must be settled in the task implementation and then updated here before implementation is considered complete. Do not silently assume it.
 
 ## Nailgun
