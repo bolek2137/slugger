@@ -32,6 +32,8 @@
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
+| 0.29.0 | ✅ Released/deployed | 3b782fa | main | FIX-012 nailgun parity (eye/muzzle-origin projectiles, damage-driven HUD feedback, remote fire audio, remaining-health kill feedback, cadence rejection without disconnect) and VISUAL-003 polished 20-part humanoid with smooth ellipsoids, armor, visor, team shading, and movement-facing orientation. Browser verified; canonical validation passed. |
+| 0.28.0 | ✅ Released/deployed | f0af07b | main | Previous release. |
 | 0.24.0 | ✅ Released/deployed | 502467b | main | VISUAL-002: slimmer 12-sided rounded railgun beam with layered glow; procedural wood floor and sheet-metal walls; five ceiling industrial lights with point-light diffuse/specular lighting and analytic floor reflections. Browser verified; canonical validation passed. |
 | 0.23.0 | ✅ Released/deployed | b4c69af | main | Responsive ground walking (FIX-011): steering acceleration and ground friction increased from 12/10 to 40/40 m/s²; max walk speed unchanged at 6 m/s. Release validation passed; nginx reloaded and server restarted. |
 | 0.22.0 | ✅ Released/deployed | 08bc8a5 | main | Bot combat scenarios (BOT-001), visible railgun beam and confirmed-shot audio sync (FIX-010), eye-height trace and recovery cadence (FIX-009). Release script rebuilt client/server, deployed static assets, reloaded nginx, and restarted the authoritative server; all validation stages passed. |
