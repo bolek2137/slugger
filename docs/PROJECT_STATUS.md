@@ -40,6 +40,8 @@
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
+| 0.35.0 | ✅ Released/deployed | 10ff411 | main | AUDIO-002 rewarding synth sound palette: filtered/layered envelopes, gentle compression, redesigned weapon/damage/death/respawn/pickup cues, and a distinct headshot low-impact plus C-major reward chime. Client 114/114 tests and canonical validation passed; browser smoke test played all cues with no console errors. |
+| 0.34.0 | ✅ Released/deployed | 423e6de | main | FIX-016 combat fixes: dead/sleeping players cannot fire, deterministic horizontal player-player collision, and immediate railgun fire with the 3-second recovery preserved. |
 | 0.33.0 | ✅ Released/deployed | 2e2ef7b | main | VISUAL-005 eye contact and presentation: visor removed, eyes on face, protocol v4 cosmetic `aimYaw` synchronization for eye contact, bot faces nearest human, scoreboard enlarged to 440 px. Client 112/112 tests and canonical validation passed; live two-client verification confirms eye contact (dot ≈ 1.0), larger scoreboard and no console errors. |
 | 0.32.0 | ✅ Released/deployed | c259c3c | main | VISUAL-004 humanoid polish (eyes/neck, grounded boots, procedural walk cycle, in-game WebGL scoreboard) and FIX-014 join reliability (three-human-plus-bot regression, one-shot cache-busting reload for stale clients after releases). Client 110/110 tests and canonical validation passed; live verification confirms 0.32.0, bot presence, in-game scoreboard pixels, no HTML scoreboard and no console errors. |
 | 0.31.0 | ✅ Released/deployed | 70d3247 | main | BOT-003 server-managed practice bot: optional `practice_bot` config, stationary `BOT` using normal authoritative hitboxes/damage/lifecycle and existing 5-second respawn. Enabled in production config; protocol integration and browser verification passed. |
@@ -316,7 +318,7 @@
 
 ### AUDIO-002 — Rewarding Synth Sound Palette
 
-- **Status:** ✅ Integrated into `main` at merge commit `2ca8f47` (branch commit `d0b2155`).
+- **Status:** ✅ Integrated into `main` at merge commit `2ca8f47` (branch commit `d0b2155`); released and deployed as **0.35.0** at release commit `10ff411`.
 - **Task spec:** `docs/tasks/AUDIO-002.md`
 - **Worktree:** `/home/aiagent/slugger-audio2` (branch `work/audio-002-rewarding-sound`, base `423e6de`)
 - **Goal:** Make synthesized combat audio more pleasant and impactful, with a distinct headshot reward cue.
