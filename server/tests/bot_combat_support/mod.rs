@@ -59,18 +59,17 @@ impl TestServer {
 }
 
 pub async fn start_server() -> TestServer {
+    start_server_with_config(ServerConfig::default()).await
+}
+
+pub async fn start_server_with_config(config: ServerConfig) -> TestServer {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
     let task = tokio::spawn(async move {
-        let _ = network::serve_listener::<Simulation, _>(
-            listener,
-            ServerConfig::default(),
-            None,
-            async move {
-                let _ = shutdown_rx.await;
-            },
-        )
+        let _ = network::serve_listener::<Simulation, _>(listener, config, None, async move {
+            let _ = shutdown_rx.await;
+        })
         .await;
     });
     TestServer {

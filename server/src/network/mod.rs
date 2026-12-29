@@ -76,6 +76,8 @@ pub struct ServerConfig {
     pub tls_cert_path: Option<PathBuf>,
     /// Path to TLS private key (PEM). Required when `tls_cert_path` is set.
     pub tls_key_path: Option<PathBuf>,
+    /// Add a stationary server-managed practice target named `BOT`.
+    pub practice_bot: bool,
 }
 
 impl Default for ServerConfig {
@@ -91,13 +93,15 @@ impl Default for ServerConfig {
             allowed_origins: Vec::new(),
             tls_cert_path: None,
             tls_key_path: None,
+            practice_bot: false,
         }
     }
 }
 
 impl ServerConfig {
-    /// Reads `SLUGGER_LISTEN` and `SLUGGER_ALLOWED_ORIGINS` over defaults, and
-    /// `listen`/`allowed_origins` from `server.cfg` (if present) over
+    /// Reads `SLUGGER_LISTEN`, `SLUGGER_ALLOWED_ORIGINS` and
+    /// `SLUGGER_PRACTICE_BOT` over defaults, and `listen`/`allowed_origins`/
+    /// `tls_cert`/`tls_key`/`practice_bot` from `server.cfg` (if present) over
     /// compile-time defaults. Priority: CLI flag > env var > config file >
     /// compile-time default.
     pub fn from_env() -> Result<Self, ConfigError> {
@@ -108,6 +112,7 @@ impl ServerConfig {
             config.allowed_origins = file_config.allowed_origins;
             config.tls_cert_path = file_config.tls_cert_path;
             config.tls_key_path = file_config.tls_key_path;
+            config.practice_bot = file_config.practice_bot;
         }
         // Environment variables override the config file.
         if let Some(addr) = std::env::var_os("SLUGGER_LISTEN") {
@@ -122,6 +127,14 @@ impl ServerConfig {
                 .filter(|origin| !origin.is_empty())
                 .map(str::to_owned)
                 .collect();
+        }
+        if let Some(value) = std::env::var_os("SLUGGER_PRACTICE_BOT") {
+            let raw = value.to_string_lossy();
+            config.practice_bot = parse_bool_setting(&raw).ok_or_else(|| {
+                ConfigError::new(format!(
+                    "invalid SLUGGER_PRACTICE_BOT {raw:?}: expected true/false/1/0"
+                ))
+            })?;
         }
         config.validate()?;
         Ok(config)
@@ -166,6 +179,7 @@ impl ServerConfig {
         let mut allowed_origins: Vec<String> = Vec::new();
         let mut tls_cert_path: Option<PathBuf> = None;
         let mut tls_key_path: Option<PathBuf> = None;
+        let mut practice_bot: Option<bool> = None;
 
         for line in content.lines() {
             let line = line.trim();
@@ -197,6 +211,11 @@ impl ServerConfig {
                 "tls_key" => {
                     tls_key_path = Some(PathBuf::from(value));
                 }
+                "practice_bot" => {
+                    if let Some(enabled) = parse_bool_setting(value) {
+                        practice_bot = Some(enabled);
+                    }
+                }
                 _ => {}
             }
         }
@@ -210,6 +229,9 @@ impl ServerConfig {
         }
         config.tls_cert_path = tls_cert_path;
         config.tls_key_path = tls_key_path;
+        if let Some(enabled) = practice_bot {
+            config.practice_bot = enabled;
+        }
         config
     }
 
@@ -320,6 +342,14 @@ pub fn parse_listen_addr(raw: &str) -> Result<SocketAddr, ConfigError> {
     })
 }
 
+fn parse_bool_setting(raw: &str) -> Option<bool> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => Some(true),
+        "0" | "false" | "no" | "off" => Some(false),
+        _ => None,
+    }
+}
+
 /// Parses `--listen ADDR` / `--listen=ADDR` from process arguments.
 /// Returns `Ok(None)` when no override is present. `--version` handling
 /// belongs to the executable.
@@ -411,6 +441,7 @@ where
         snapshot_rate_hz: config.snapshot_rate_hz,
         max_catch_up_steps: config.max_catch_up_steps,
         simulation: config.simulation_config(),
+        practice_bot: config.practice_bot,
     };
     let world_handle: JoinHandle<()> = tokio::spawn(world::run::<S>(
         world_config,
@@ -556,12 +587,34 @@ mod tests {
         assert_eq!(config.max_catch_up_steps, 8);
         assert_eq!(config.ticks_per_snapshot(), 4);
         assert_eq!(config.handshake_timeout, Duration::from_secs(5));
+        assert!(!config.practice_bot);
     }
 
     #[test]
     fn parses_config_file_listen() {
         let config = ServerConfig::parse_config_file("listen = 127.0.0.1:10003\n");
         assert_eq!(config.listen_addr.to_string(), "127.0.0.1:10003");
+    }
+
+    #[test]
+    fn parses_practice_bot_config() {
+        let enabled = ServerConfig::parse_config_file("practice_bot = true\n");
+        assert!(enabled.practice_bot);
+        let disabled = ServerConfig::parse_config_file("practice_bot = 0\n");
+        assert!(!disabled.practice_bot);
+        let invalid = ServerConfig::parse_config_file("practice_bot = maybe\n");
+        assert!(!invalid.practice_bot);
+    }
+
+    #[test]
+    fn parses_boolean_settings_case_insensitively() {
+        for raw in ["1", "true", "TRUE", "yes", "on"] {
+            assert_eq!(parse_bool_setting(raw), Some(true));
+        }
+        for raw in ["0", "false", "FALSE", "no", "off"] {
+            assert_eq!(parse_bool_setting(raw), Some(false));
+        }
+        assert_eq!(parse_bool_setting("maybe"), None);
     }
 
     #[test]

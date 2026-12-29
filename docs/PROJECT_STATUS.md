@@ -28,6 +28,7 @@
 | FIX-012 | ✅ Integrated | 4652b0b | work/fix-012-nailgun-path-parity |
 | VISUAL-003 | ✅ Integrated | 3dfe25a | work/visual-003-humanoid-polish |
 | FIX-013 | ✅ Integrated | 6f583f7 | work/fix-013-frame-pacing |
+| BOT-003 | ✅ Implemented | (pending integration) | work/bot-003-practice-target |
 
 ## Release
 
@@ -249,3 +250,12 @@
 - **Goal:** Stabilize FPS reporting and smooth cosmetic/player presentation without changing authoritative simulation.
 - **Key changes:** 500 ms windowed FPS publication; measured frame-delta projectile integration; server-tick snapshot interpolation with slow clock-offset tracking and bounded 75 ms late-snapshot extrapolation.
 - **Checks:** Client tests 100/100, typecheck/lint/format/build pass; `./scripts/check.sh` 11/11 PASS. Two-client Chromium/SwiftShader verification at 320×180 reports stable ~60 FPS with no console errors. Steady-speed variation fell from 8.74% (remote) / 7.12% (local) on `main` to 1.06% / 0.96%; max sampled frame step fell from ~0.132 m to ~0.106 m. Release 0.30.0 validation/deploy/restart passed.
+
+### BOT-003 — Server Practice Bot Target
+
+- **Status:** ✅ Implemented on `work/bot-003-practice-target`; pending integration into `main`.
+- **Task spec:** `docs/tasks/BOT-003.md`
+- **Worktree:** `/home/aiagent/slugger-practice-bot` (branch `work/bot-003-practice-target`, base `f7d2328`)
+- **Goal:** Add a server-managed practice target that appears in snapshots and can be shot with normal authoritative weapons.
+- **Key changes:** Optional `practice_bot` config / `SLUGGER_PRACTICE_BOT`; reserved server-owned player `BOT` with normal hitboxes/damage/lifecycle, stationary maintenance and existing 5-second respawn; production config enables it.
+- **Checks:** Server tests 153 unit + all integration suites pass; clippy `-D warnings` PASS; protocol integration test proves the bot appears and takes nailgun damage. Browser verification confirms BOT visible, nailgun damage 5 (95 remaining), railgun death and respawn, no console errors. `./scripts/check.sh` 11/11 PASS.
