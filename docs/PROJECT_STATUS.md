@@ -34,6 +34,7 @@
 | VISUAL-005 | ✅ Integrated | 1aa90f2 | work/visual-005-eye-contact |
 | FIX-015 | ✅ Integrated | 73755ff | work/fix-015-bot-lifecycle-scoreboard |
 | FIX-016 | ✅ Integrated | 0f7280b | work/fix-016-combat-movement |
+| AUDIO-002 | ✅ Implemented | (pending integration) | work/audio-002-rewarding-sound |
 
 ## Release
 
@@ -312,3 +313,12 @@
 - **Goal:** Prevent dead/sleeping fire, stop player overlap, and make the railgun fire immediately.
 - **Key changes:** Server lifecycle gate for railgun/nailgun; deterministic horizontal player-player collision in the fixed simulation; railgun charge gate removed while 3-second recovery remains authoritative.
 - **Checks:** Client 114/114, server 156 unit + integration suites pass, `./scripts/check.sh` 11/11 PASS. Browser verification confirms immediate railgun fire (shot result without charge delay), bot death/respawn and no console errors; collision and dead-fire covered by simulation/unit tests.
+
+### AUDIO-002 — Rewarding Synth Sound Palette
+
+- **Status:** ✅ Implemented on `work/audio-002-rewarding-sound`; pending integration into `main`.
+- **Task spec:** `docs/tasks/AUDIO-002.md`
+- **Worktree:** `/home/aiagent/slugger-audio2` (branch `work/audio-002-rewarding-sound`, base `423e6de`)
+- **Goal:** Make synthesized combat audio more pleasant and impactful, with a distinct headshot reward cue.
+- **Key changes:** Filtered/layered envelopes and gentle compression; redesigned weapon, damage, death, respawn and pickup sounds; headshot combines a low impact with a C-major chime.
+- **Checks:** Client tests 114/114, typecheck/lint/format pass, `./scripts/check.sh` 11/11 PASS. Browser smoke test played every cue with no console errors.
