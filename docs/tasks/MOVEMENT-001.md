@@ -191,8 +191,8 @@ Use the format in `docs/AGENT_WORKFLOW.md`. The report MUST include:
 | gravity | 18.0 m/s² | Existing value, retained |
 | jump_velocity | 36.0 m/s | sqrt(2 × 18 × 36) = 36 |
 | max_walk_speed | 6.0 m/s | Responsive walking (was 7.0 max with bounce) |
-| steering_acceleration | 12.0 m/s² | Responsive acceleration (was 5.0) |
-| ground_friction | 10.0 m/s² | Quick stop when no input |
+| steering_acceleration | 40.0 m/s² | Responsive acceleration (was 5.0, then 12.0; see FIX-011) |
+| ground_friction | 40.0 m/s² | Quick stop when no input (was 10.0; see FIX-011) |
 | air_control | 0.4 | Reduced but present aerial control |
 | wall_restitution | 0.3 | Some wall bounce, not perfect |
 | floor_restitution | 0.0 | No bounce on landing |

@@ -23,6 +23,7 @@
 | FIX-010 | ✅ Integrated | 5293321 | work/fix-010-railgun-beam-audio |
 | BOT-001 | ✅ Integrated | 5a6f123 | work/bot-001-combat-scenarios |
 | BOT-002 | ✅ Integrated | c02645f | work/bot-002-headshot-verification |
+| FIX-011 | ✅ Implemented | (pending integration) | work/fix-011-responsive-walking |
 
 ## Release
 
@@ -194,3 +195,12 @@
 - **Goal:** Prove bot logs show correct hitbox-surface registration and same-tick railgun headshot death.
 - **Key changes:** Headshot scenario now waits for and records the death event, asserts death serverTick equals the 100-damage event tick, and includes it in the summary; body/head scenarios assert full 3D endpoint distance against the authoritative hitbox radii.
 - **Checks:** Body endpoint distance 0.7500 m (0.75 m body radius); head endpoint distance 0.3000 m (0.30 m head radius); headshot damage 100, remaining health 0, death at the same tick; miss has no damage. `cargo test --manifest-path server/Cargo.toml --test bot_combat -- --nocapture` PASS; `./scripts/check.sh` 11/11 PASS.
+
+### FIX-011 — Responsive Ground Walking
+
+- **Status:** ✅ Implemented on `work/fix-011-responsive-walking`; pending integration into `main`.
+- **Task spec:** `docs/tasks/FIX-011.md`
+- **Worktree:** `/home/aiagent/slugger-movement-feel` (branch `work/fix-011-responsive-walking`, base `c15eb97`)
+- **Goal:** Reduce time-to-speed and stopping time while keeping the 6 m/s cap and server-authoritative movement.
+- **Key changes:** Steering acceleration 12 → 40 m/s² and ground friction 10 → 40 m/s²; new regression tests bound both transitions to 24 ticks (0.2 s) at 120 Hz.
+- **Checks:** Movement tests pass (time-to-max and time-to-stop bounded to 24 ticks / 0.2 s). `cargo test --manifest-path server/Cargo.toml --test movement_walk --test movement_jump --test simulation_movement` PASS; `./scripts/check.sh` 11/11 PASS.

@@ -161,6 +161,76 @@ fn player_can_stop_completely_no_min_speed() {
 }
 
 #[test]
+fn ground_walk_reaches_max_speed_quickly() {
+    let mut config = walk_config();
+    config.movement.spawn_horizontal_speed = 0.0;
+    config.movement.spawn_vertical_speed = 0.0;
+    config.arena.half_extent = 1000.0;
+    let mut simulation = Simulation::new(config);
+    simulation.add_player(PlayerId(1)).unwrap();
+    wait_until_grounded(&mut simulation, PlayerId(1));
+
+    simulation
+        .set_input(command(1, 1, InputState::try_new(1.0, 0.0).unwrap(), false))
+        .unwrap();
+
+    let max_speed = simulation.config().movement.max_walk_speed;
+    let mut ticks_to_max = None;
+    for tick in 1..=60 {
+        simulation.step();
+        let player = simulation.player(PlayerId(1)).unwrap();
+        let speed = horizontal_speed(player.velocity.x, player.velocity.z);
+        if (speed - max_speed).abs() <= EPSILON {
+            ticks_to_max = Some(tick);
+            break;
+        }
+    }
+
+    let ticks = ticks_to_max.expect("player should reach max walking speed");
+    assert!(
+        ticks <= 24,
+        "walking should reach 6 m/s within 0.2 s, took {ticks} ticks"
+    );
+}
+
+#[test]
+fn ground_walk_stops_quickly_after_input_release() {
+    let mut config = walk_config();
+    config.movement.spawn_horizontal_speed = 0.0;
+    config.movement.spawn_vertical_speed = 0.0;
+    config.arena.half_extent = 1000.0;
+    let mut simulation = Simulation::new(config);
+    simulation.add_player(PlayerId(1)).unwrap();
+    wait_until_grounded(&mut simulation, PlayerId(1));
+
+    simulation
+        .set_input(command(1, 1, InputState::try_new(1.0, 0.0).unwrap(), false))
+        .unwrap();
+    for _ in 0..30 {
+        simulation.step();
+    }
+    simulation
+        .set_input(command(1, 2, InputState::NEUTRAL, false))
+        .unwrap();
+
+    let mut ticks_to_stop = None;
+    for tick in 1..=60 {
+        simulation.step();
+        let player = simulation.player(PlayerId(1)).unwrap();
+        if horizontal_speed(player.velocity.x, player.velocity.z) <= EPSILON {
+            ticks_to_stop = Some(tick);
+            break;
+        }
+    }
+
+    let ticks = ticks_to_stop.expect("player should stop after releasing input");
+    assert!(
+        ticks <= 24,
+        "walking should stop within 0.2 s, took {ticks} ticks"
+    );
+}
+
+#[test]
 fn speed_clamps_to_max_walk_speed() {
     let mut simulation = Simulation::new(walk_config());
     simulation.add_player(PlayerId(1)).unwrap();

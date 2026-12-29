@@ -43,10 +43,11 @@ velocity_z += input.move_z × acceleration × dt
 ```
 
 **Constants:**
-- `steering_acceleration = 12.0 m/s²`
+- `steering_acceleration = 40.0 m/s²`
 - `air_control = 0.4` (airborne acceleration is 40% of grounded)
 - `max_walk_speed = 6.0 m/s`
 - Input axes are in `[-1, 1]`; diagonal input is normalized so magnitude ≤ 1.
+- At 120 Hz, reaching 6 m/s from rest takes about 18 ticks (0.15 s).
 
 ### 2. Ground Friction
 
@@ -54,7 +55,7 @@ Applied only when grounded and input magnitude < `0.01` (neutral):
 
 ```
 speed = sqrt(vx² + vz²)
-delta = ground_friction × dt   // = 10.0 × (1/120) ≈ 0.0833 m/s per tick
+delta = ground_friction × dt   // = 40.0 × (1/120) ≈ 0.3333 m/s per tick
 
 if speed <= delta:
     velocity = (0, 0)

@@ -172,8 +172,8 @@ mod tests {
         let movement = default_movement();
         let input = InputState::NEUTRAL;
         let timestep = 1.0 / 120.0;
-        // Friction reduces speed by ground_friction * dt = 10 * (1/120) = 0.0833 per step.
-        // From 6.0 m/s, needs 6.0 / 0.0833 = 72 steps to stop.
+        // Friction reduces speed by ground_friction * dt = 40 * (1/120) = 0.333 per step.
+        // From 6.0 m/s, needs 6.0 / 0.333 = 18 steps to stop.
         for _ in 0..80 {
             apply_ground_friction(&mut state, input, &movement, timestep);
         }

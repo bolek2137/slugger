@@ -60,14 +60,16 @@ Replace continuous bouncing physics with walking and jumping physics:
 | Parameter | Value |
 | --- | --- |
 | gravity | 18.0 m/s² |
-| steering_acceleration | 12.0 m/s² |
+| steering_acceleration | 40.0 m/s² |
 | jump_velocity | 36.0 m/s |
 | air_control | 0.4 |
-| ground_friction | 10.0 m/s² |
+| ground_friction | 40.0 m/s² |
 | max_walk_speed | 6.0 m/s |
 | wall_restitution | 0.3 |
 | floor_restitution | 0.0 |
 | arena_height | 45.0 m |
+
+*FIX-011 (2026-12-29): steering acceleration and ground friction were raised from 12/10 to 40/40 m/s² to reduce the time to reach walking speed and stop to about 0.15 s at 120 Hz. Max walking speed remains 6 m/s.*
 
 ## Consequences
 
