@@ -33,6 +33,7 @@
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
+| 0.30.0 | ✅ Released/deployed | 9cdbe3f | main | FIX-013 FPS/frame pacing: 500 ms windowed FPS display, measured-delta cosmetic projectiles, and server-tick snapshot interpolation with slow clock-offset tracking and bounded 75 ms late-snapshot extrapolation. Client 100/100 tests and canonical validation passed; two-client browser verification showed stable ~60 FPS and ~1% steady-speed variation. |
 | 0.29.0 | ✅ Released/deployed | 3b782fa | main | FIX-012 nailgun parity (eye/muzzle-origin projectiles, damage-driven HUD feedback, remote fire audio, remaining-health kill feedback, cadence rejection without disconnect) and VISUAL-003 polished 20-part humanoid with smooth ellipsoids, armor, visor, team shading, and movement-facing orientation. Browser verified; canonical validation passed. |
 | 0.28.0 | ✅ Released/deployed | f0af07b | main | Previous release. |
 | 0.24.0 | ✅ Released/deployed | 502467b | main | VISUAL-002: slimmer 12-sided rounded railgun beam with layered glow; procedural wood floor and sheet-metal walls; five ceiling industrial lights with point-light diffuse/specular lighting and analytic floor reflections. Browser verified; canonical validation passed. |
@@ -242,9 +243,9 @@
 
 ### FIX-013 — FPS Counter and Frame Pacing
 
-- **Status:** ✅ Integrated into `main` at merge commit `6f583f7` (branch commit `74f9de5`).
+- **Status:** ✅ Integrated into `main` at merge commit `6f583f7` (branch commit `74f9de5`); released and deployed as **0.30.0** at release commit `9cdbe3f`.
 - **Task spec:** `docs/tasks/FIX-013.md`
 - **Worktree:** `/home/aiagent/slugger-frame-pacing` (branch `work/fix-013-frame-pacing`, base `742c518`)
 - **Goal:** Stabilize FPS reporting and smooth cosmetic/player presentation without changing authoritative simulation.
 - **Key changes:** 500 ms windowed FPS publication; measured frame-delta projectile integration; server-tick snapshot interpolation with slow clock-offset tracking and bounded 75 ms late-snapshot extrapolation.
-- **Checks:** Client tests 100/100, typecheck/lint/format/build pass; `./scripts/check.sh` 11/11 PASS. Two-client Chromium/SwiftShader verification at 320×180 reports stable ~60 FPS with no console errors. Steady-speed variation fell from 8.74% (remote) / 7.12% (local) on `main` to 1.06% / 0.96%; max sampled frame step fell from ~0.132 m to ~0.106 m.
+- **Checks:** Client tests 100/100, typecheck/lint/format/build pass; `./scripts/check.sh` 11/11 PASS. Two-client Chromium/SwiftShader verification at 320×180 reports stable ~60 FPS with no console errors. Steady-speed variation fell from 8.74% (remote) / 7.12% (local) on `main` to 1.06% / 0.96%; max sampled frame step fell from ~0.132 m to ~0.106 m. Release 0.30.0 validation/deploy/restart passed.
