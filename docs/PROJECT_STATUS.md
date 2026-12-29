@@ -27,7 +27,7 @@
 | VISUAL-002 | ✅ Integrated | 45f0018 | work/visual-002-arena-materials |
 | FIX-012 | ✅ Integrated | 4652b0b | work/fix-012-nailgun-path-parity |
 | VISUAL-003 | ✅ Integrated | 3dfe25a | work/visual-003-humanoid-polish |
-| FIX-013 | ✅ Implemented | (pending integration) | work/fix-013-frame-pacing |
+| FIX-013 | ✅ Integrated | 6f583f7 | work/fix-013-frame-pacing |
 
 ## Release
 
@@ -242,7 +242,7 @@
 
 ### FIX-013 — FPS Counter and Frame Pacing
 
-- **Status:** ✅ Implemented on `work/fix-013-frame-pacing`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `6f583f7` (branch commit `74f9de5`).
 - **Task spec:** `docs/tasks/FIX-013.md`
 - **Worktree:** `/home/aiagent/slugger-frame-pacing` (branch `work/fix-013-frame-pacing`, base `742c518`)
 - **Goal:** Stabilize FPS reporting and smooth cosmetic/player presentation without changing authoritative simulation.
