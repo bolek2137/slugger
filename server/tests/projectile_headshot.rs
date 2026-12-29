@@ -9,7 +9,7 @@ use slugger_server::game_contract::{
     HitLocation, PlayerId, SimulationConfig, Vec3, WeaponId, NAILGUN_DAMAGE,
     NAILGUN_HEADSHOT_DAMAGE, RAILGUN_DAMAGE,
 };
-use slugger_server::sim::constants::HITBOX_BODY_OFFSET_Y_M;
+use slugger_server::sim::constants::{HITBOX_BODY_OFFSET_Y_M, PLAYER_EYE_HEIGHT_M};
 use slugger_server::sim::hitbox::{Hitbox, PlayerHitboxes};
 use slugger_server::sim::railgun::Railgun;
 use slugger_server::sim::Simulation;
@@ -31,6 +31,10 @@ fn aim(from: Vec3, to: Vec3) -> Vec3 {
     let length = (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).sqrt();
     assert!(length > 0.0, "aim source and target must differ");
     Vec3::new(delta.x / length, delta.y / length, delta.z / length)
+}
+
+fn aim_from_eye(from: Vec3, to: Vec3) -> Vec3 {
+    aim(Vec3::new(from.x, from.y + PLAYER_EYE_HEIGHT_M, from.z), to)
 }
 
 /// Aim above the body's inflated top edge so only the head hitbox is struck.
@@ -84,7 +88,12 @@ fn nailgun_headshot_deals_thirty_damage() {
     let target = sim.player(PlayerId(2)).unwrap().position;
 
     assert!(sim
-        .fire_nailgun(PlayerId(1), aim(shooter, head_aim_target(target)), 1, 1)
+        .fire_nailgun(
+            PlayerId(1),
+            aim_from_eye(shooter, head_aim_target(target)),
+            1,
+            1
+        )
         .is_ok());
     wait_for_hit(&mut sim, PlayerId(2));
 
@@ -113,7 +122,12 @@ fn nailgun_body_hit_deals_five_damage() {
     let target = sim.player(PlayerId(2)).unwrap().position;
 
     assert!(sim
-        .fire_nailgun(PlayerId(1), aim(shooter, body_center(target)), 1, 1)
+        .fire_nailgun(
+            PlayerId(1),
+            aim_from_eye(shooter, body_center(target)),
+            1,
+            1
+        )
         .is_ok());
     wait_for_hit(&mut sim, PlayerId(2));
 

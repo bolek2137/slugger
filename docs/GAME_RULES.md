@@ -75,6 +75,8 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Hit location is determined by which hitbox (head or body) the projectile's swept segment intersects first.
 - Nailgun hits do not change target trajectory.
 - Projectile speed: 30 m/s, lifetime: 2 s, max range: 60 m, collision radius: 0.15 m.
+- Projectiles spawn on the authoritative eye/aim line with a 0.5 m muzzle offset so close-range shots do not start inside a nearby target's inflated hitbox.
+- Firing faster than the cadence is rejected without disconnecting the client.
 
 ## Controls
 

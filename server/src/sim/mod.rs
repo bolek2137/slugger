@@ -379,7 +379,11 @@ impl Simulation {
             .players
             .get(&player_id)
             .ok_or(SimulationError::PlayerNotFound(player_id))?;
-        let origin = player.state.position;
+        let origin = Vec3 {
+            x: player.state.position.x,
+            y: player.state.position.y + crate::sim::constants::PLAYER_EYE_HEIGHT_M,
+            z: player.state.position.z,
+        };
         let aim = validate_aim(aim_direction)?;
         Ok(ShotResult {
             sequence,
@@ -416,15 +420,21 @@ impl Simulation {
         nailgun.can_fire(current_tick)?;
 
         let aim = validate_aim(aim_direction)?;
-        let _ = aim;
-
         nailgun.record_fire(current_tick);
-
         let player = self
             .players
             .get(&player_id)
             .ok_or(SimulationError::PlayerNotFound(player_id))?;
-        let origin = player.state.position;
+        let eye_origin = Vec3 {
+            x: player.state.position.x,
+            y: player.state.position.y + crate::sim::constants::PLAYER_EYE_HEIGHT_M,
+            z: player.state.position.z,
+        };
+        let origin = Vec3 {
+            x: eye_origin.x + aim.x * crate::sim::constants::NAILGUN_MUZZLE_OFFSET_M,
+            y: eye_origin.y + aim.y * crate::sim::constants::NAILGUN_MUZZLE_OFFSET_M,
+            z: eye_origin.z + aim.z * crate::sim::constants::NAILGUN_MUZZLE_OFFSET_M,
+        };
         let projectile_id = self.projectiles.spawn(origin, aim, player_id, current_tick);
         let velocity = self
             .projectiles

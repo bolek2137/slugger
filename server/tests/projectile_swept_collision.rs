@@ -9,7 +9,7 @@
 use slugger_server::game_contract::{
     HitLocation, PlayerId, SimulationConfig, Vec3, NAILGUN_DAMAGE,
 };
-use slugger_server::sim::constants::HITBOX_BODY_OFFSET_Y_M;
+use slugger_server::sim::constants::{HITBOX_BODY_OFFSET_Y_M, PLAYER_EYE_HEIGHT_M};
 use slugger_server::sim::Simulation;
 
 fn open_arena_config() -> SimulationConfig {
@@ -25,7 +25,8 @@ fn open_arena_config() -> SimulationConfig {
 
 /// Normalizes `from` -> `to` so the nailgun receives a unit aim direction.
 fn aim(from: Vec3, to: Vec3) -> Vec3 {
-    let delta = Vec3::new(to.x - from.x, to.y - from.y, to.z - from.z);
+    let origin = Vec3::new(from.x, from.y + PLAYER_EYE_HEIGHT_M, from.z);
+    let delta = Vec3::new(to.x - origin.x, to.y - origin.y, to.z - origin.z);
     let length = (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).sqrt();
     assert!(length > 0.0, "aim source and target must differ");
     Vec3::new(delta.x / length, delta.y / length, delta.z / length)

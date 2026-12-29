@@ -1,8 +1,8 @@
 import {
   computeAnimationState,
   inputForCameraYaw,
+  NAILGUN_MUZZLE_OFFSET_M,
   playerColor,
-  RAILGUN_DAMAGE,
 } from './game/contract';
 import { DEFAULT_SERVER_URL } from './network/protocol';
 import type {
@@ -308,8 +308,6 @@ function start(): void {
     keys[binding as keyof MovementKeys] = pressed;
   };
 
-  // Local player position tracked from snapshots for fire-origin visuals.
-  let localPosition: { x: number; y: number; z: number } | null = null;
   // Last known positions of all players (for hit-effect placement).
   const playerPositions = new Map<
     number,
@@ -336,16 +334,6 @@ function start(): void {
     void client.sendFireCommand(selectedWeapon, aimDirection, viewTick);
 
     // Cosmetic feedback predicted locally.
-    const origin = localPosition ?? {
-      x: cameraState.position.x,
-      y: cameraState.position.y,
-      z: cameraState.position.z,
-    };
-    const originArray: [number, number, number] = [
-      origin.x,
-      origin.y,
-      origin.z,
-    ];
     const forwardArray: [number, number, number] = [aim[0], aim[1], aim[2]];
 
     if (selectedWeapon === 'railgun') {
@@ -353,7 +341,13 @@ function start(): void {
       // triggered by the server-confirmed shot result alongside the beam.
       audio.unlock();
     } else {
-      // Nailgun projectile: cosmetic linear movement.
+      // Nailgun projectile: cosmetic linear movement from the same muzzle
+      // offset used by the authoritative server.
+      const originArray: [number, number, number] = [
+        cameraState.position.x + forwardArray[0] * NAILGUN_MUZZLE_OFFSET_M,
+        cameraState.position.y + forwardArray[1] * NAILGUN_MUZZLE_OFFSET_M,
+        cameraState.position.z + forwardArray[2] * NAILGUN_MUZZLE_OFFSET_M,
+      ];
       const velocity: [number, number, number] = [
         forwardArray[0] * 30,
         forwardArray[1] * 30,
@@ -434,6 +428,11 @@ function start(): void {
   // Wire authoritative combat events to the HUD, audio and renderer.
   // The client never decides a hit — it only renders what the server confirms.
   client.onShotResult((event) => {
+    if (event.weaponId !== 'railgun') {
+      // Nailgun hits are resolved later by the projectile simulation; its
+      // fire-time shotResult is always a miss. Damage events drive feedback.
+      return;
+    }
     hud.onShotResult(event);
     // Beam and discharge sound are emitted together from the authoritative
     // shot event, so charging/rejected clicks remain silent and unsynced.
@@ -450,21 +449,25 @@ function start(): void {
       event.weaponId,
       2000,
     );
+    if (event.weaponId === 'nailgun') {
+      audio.playNailgunFire();
+    }
   });
 
   client.onDamageEvent((event) => {
     hud.onDamageEvent(event);
     const targetPos = playerPositions.get(event.targetId);
     if (targetPos) {
-      const isKill = event.damage >= RAILGUN_DAMAGE;
+      const isKill = event.remainingHealth <= 0;
       renderer.spawnHitEffect(
         [targetPos.x, targetPos.y, targetPos.z],
         isKill ? 'kill' : 'wound',
         400,
       );
     }
-    // Local player took damage: play the damage-taken sound.
+    // Local player took damage: update health and play the damage-taken sound.
     if (event.targetId === client.localPlayerId) {
+      hud.setHealth(event.remainingHealth);
       audio.playDamageTaken();
     }
   });
@@ -590,7 +593,6 @@ function start(): void {
     const local = sampled.find(
       (player) => player.playerId === client.localPlayerId,
     );
-    localPosition = local ? { ...local.position } : null;
     if (local) {
       hud.setHealth(local.health);
     }

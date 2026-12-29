@@ -408,8 +408,8 @@ export const RAILGUN_CHARGE_MS = 2000;
 /** Railgun post-shot recovery duration in milliseconds (authoritative). */
 export const RAILGUN_RECOVERY_MS = 3000;
 
-/** Nailgun minimum fire interval in milliseconds (4 shots/second = 250ms). */
-export const NAILGUN_FIRE_INTERVAL_MS = 250;
+/** Nailgun muzzle offset forward from the eye along the aim direction. */
+export const NAILGUN_MUZZLE_OFFSET_M = 0.5;
 
 /** Railgun damage per hit. */
 export const RAILGUN_DAMAGE = 100;
