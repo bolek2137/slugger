@@ -30,7 +30,7 @@
 | FIX-013 | ✅ Integrated | 6f583f7 | work/fix-013-frame-pacing |
 | BOT-003 | ✅ Integrated | da0adc2 | work/bot-003-practice-target |
 | VISUAL-004 | ✅ Integrated | 5b55866 | work/visual-004-game-polish |
-| FIX-014 | ✅ Implemented | (pending integration) | work/fix-014-join-reliability |
+| FIX-014 | ✅ Integrated | 7ee344b | work/fix-014-join-reliability |
 
 ## Release
 
@@ -274,7 +274,7 @@
 
 ### FIX-014 — Three-Player Join Reliability
 
-- **Status:** ✅ Implemented on `work/fix-014-join-reliability`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `7ee344b` (branch commit `fb57437`).
 - **Task spec:** `docs/tasks/FIX-014.md`
 - **Worktree:** `/home/aiagent/slugger-joinfix` (branch `work/fix-014-join-reliability`, base `5b55866`)
 - **Goal:** Ensure three or more players can join reliably, including stale clients after a release.
