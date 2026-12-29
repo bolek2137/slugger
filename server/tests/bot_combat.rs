@@ -129,6 +129,7 @@ async fn railgun_body_hit() -> Value {
 
     assert_hit(name, &shot, &damage, target.id, "body");
     assert_eq!(death["playerId"].as_u64(), Some(target.id));
+    assert_eq!(death["serverTick"], damage["serverTick"]);
     assert!(shot["serverTick"].as_u64().unwrap() >= shooter.hello_tick + 240);
     assert!(
         (shot["origin"]["y"].as_f64().unwrap()
@@ -190,7 +191,18 @@ async fn railgun_headshot() -> Value {
     .await
     .expect("headshot damage event");
 
+    let death = wait_for_type(
+        &mut target,
+        &mut recorder,
+        "deathEvent",
+        Duration::from_secs(2),
+    )
+    .await
+    .expect("headshot instant death event");
+
     assert_hit(name, &shot, &damage, target.id, "head");
+    assert_eq!(death["playerId"].as_u64(), Some(target.id));
+    assert_eq!(death["serverTick"], damage["serverTick"]);
     let end = &shot["end"];
     let head_center = (
         target_position.x,
@@ -214,6 +226,7 @@ async fn railgun_headshot() -> Value {
         "targetId": target.id,
         "shot": shot,
         "damage": damage,
+        "death": death,
     });
     write_summary(name, &summary);
     recorder.finish();

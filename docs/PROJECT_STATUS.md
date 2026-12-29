@@ -22,6 +22,7 @@
 | FIX-009 | ✅ Integrated | 5c72681 | work/fix-009-railgun-beam-recovery |
 | FIX-010 | ✅ Integrated | 5293321 | work/fix-010-railgun-beam-audio |
 | BOT-001 | ✅ Integrated | 5a6f123 | work/bot-001-combat-scenarios |
+| BOT-002 | ✅ Implemented | (pending integration) | work/bot-002-headshot-verification |
 
 ## Release
 
@@ -184,3 +185,12 @@
 - **Goal:** Run repeatable two-bot fights over the real WebSocket protocol and capture authoritative data for combat/hitbox analysis.
 - **Key changes:** Reusable bot/server/recorder helpers; railgun body-hit, headshot, and head-miss scenarios; a 6-second free fight with a railgun bot and a nailgun bot; JSONL and summary output under `target/bot-combat/`.
 - **Checks:** All four scenarios pass individually and together; free-fight data shows railgun/nailgun shots, projectile spawns, hits, damage, death, and no unmatched railgun hits. `cargo clippy --manifest-path server/Cargo.toml --test bot_combat -- -D warnings` PASS; `./scripts/check.sh` 11/11 PASS.
+
+### BOT-002 — Hitbox Surface and Headshot Instant-Death Verification
+
+- **Status:** ✅ Implemented on `work/bot-002-headshot-verification`; pending integration into `main`.
+- **Task spec:** `docs/tasks/BOT-002.md`
+- **Worktree:** `/home/aiagent/slugger-botcheck` (branch `work/bot-002-headshot-verification`, base `00176e4`)
+- **Goal:** Prove bot logs show correct hitbox-surface registration and same-tick railgun headshot death.
+- **Key changes:** Headshot scenario now waits for and records the death event, asserts death serverTick equals the 100-damage event tick, and includes it in the summary; body/head scenarios assert full 3D endpoint distance against the authoritative hitbox radii.
+- **Checks:** Body endpoint distance 0.7500 m (0.75 m body radius); head endpoint distance 0.3000 m (0.30 m head radius); headshot damage 100, remaining health 0, death at the same tick; miss has no damage. `cargo test --manifest-path server/Cargo.toml --test bot_combat -- --nocapture` PASS; `./scripts/check.sh` 11/11 PASS.
