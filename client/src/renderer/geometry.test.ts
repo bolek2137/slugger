@@ -84,6 +84,7 @@ describe('sphere geometry', () => {
         color: [0.1, 0.2, 0.3],
         isLocal: true,
         animationState: 'idle',
+        aimYaw: 0,
       },
       {
         playerId: 2,
@@ -92,6 +93,7 @@ describe('sphere geometry', () => {
         color: [0.4, 0.5, 0.6],
         isLocal: false,
         animationState: 'idle',
+        aimYaw: 0,
       },
     ];
     const target = new Float32Array(PLAYER_INSTANCE_FLOATS * 2);

@@ -25,6 +25,11 @@ async fn three_humans_and_practice_bot_share_one_world() {
         clients.iter().map(|client| client.id).collect::<Vec<_>>(),
         vec![1, 2, 3]
     );
+    for (index, client) in clients.iter_mut().enumerate() {
+        client
+            .send_input_with_yaw(0.0, 0.0, false, (index as f32 + 1.0) * 0.5)
+            .await;
+    }
 
     for client in &mut clients {
         let snapshot = wait_until(client, &mut recorder, Duration::from_secs(5), |message| {
@@ -38,7 +43,17 @@ async fn three_humans_and_practice_bot_share_one_world() {
                 .iter()
                 .filter_map(|player| player["playerId"].as_u64())
                 .collect();
-            ids.len() == 4 && [0, 1, 2, 3].iter().all(|expected| ids.contains(expected))
+            if ids.len() != 4 || ![0, 1, 2, 3].iter().all(|expected| ids.contains(expected)) {
+                return false;
+            }
+            (1..=3).all(|id| {
+                let expected = id as f64 * 0.5;
+                players
+                    .iter()
+                    .find(|player| player["playerId"].as_u64() == Some(id))
+                    .and_then(|player| player["aimYaw"].as_f64())
+                    .is_some_and(|yaw| (yaw - expected).abs() < 1.0e-4)
+            })
         })
         .await
         .expect("every client should see the bot and all three humans");

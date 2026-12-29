@@ -1,6 +1,6 @@
 /** Shared browser-side contracts for SLUGGER Phase 1. Lead-owned. */
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const PRODUCT_VERSION = '0.14.0';
 export const DEFAULT_SIMULATION_TICK_RATE_HZ = 120;
 export const DEFAULT_SNAPSHOT_RATE_HZ = 30;
@@ -37,6 +37,7 @@ export interface PlayerSnapshot {
   score: number;
   sleepingStartTick: number | null;
   lastInputSequence: number | null;
+  aimYaw: number;
 }
 
 export interface WorldSnapshot {
@@ -64,6 +65,8 @@ export interface SampledPlayer {
   health: number;
   score: number;
   sleepingStartTick: number | null;
+  /** Cosmetic camera yaw from the authoritative snapshot. */
+  aimYaw: number;
   /** Cosmetic animation state (computed by main.ts from velocity/lifecycle). */
   animationState?:
     | 'idle'
@@ -89,6 +92,8 @@ export interface InputState {
   /** Discrete jump intent from Mouse 2 (true on press frame; server
    *  validates grounded). One jump per press; holding does not repeat. */
   jump: boolean;
+  /** Cosmetic camera yaw in radians, synchronized for model facing. */
+  aimYaw: number;
 }
 
 export interface MovementKeys {
@@ -136,6 +141,8 @@ export interface RenderPlayer {
   velocity: Vec3;
   color: readonly [number, number, number];
   isLocal: boolean;
+  /** Cosmetic camera yaw; renderer converts it to model-facing yaw. */
+  aimYaw: number;
   /** Cosmetic animation state derived from velocity and lifecycle. */
   animationState:
     | 'idle'
@@ -213,13 +220,18 @@ export function playerColor(
 /** Normalizes diagonal keyboard input without changing analog direction. */
 export function normalizeInput(moveX: number, moveZ: number): InputState {
   if (!Number.isFinite(moveX) || !Number.isFinite(moveZ)) {
-    return { moveX: 0, moveZ: 0, jump: false };
+    return { moveX: 0, moveZ: 0, jump: false, aimYaw: 0 };
   }
   const magnitude = Math.hypot(moveX, moveZ);
   if (magnitude > 1) {
-    return { moveX: moveX / magnitude, moveZ: moveZ / magnitude, jump: false };
+    return {
+      moveX: moveX / magnitude,
+      moveZ: moveZ / magnitude,
+      jump: false,
+      aimYaw: 0,
+    };
   }
-  return { moveX, moveZ, jump: false };
+  return { moveX, moveZ, jump: false, aimYaw: 0 };
 }
 
 /**
@@ -233,10 +245,11 @@ export function inputForCameraYaw(keys: MovementKeys, yaw: number): InputState {
   const forwardZ = -Math.cos(yaw);
   const rightX = Math.cos(yaw);
   const rightZ = Math.sin(yaw);
-  return normalizeInput(
+  const input = normalizeInput(
     rightX * strafeAmount + forwardX * forwardAmount,
     rightZ * strafeAmount + forwardZ * forwardAmount,
   );
+  return { ...input, aimYaw: yaw };
 }
 
 /**

@@ -283,7 +283,7 @@ run_with_timeout "version_validation" "$STAGE_TIMEOUT" \
 
 # Safety: protocol version must be identical (and expected) across client/server definitions.
 # This guards against accidental bumps/mismatches; PROTOCOL_VERSION is only changed intentionally.
-EXPECTED_PROTOCOL_VERSION=3
+EXPECTED_PROTOCOL_VERSION=4
 log "stage 1b: protocol version safety check (expected=$EXPECTED_PROTOCOL_VERSION)"
 protocol_check_failed=0
 for f in client/src/game/contract.ts client/src/network/protocol.ts server/src/game_contract.rs; do

@@ -24,9 +24,10 @@
 
 ## Humanoid presentation
 
-- `client/src/renderer/humanoid.ts` renders a cosmetic multi-part humanoid: armored torso/pelvis, shoulders, neck, head, visor, eyes, upper/lower arms, hands, thighs, shins, and boots.
+- `client/src/renderer/humanoid.ts` renders a cosmetic multi-part humanoid: armored torso/pelvis, shoulders, neck, head, eyes, upper/lower arms, hands, thighs, shins, and boots.
 - Head, limbs, and hands use smooth ellipsoid geometry; armor and boots use structured boxes. No external model assets are required.
-- Team colors are shaded per part, with skin tones, dark visor/boots, and bright eyes. Models face their movement direction; animation states are preserved.
+- The visor block has been removed so the face is clear; eyes sit on the front of the head. Team colors are shaded per part, with skin tones and dark boots.
+- Models face the synchronized camera yaw (converted to model-facing yaw), so stationary players make eye contact when aiming at each other. Movement direction remains the fallback when no yaw is available.
 - Legs are proportioned so the boots touch the arena floor at the authoritative ground height; hitboxes remain server-authoritative and unchanged.
 - A procedural walk cycle swings the thighs, shins, feet and arms with smoothed idle transitions. The animation is presentation-only.
 - The model is presentation only. Server-authoritative head/body hitboxes and their positions/dimensions are unchanged, and hitbox debug rendering remains available.
@@ -34,7 +35,7 @@
 ## In-game scoreboard
 
 - `client/src/renderer/scoreboard.ts` rasterizes names/scores into an offscreen canvas and composites it as a WebGL quad in the top-right of the game frame.
-- The local player is highlighted; the texture is only redrawn when scoreboard content changes.
+- The local player is highlighted; the texture is only redrawn when scoreboard content changes. The panel is 440 px wide (scaled down only on narrow viewports) with large text.
 - There is no HTML scoreboard element. The scoreboard is part of the rendered game frame, not a DOM overlay.
 
 ## Arena materials and lighting

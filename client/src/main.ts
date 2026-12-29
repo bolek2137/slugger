@@ -27,7 +27,12 @@ import { productVersion } from './version';
 import { createFpsMeter, measuredDeltaSeconds } from './framePacing';
 import { attemptVersionReload, isVersionMismatch } from './versionReload';
 
-const DEFAULT_INPUT: InputState = { moveX: 0, moveZ: 0, jump: false };
+const DEFAULT_INPUT: InputState = {
+  moveX: 0,
+  moveZ: 0,
+  jump: false,
+  aimYaw: 0,
+};
 
 function showError(message: string, webglFailure = false): void {
   const errorElement = document.getElementById('error');
@@ -91,6 +96,7 @@ function updateRenderPlayers(
       existing.velocity = player.velocity;
       existing.isLocal = player.playerId === localPlayerId;
       existing.animationState = animationState;
+      existing.aimYaw = player.aimYaw;
       continue;
     }
     target.push({
@@ -100,6 +106,7 @@ function updateRenderPlayers(
       color: playerColor(player.playerId),
       isLocal: player.playerId === localPlayerId,
       animationState,
+      aimYaw: player.aimYaw,
     });
   }
 }
@@ -535,11 +542,13 @@ function start(): void {
         existing.velocity.x = player.velocity.x;
         existing.velocity.y = player.velocity.y;
         existing.velocity.z = player.velocity.z;
+        existing.aimYaw = player.aimYaw;
       } else {
         debug.players[index] = {
           playerId: player.playerId,
           position: { ...player.position },
           velocity: { ...player.velocity },
+          aimYaw: player.aimYaw,
         };
       }
     }
@@ -609,7 +618,11 @@ function start(): void {
     const baseInput = client.session
       ? inputForCameraYaw(keys, cameraState.yaw)
       : DEFAULT_INPUT;
-    const input: InputState = { ...baseInput, jump };
+    const input: InputState = {
+      ...baseInput,
+      jump,
+      aimYaw: cameraState.yaw,
+    };
     client.setMovementInput(input);
 
     if (shouldWake) {

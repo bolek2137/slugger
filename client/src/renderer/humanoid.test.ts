@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createCubeGeometry,
   HUMANOID_PARTS,
+  modelYawForAim,
   rotateOffset,
   shadeColor,
   walkOffsetForPart,
@@ -14,7 +15,8 @@ describe('humanoid model', () => {
     expect(HUMANOID_PARTS.some((part) => part.shape === 'ellipsoid')).toBe(
       true,
     );
-    expect(HUMANOID_PARTS.some((part) => part.color === 'visor')).toBe(true);
+    expect(HUMANOID_PARTS.some((part) => part.color === 'visor')).toBe(false);
+    expect(HUMANOID_PARTS.some((part) => part.color === 'eye')).toBe(true);
     expect(HUMANOID_PARTS.some((part) => part.color === 'skin')).toBe(true);
   });
 
@@ -37,6 +39,11 @@ describe('humanoid model', () => {
     const rotated = rotateOffset([0, 0, -1], Math.PI / 2);
     expect(rotated[0]).toBeCloseTo(-1, 6);
     expect(rotated[2]).toBeCloseTo(0, 6);
+  });
+
+  it('maps camera aim yaw to model-facing yaw', () => {
+    expect(modelYawForAim(0)).toBeCloseTo(0);
+    expect(modelYawForAim(Math.PI / 2)).toBe(-Math.PI / 2);
   });
 
   it('shades team colors without leaving the valid color range', () => {

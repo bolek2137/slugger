@@ -12,7 +12,15 @@ describe('client input protocol', () => {
       moveX: 0.5,
       moveZ: -0.25,
       jump: true,
+      aimYaw: 0,
     });
+  });
+
+  it('includes cosmetic camera yaw when supplied', () => {
+    const message = JSON.parse(
+      encodeClientInput(9, 0, 0, false, Math.PI / 2),
+    ) as Record<string, unknown>;
+    expect(message.aimYaw).toBe(Math.PI / 2);
   });
 
   it('sends jump=false after the key is released', () => {

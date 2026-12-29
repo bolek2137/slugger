@@ -14,7 +14,7 @@ const CANVAS_WIDTH = 512;
 const CANVAS_HEIGHT = 256;
 const MAX_ROWS = 8;
 const MARGIN_PX = 16;
-const DISPLAY_WIDTH_PX = 300;
+const DISPLAY_WIDTH_PX = 440;
 
 export interface ScoreboardRow {
   name: string;

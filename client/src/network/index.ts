@@ -54,11 +54,21 @@ export interface CombatClient extends MultiplayerClient {
 export function createMultiplayerClient(): CombatClient {
   let session: SessionInfo | null = null;
   let interpolator = createSnapshotInterpolator();
-  let latestInput: InputState = { moveX: 0, moveZ: 0, jump: false };
+  let latestInput: InputState = {
+    moveX: 0,
+    moveZ: 0,
+    jump: false,
+    aimYaw: 0,
+  };
   /** Last input actually transmitted, so transient inputs (e.g. a single
    *  jump press pulse) are sent immediately instead of relying on the
    *  periodic timer, which can race with requestAnimationFrame and drop them. */
-  let lastSentInput: InputState = { moveX: 0, moveZ: 0, jump: false };
+  let lastSentInput: InputState = {
+    moveX: 0,
+    moveZ: 0,
+    jump: false,
+    aimYaw: 0,
+  };
   let sendTimer: ReturnType<typeof setInterval> | null = null;
 
   const combat = createCombatNetwork();
@@ -170,7 +180,8 @@ export function createMultiplayerClient(): CombatClient {
       if (
         state.moveX !== lastSentInput.moveX ||
         state.moveZ !== lastSentInput.moveZ ||
-        state.jump !== lastSentInput.jump
+        state.jump !== lastSentInput.jump ||
+        state.aimYaw !== lastSentInput.aimYaw
       ) {
         lastSentInput = { ...state };
         socket.sendInput(state);
