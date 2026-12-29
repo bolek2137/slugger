@@ -12,13 +12,10 @@ import type { WeaponId } from '../game/contract';
 
 /** Health thresholds for HUD colouring. */
 const HEALTH_OVERHEALTH = 100;
-const HEALTH_WOUND = 50;
 
-const COLOUR_OVERHEALTH = '#7ee3c7'; // green
 const COLOUR_HEALTHY = '#f2f5fa'; // off-white
 const COLOUR_WOUND = '#ffcf5c'; // yellow
 const COLOUR_CRITICAL = '#ff6b6b'; // red
-const COLOUR_DEAD = '#8c9ab5'; // gray
 
 /** Creates a health HUD that displays accumulated health (uncapped, can exceed 100). */
 export function createHealthHUD(
@@ -35,43 +32,43 @@ export function createHealthHUD(
   const barBg = document.createElement('div');
   barBg.style.position = 'relative';
   barBg.style.width = '220px';
-  barBg.style.height = '32px';
-  barBg.style.background = 'rgba(255,255,255,0.10)';
-  barBg.style.borderRadius = '8px';
+  barBg.style.height = '24px';
+  barBg.style.background = 'rgba(0,0,0,0.55)';
+  barBg.style.borderRadius = '6px';
   barBg.style.overflow = 'hidden';
 
   const barFill = document.createElement('div');
   barFill.style.position = 'absolute';
   barFill.style.left = '0';
-  barFill.style.bottom = '6px';
-  barFill.style.height = '10px';
+  barFill.style.top = '0';
+  barFill.style.height = '100%';
   barFill.style.width = '100%';
-  barFill.style.background = COLOUR_HEALTHY;
-  barFill.style.borderRadius = '5px';
+  barFill.style.background = '#ff6b6b';
+  barFill.style.borderRadius = '6px';
   barFill.style.transition = 'width 0.15s ease, background-color 0.15s ease';
 
   const label = document.createElement('div');
   label.textContent = 'HEALTH';
   label.style.position = 'absolute';
-  label.style.top = '4px';
+  label.style.top = '2px';
   label.style.left = '8px';
-  label.style.fontSize = '0.65rem';
+  label.style.fontSize = '0.6rem';
   label.style.textTransform = 'uppercase';
   label.style.letterSpacing = '0.12em';
-  label.style.color = 'rgba(255,255,255,0.55)';
+  label.style.color = 'rgba(255,255,255,0.6)';
   label.style.pointerEvents = 'none';
   label.style.zIndex = '2';
 
   const value = document.createElement('div');
   value.textContent = '100';
   value.style.position = 'absolute';
-  value.style.top = '10px';
+  value.style.top = '50%';
   value.style.left = '50%';
-  value.style.transform = 'translateX(-50%)';
-  value.style.fontSize = '1.2rem';
+  value.style.transform = 'translate(-50%, -50%)';
+  value.style.fontSize = '1rem';
   value.style.fontWeight = '800';
-  value.style.color = '#f2f5fa';
-  value.style.textShadow = '0 0 10px rgba(0,0,0,0.7)';
+  value.style.color = '#ffffff';
+  value.style.textShadow = '0 0 8px rgba(0,0,0,0.9)';
   value.style.pointerEvents = 'none';
   value.style.zIndex = '2';
   value.style.whiteSpace = 'nowrap';
@@ -130,23 +127,10 @@ export function createHealthHUD(
   let health = 100;
   let feedbackTimeout: ReturnType<typeof setTimeout> | null = null;
 
-  function setHealthColor(h: number): void {
-    if (h <= 0) {
-      barFill.style.background = COLOUR_DEAD;
-      value.style.color = COLOUR_DEAD;
-    } else if (h > HEALTH_OVERHEALTH) {
-      barFill.style.background = COLOUR_OVERHEALTH;
-      value.style.color = COLOUR_OVERHEALTH;
-    } else if (h >= HEALTH_WOUND) {
-      barFill.style.background = COLOUR_HEALTHY;
-      value.style.color = COLOUR_HEALTHY;
-    } else if (h > 0) {
-      barFill.style.background = COLOUR_WOUND;
-      value.style.color = COLOUR_WOUND;
-    } else {
-      barFill.style.background = COLOUR_CRITICAL;
-      value.style.color = COLOUR_CRITICAL;
-    }
+  function setHealthColor(): void {
+    // Health bar is always red; keep text white for contrast on red.
+    barFill.style.background = '#ff6b6b';
+    value.style.color = '#ffffff';
   }
 
   function setBarWidth(h: number): void {
@@ -176,7 +160,7 @@ export function createHealthHUD(
       health = newHealth;
       value.textContent = String(Math.trunc(health));
       setBarWidth(health);
-      setHealthColor(health);
+      setHealthColor();
     },
     setVersion(version: string): void {
       versionEl.textContent = `v${version}`;
