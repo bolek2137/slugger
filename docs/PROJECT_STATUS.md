@@ -27,6 +27,7 @@
 | VISUAL-002 | ✅ Integrated | 45f0018 | work/visual-002-arena-materials |
 | FIX-012 | ✅ Integrated | 4652b0b | work/fix-012-nailgun-path-parity |
 | VISUAL-003 | ✅ Integrated | 3dfe25a | work/visual-003-humanoid-polish |
+| FIX-013 | ✅ Implemented | (pending integration) | work/fix-013-frame-pacing |
 
 ## Release
 
@@ -238,3 +239,12 @@
 - **Goal:** Replace the six-cube humanoid with a smoother, more readable multi-part model while preserving authoritative hitboxes.
 - **Key changes:** 20 cosmetic parts with smooth ellipsoids and structured armor/boots; team-shaded armor, skin tones, visor; movement-facing yaw; preserved animation states and hitbox debug rendering.
 - **Checks:** Typecheck/lint/renderer tests pass (21 tests). Browser two-client verification shows the model at multiple angles with no console errors. `./scripts/check.sh` 11/11 PASS.
+
+### FIX-013 — FPS Counter and Frame Pacing
+
+- **Status:** ✅ Implemented on `work/fix-013-frame-pacing`; pending integration into `main`.
+- **Task spec:** `docs/tasks/FIX-013.md`
+- **Worktree:** `/home/aiagent/slugger-frame-pacing` (branch `work/fix-013-frame-pacing`, base `742c518`)
+- **Goal:** Stabilize FPS reporting and smooth cosmetic/player presentation without changing authoritative simulation.
+- **Key changes:** 500 ms windowed FPS publication; measured frame-delta projectile integration; server-tick snapshot interpolation with slow clock-offset tracking and bounded 75 ms late-snapshot extrapolation.
+- **Checks:** Client tests 100/100, typecheck/lint/format/build pass; `./scripts/check.sh` 11/11 PASS. Two-client Chromium/SwiftShader verification at 320×180 reports stable ~60 FPS with no console errors. Steady-speed variation fell from 8.74% (remote) / 7.12% (local) on `main` to 1.06% / 0.96%; max sampled frame step fell from ~0.132 m to ~0.106 m.

@@ -21,7 +21,10 @@ interface SluggerDebugState {
   playerInstances: number;
   /** Number of live railgun traces currently being rendered. */
   activeBeams: number;
+  /** CPU time spent in the renderer for the most recent frame. */
   frameCpuMs: number;
+  /** Latest windowed frames-per-second measurement. */
+  fps: number;
   lastError: string | null;
 }
 

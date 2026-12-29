@@ -9,6 +9,8 @@
 - Render at the browser's available frame rate (independent, ideally 60+ FPS). Do not assume 120 FPS.
 - Rendering frequency never determines gameplay physics or simulation step.
 - Interpolate server snapshots using simulation tick information (120 Hz simulation baseline, 30 Hz initial snapshot target, 100 ms initial interpolation buffer target; all configurable per docs/ARCHITECTURE.md).
+- Measure FPS over a 500 ms window and publish the HUD value at most once per window instead of writing a noisy per-frame value.
+- Cosmetic projectiles use the measured animation-frame delta (bounded for tab stalls), not a fixed 16 ms step, so their visual speed is independent of render rate.
 - Renderer consumes presentation state; it does not own or advance authoritative simulation.
 
 ## MVP renderables

@@ -24,6 +24,7 @@ import { createCombatHUD } from './combat/hud';
 import { createCombatAudio } from './combat/audio';
 import { applyConfirmedShotFeedback } from './combat/feedback';
 import { productVersion } from './version';
+import { createFpsMeter, measuredDeltaSeconds } from './framePacing';
 
 const DEFAULT_INPUT: InputState = { moveX: 0, moveZ: 0, jump: false };
 
@@ -118,6 +119,7 @@ function createDebugState(serverUrl: string): SluggerDebugState {
     playerInstances: 0,
     activeBeams: 0,
     frameCpuMs: 0,
+    fps: 0,
     lastError: null,
   };
 }
@@ -237,8 +239,8 @@ function start(): void {
   let lastDomUpdateAt = 0;
   let stopped = false;
 
-  // FPS smoothing state.
-  let fpsSmoothed = 0;
+  // FPS is measured over a window and published at the same bounded cadence.
+  const fpsMeter = createFpsMeter();
 
   // Combat state.
   const hud = createCombatHUD();
@@ -577,14 +579,14 @@ function start(): void {
     if (stopped) {
       return;
     }
-    const deltaSeconds = Math.min(Math.max((now - lastFrameAt) / 1000, 0), 0.1);
+    const deltaSeconds = measuredDeltaSeconds(now, lastFrameAt);
     lastFrameAt = now;
 
-    // FPS: instantaneous per-frame rate with light exponential smoothing,
-    // updated every frame so the HUD number responds to frame-time changes.
-    const instantaneousFps = deltaSeconds > 0 ? 1.0 / deltaSeconds : 0;
-    fpsSmoothed = fpsSmoothed * 0.9 + instantaneousFps * 0.1;
-    hud.setFps(fpsSmoothed);
+    const measuredFps = fpsMeter.sample(now);
+    if (measuredFps !== null) {
+      hud.setFps(measuredFps);
+      debug.fps = measuredFps;
+    }
 
     const sampled = client.sample(now);
     for (const player of sampled) {
@@ -636,6 +638,7 @@ function start(): void {
       serverTick: client.diagnostics.serverTick,
       camera: cameraState,
       players: renderPlayers,
+      deltaSeconds,
     });
     updateDiagnostics(now, sampled);
     const network = client.diagnostics;

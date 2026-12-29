@@ -157,6 +157,8 @@ export interface RenderFrame {
   serverTick: number;
   camera: CameraState;
   players: readonly RenderPlayer[];
+  /** Measured presentation delta for cosmetic effects; never advances gameplay. */
+  deltaSeconds: number;
 }
 
 export interface RendererDiagnostics {

@@ -160,6 +160,8 @@ Per ADR-0006 (120 Hz fixed server simulation baseline), Phase 1 implementations 
 - Independence from client rendering frequency / variable frame delta.
 - Snapshot-to-simulation-tick association.
 - Snapshot scheduling independent of simulation frequency (30 Hz initial target, configurable).
+- Snapshot interpolation on the server-tick timeline under irregular arrival timing, including startup, joins/leaves, stale snapshots and bounded late-snapshot extrapolation (FIX-013).
+- Windowed FPS measurement and measured-delta cosmetic projectile integration at 30/60/144 Hz (FIX-013).
 
 Benchmarking (Phase 1 integration, record results): measure 60 Hz, 120 Hz, and 128 Hz; compare server CPU usage, average/worst tick execution time, tick overruns, collision consistency, and player-count scaling. Keep 120 Hz as baseline unless measurements show a material technical problem.
 
@@ -226,6 +228,18 @@ Verifies the canonical control scheme (Mouse 1 = fire, Mouse 2 = jump, Space = w
 11. **Space scroll:** Pressing Space does not scroll the page while the game has focus.
 
 Record browser name/version, OS, and observed result for each check.
+
+### Frame pacing verification (FIX-013)
+
+After building the client and server and connecting two local clients:
+
+1. Read `window.__SLUGGER_GAME__.fps` several times over at least 3 seconds. Values must track the actual animation-frame cadence (allowing for software-rendering limits) and update about twice per second, not jitter every frame.
+2. Move one player at full speed while sampling that player's `window.__SLUGGER_GAME__.players` position from both clients each animation frame.
+3. In the steady-speed portion, verify there are no repeated-position holds followed by catch-up jumps; per-frame speed should remain close to the server's authoritative 6 m/s cap.
+4. Fire the nailgun and confirm the cosmetic projectile crosses the arena at the same apparent speed at different display refresh rates. Hits and damage remain server-confirmed.
+5. Confirm no console errors. Record browser, GPU/software renderer, resolution and observed frame rate.
+
+Unit coverage lives in `client/src/framePacing.test.ts`, `client/src/renderer/projectileMotion.test.ts` and `client/src/network/snapshotInterpolator.test.ts`. The interpolation tests inject irregular arrival timestamps and verify stable tick-timeline sampling and bounded extrapolation.
 
 
 ### Bootstrap browser verification record (2026-12-26)

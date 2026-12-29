@@ -22,6 +22,7 @@ import { createWebGL2Context, WEBGL2_CONTEXT_ATTRIBUTES } from './context';
 import { CLEAR_COLOR, formatInitError } from './scene';
 import { createArenaMaterials } from './materials';
 import { HumanoidRenderer } from './humanoid';
+import { advanceProjectile } from './projectileMotion';
 
 const STATIC_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
@@ -450,6 +451,7 @@ export function createGameRenderer(
       viewProjection: Float32Array,
       time: number,
       cameraPosition: Vec3,
+      deltaSeconds: number,
     ): void {
       // --- Railgun beams (lines) ---
       const liveBeams: ActiveBeam[] = [];
@@ -590,10 +592,9 @@ export function createGameRenderer(
         if (time >= projectile.endTime) {
           continue;
         }
-        // Simple linear cosmetic movement; server authoritative.
-        projectile.position[0] += projectile.velocity[0] * 0.016;
-        projectile.position[1] += projectile.velocity[1] * 0.016;
-        projectile.position[2] += projectile.velocity[2] * 0.016;
+        // Cosmetic linear movement using measured frame time; the server remains
+        // authoritative for the real projectile and its collisions.
+        advanceProjectile(projectile, deltaSeconds);
         liveProjectiles.push(projectile);
       }
       activeProjectiles.length = 0;
@@ -714,7 +715,12 @@ export function createGameRenderer(
 
         // Draw and age combat cosmetic effects.
         const t = now();
-        drawCombatEffects(viewProjection, t, frame.camera.position);
+        drawCombatEffects(
+          viewProjection,
+          t,
+          frame.camera.position,
+          frame.deltaSeconds,
+        );
 
         diagnostics.drawCalls = drawCalls;
         diagnostics.playerInstances = frame.players.length;
