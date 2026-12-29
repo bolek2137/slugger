@@ -28,7 +28,7 @@
 | FIX-012 | ✅ Integrated | 4652b0b | work/fix-012-nailgun-path-parity |
 | VISUAL-003 | ✅ Integrated | 3dfe25a | work/visual-003-humanoid-polish |
 | FIX-013 | ✅ Integrated | 6f583f7 | work/fix-013-frame-pacing |
-| BOT-003 | ✅ Implemented | (pending integration) | work/bot-003-practice-target |
+| BOT-003 | ✅ Integrated | da0adc2 | work/bot-003-practice-target |
 
 ## Release
 
@@ -253,7 +253,7 @@
 
 ### BOT-003 — Server Practice Bot Target
 
-- **Status:** ✅ Implemented on `work/bot-003-practice-target`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `da0adc2` (branch commit `d8069ad`).
 - **Task spec:** `docs/tasks/BOT-003.md`
 - **Worktree:** `/home/aiagent/slugger-practice-bot` (branch `work/bot-003-practice-target`, base `f7d2328`)
 - **Goal:** Add a server-managed practice target that appears in snapshots and can be shot with normal authoritative weapons.
