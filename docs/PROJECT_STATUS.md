@@ -33,7 +33,7 @@
 | FIX-014 | ✅ Integrated | 7ee344b | work/fix-014-join-reliability |
 | VISUAL-005 | ✅ Integrated | 1aa90f2 | work/visual-005-eye-contact |
 | FIX-015 | ✅ Integrated | 73755ff | work/fix-015-bot-lifecycle-scoreboard |
-| FIX-016 | ✅ Implemented | (pending integration) | work/fix-016-combat-movement |
+| FIX-016 | ✅ Integrated | 0f7280b | work/fix-016-combat-movement |
 
 ## Release
 
@@ -306,7 +306,7 @@
 
 ### FIX-016 — Combat State, Player Collision and Instant Railgun Fire
 
-- **Status:** ✅ Implemented on `work/fix-016-combat-movement`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `0f7280b` (branch commit `a78d075`).
 - **Task spec:** `docs/tasks/FIX-016.md`
 - **Worktree:** `/home/aiagent/slugger-combatfix2` (branch `work/fix-016-combat-movement`, base `8b9b60a`)
 - **Goal:** Prevent dead/sleeping fire, stop player overlap, and make the railgun fire immediately.
