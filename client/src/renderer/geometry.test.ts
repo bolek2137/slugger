@@ -4,8 +4,11 @@ import {
   ARENA_VERTEX_FLOATS,
   createArenaGeometry,
   createArenaGrid,
+  createIndustrialLightGeometry,
   createSphereGeometry,
   GRID_VERTEX_FLOATS,
+  industrialLightFixtures,
+  LIGHT_VERTEX_FLOATS,
   PLAYER_INSTANCE_FLOATS,
   SPHERE_VERTEX_FLOATS,
   sphereVertexCount,
@@ -17,6 +20,7 @@ describe('arena geometry', () => {
     const data = createArenaGeometry();
     expect(data.length % ARENA_VERTEX_FLOATS).toBe(0);
     expect(data.length / ARENA_VERTEX_FLOATS).toBe(30);
+    const materials = new Set<number>();
     for (let offset = 0; offset < data.length; offset += ARENA_VERTEX_FLOATS) {
       const x = data[offset];
       const y = data[offset + 1];
@@ -24,18 +28,35 @@ describe('arena geometry', () => {
       const nx = data[offset + 3];
       const ny = data[offset + 4];
       const nz = data[offset + 5];
+      const material = data[offset + 8];
       expect(Math.abs(x)).toBeLessThanOrEqual(24);
       expect(Math.abs(z)).toBeLessThanOrEqual(24);
       expect(y).toBeGreaterThanOrEqual(0);
       expect(y).toBeLessThanOrEqual(45);
       expect(Math.hypot(nx, ny, nz)).toBeCloseTo(1, 6);
+      expect(data[offset + 6]).toBeGreaterThanOrEqual(0);
+      expect(data[offset + 7]).toBeGreaterThanOrEqual(0);
+      materials.add(material);
     }
+    expect(materials).toEqual(new Set([0, 1]));
   });
 
   it('creates a bounded line grid', () => {
     const grid = createArenaGrid();
     expect(grid.length % GRID_VERTEX_FLOATS).toBe(0);
     expect(grid.length).toBeGreaterThan(0);
+  });
+
+  it('creates five ceiling fixtures with emissive panel geometry', () => {
+    const fixtures = industrialLightFixtures();
+    expect(fixtures).toHaveLength(5);
+    for (const fixture of fixtures) {
+      expect(fixture.position[1]).toBeLessThan(45);
+      expect(fixture.position[1]).toBeGreaterThan(40);
+    }
+    const data = createIndustrialLightGeometry(fixtures);
+    expect(data.length % LIGHT_VERTEX_FLOATS).toBe(0);
+    expect(data.length / LIGHT_VERTEX_FLOATS).toBeGreaterThan(0);
   });
 });
 

@@ -11,30 +11,17 @@ import { mat4LookAt, mat4Multiply, mat4Perspective } from './math';
 import {
   ARENA_VERTEX_FLOATS,
   createArenaGeometry,
-  createArenaGrid,
+  createIndustrialLightGeometry,
   createSphereGeometry,
-  GRID_VERTEX_FLOATS,
+  industrialLightFixtures,
+  LIGHT_VERTEX_FLOATS,
   SPHERE_VERTEX_FLOATS,
   sphereVertexCount,
 } from './geometry';
 import { createWebGL2Context, WEBGL2_CONTEXT_ATTRIBUTES } from './context';
 import { CLEAR_COLOR, formatInitError } from './scene';
+import { createArenaMaterials } from './materials';
 import { HumanoidRenderer } from './humanoid';
-
-const STATIC_VERTEX_SHADER = `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 aPosition;
-layout(location = 1) in vec3 aNormal;
-layout(location = 2) in vec3 aColor;
-uniform mat4 uViewProjection;
-out vec3 vNormal;
-out vec3 vColor;
-void main() {
-  gl_Position = uViewProjection * vec4(aPosition, 1.0);
-  vNormal = aNormal;
-  vColor = aColor;
-}
-`;
 
 const STATIC_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
@@ -66,6 +53,85 @@ in vec3 vColor;
 out vec4 outColor;
 void main() {
   outColor = vec4(vColor, 1.0);
+}
+`;
+
+const ARENA_VERTEX_SHADER = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPosition;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec2 aUV;
+layout(location = 3) in float aMaterial;
+uniform mat4 uViewProjection;
+out vec3 vNormal;
+out vec3 vWorldPosition;
+out vec2 vUV;
+out float vMaterial;
+void main() {
+  gl_Position = uViewProjection * vec4(aPosition, 1.0);
+  vNormal = aNormal;
+  vWorldPosition = aPosition;
+  vUV = aUV;
+  vMaterial = aMaterial;
+}
+`;
+
+const ARENA_FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+in vec3 vNormal;
+in vec3 vWorldPosition;
+in vec2 vUV;
+in float vMaterial;
+uniform sampler2D uWoodTexture;
+uniform sampler2D uMetalTexture;
+uniform vec3 uLightDirection;
+uniform vec3 uCameraPosition;
+uniform vec3 uLightPositions[5];
+uniform vec3 uLightColors[5];
+uniform float uCeilingHeight;
+out vec4 outColor;
+void main() {
+  float metalMask = 1.0 - step(0.5, abs(vNormal.y));
+  vec3 wood = texture(uWoodTexture, vUV).rgb;
+  vec3 metal = texture(uMetalTexture, vUV).rgb;
+  vec3 base = mix(wood, metal, metalMask);
+  vec3 normal = normalize(vNormal);
+  vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
+
+  float shininess = mix(20.0, 80.0, metalMask);
+  float specularStrength = mix(0.25, 0.85, metalMask);
+  float directional = max(dot(normal, normalize(-uLightDirection)), 0.0);
+  vec3 color = base * (0.22 + 0.28 * directional);
+
+  for (int i = 0; i < 5; i++) {
+    vec3 toLight = uLightPositions[i] - vWorldPosition;
+    float distanceToLight = length(toLight);
+    vec3 lightDirection = toLight / max(distanceToLight, 0.001);
+    float attenuation = 1.0 / (1.0 + 0.012 * distanceToLight * distanceToLight);
+    float diffuse = max(dot(normal, lightDirection), 0.0);
+    color += base * uLightColors[i] * diffuse * attenuation * 2.2;
+
+    vec3 halfway = normalize(lightDirection + viewDirection);
+    float specular = pow(max(dot(normal, halfway), 0.0), shininess);
+    color += uLightColors[i] * specular * specularStrength * attenuation;
+  }
+
+  // Reflect the emissive ceiling fixtures on the wooden floor. This is a
+  // cheap analytic reflection, not a second scene render.
+  if (metalMask < 0.5 && normal.y > 0.5) {
+    vec3 reflected = reflect(-viewDirection, normal);
+    if (reflected.y > 0.05) {
+      float travel = (uCeilingHeight - vWorldPosition.y) / reflected.y;
+      vec3 reflectionPoint = vWorldPosition + reflected * travel;
+      for (int i = 0; i < 5; i++) {
+        vec2 offset = reflectionPoint.xz - uLightPositions[i].xz;
+        float pool = exp(-dot(offset, offset) * 0.20);
+        color += uLightColors[i] * pool * 0.18;
+      }
+    }
+  }
+
+  outColor = vec4(color, 1.0);
 }
 `;
 
@@ -118,8 +184,11 @@ interface ViewProjectionProps {
   viewProjection: Float32Array;
 }
 
-/** Number of vertices in the four-sided beam tube (4 sides × 2 triangles × 3 vertices). */
-const BEAM_VERTEX_COUNT = 24;
+/** Number of segments around the circular beam. */
+const BEAM_SIDES = 12;
+
+/** Number of vertices in the beam tube (sides × 2 triangles × 3 vertices). */
+const BEAM_VERTEX_COUNT = BEAM_SIDES * 6;
 
 /** Transient railgun beam drawn from shooter to confirmed hit point. */
 interface ActiveBeam {
@@ -180,14 +249,24 @@ export function createGameRenderer(
 
   try {
     const arenaData = createArenaGeometry(arena);
-    const gridData = createArenaGrid(arena);
     const staticBuffer = regl.buffer({
       data: arenaData,
       usage: 'static',
     });
-    const gridBuffer = regl.buffer({
-      data: gridData,
+    const materials = createArenaMaterials(regl);
+    const lightFixtures = industrialLightFixtures(arena);
+    const lightData = createIndustrialLightGeometry(
+      lightFixtures,
+      arena.height,
+    );
+    const lightBuffer = regl.buffer({
+      data: lightData,
       usage: 'static',
+    });
+    const lightUniforms: Record<string, readonly [number, number, number]> = {};
+    lightFixtures.forEach((fixture, index) => {
+      lightUniforms[`uLightPositions[${index}]`] = fixture.position;
+      lightUniforms[`uLightColors[${index}]`] = [1.0, 0.88, 0.62];
     });
     // Sphere buffer retained for hit-effect flashes (cosmetic only).
     const sphereData = createSphereGeometry();
@@ -200,50 +279,72 @@ export function createGameRenderer(
     /** Dev-only: toggle hitbox visualization via toggleHitboxes(). */
     let showHitboxes = false;
 
+    interface ArenaDrawProps {
+      viewProjection: Float32Array;
+      cameraPosition: [number, number, number];
+    }
+
     const drawArena: DrawCommand = regl({
-      vert: STATIC_VERTEX_SHADER,
-      frag: STATIC_FRAGMENT_SHADER,
+      vert: ARENA_VERTEX_SHADER,
+      frag: ARENA_FRAGMENT_SHADER,
       attributes: {
         aPosition: {
           buffer: staticBuffer,
+          size: 3,
           stride: ARENA_VERTEX_FLOATS * 4,
           offset: 0,
         },
         aNormal: {
           buffer: staticBuffer,
+          size: 3,
           stride: ARENA_VERTEX_FLOATS * 4,
           offset: 3 * 4,
         },
-        aColor: {
+        aUV: {
           buffer: staticBuffer,
+          size: 2,
           stride: ARENA_VERTEX_FLOATS * 4,
           offset: 6 * 4,
         },
+        aMaterial: {
+          buffer: staticBuffer,
+          size: 1,
+          stride: ARENA_VERTEX_FLOATS * 4,
+          offset: 8 * 4,
+        },
       },
       uniforms: {
-        uViewProjection: regl.prop<ViewProjectionProps, 'viewProjection'>(
+        uViewProjection: regl.prop<ArenaDrawProps, 'viewProjection'>(
           'viewProjection',
         ),
+        uCameraPosition: regl.prop<ArenaDrawProps, 'cameraPosition'>(
+          'cameraPosition',
+        ),
+        uWoodTexture: materials.wood,
+        uMetalTexture: materials.metal,
         uLightDirection: LIGHT_DIRECTION,
+        ...lightUniforms,
+        uCeilingHeight: arena.height,
       },
       count: arenaData.length / ARENA_VERTEX_FLOATS,
       primitive: 'triangles',
       depth: { enable: true },
     });
 
-    const gridVertices = gridData.length / GRID_VERTEX_FLOATS;
-    const drawGrid: DrawCommand = regl({
+    const drawEmissive: DrawCommand = regl({
       vert: GRID_VERTEX_SHADER,
       frag: GRID_FRAGMENT_SHADER,
       attributes: {
         aPosition: {
-          buffer: gridBuffer,
-          stride: GRID_VERTEX_FLOATS * 4,
+          buffer: lightBuffer,
+          size: 3,
+          stride: LIGHT_VERTEX_FLOATS * 4,
           offset: 0,
         },
         aColor: {
-          buffer: gridBuffer,
-          stride: GRID_VERTEX_FLOATS * 4,
+          buffer: lightBuffer,
+          size: 3,
+          stride: LIGHT_VERTEX_FLOATS * 4,
           offset: 3 * 4,
         },
       },
@@ -252,8 +353,8 @@ export function createGameRenderer(
           'viewProjection',
         ),
       },
-      count: gridVertices,
-      primitive: 'lines',
+      count: lightData.length / LIGHT_VERTEX_FLOATS,
+      primitive: 'triangles',
       depth: { enable: true },
     });
 
@@ -426,8 +527,8 @@ export function createGameRenderer(
 
         const makeTube = (radius: number): Float32Array => {
           const corners: Array<[number, number, number]> = [];
-          for (let index = 0; index < 4; index += 1) {
-            const angle = Math.PI / 4 + (index * Math.PI) / 2;
+          for (let index = 0; index < BEAM_SIDES; index += 1) {
+            const angle = Math.PI / 4 + (index * Math.PI * 2) / BEAM_SIDES;
             const c = Math.cos(angle);
             const s = Math.sin(angle);
             corners.push([
@@ -437,13 +538,12 @@ export function createGameRenderer(
             ]);
           }
 
-          // Four rectangular sides make a tube around the beam axis. Unlike
-          // crossed planes through the axis, this remains visible when the
+          // A many-sided tube stays round from every angle, including when the
           // shooter's camera looks straight down the beam.
           const vertices: number[] = [];
-          for (let index = 0; index < 4; index += 1) {
+          for (let index = 0; index < BEAM_SIDES; index += 1) {
             const a = corners[index];
-            const b = corners[(index + 1) % 4];
+            const b = corners[(index + 1) % BEAM_SIDES];
             vertices.push(
               visualStartX + a[0],
               visualStartY + a[1],
@@ -478,9 +578,10 @@ export function createGameRenderer(
           drawCalls += 1;
         };
 
-        // Outer blue glow (thicker) + bright blue core.
-        drawPass(0.14, [0.1, 0.35, 1.0], alpha * 0.22);
-        drawPass(0.04, [0.55, 0.9, 1.0], alpha * 0.95);
+        // Soft outer glow, a wider halo, and a thin bright core.
+        drawPass(0.08, [0.08, 0.25, 0.9], alpha * 0.16);
+        drawPass(0.045, [0.2, 0.55, 1.0], alpha * 0.38);
+        drawPass(0.022, [0.75, 0.95, 1.0], alpha * 0.95);
       }
 
       // --- Nailgun projectiles (spheres) ---
@@ -599,8 +700,13 @@ export function createGameRenderer(
         mat4Multiply(viewProjection, projection, view);
 
         regl.clear({ color: CLEAR_COLOR, depth: 1 });
-        drawArena(viewProjectionProps);
-        drawGrid(viewProjectionProps);
+        const cameraPosition: [number, number, number] = [
+          frame.camera.position.x,
+          frame.camera.position.y,
+          frame.camera.position.z,
+        ];
+        drawArena({ viewProjection, cameraPosition });
+        drawEmissive(viewProjectionProps);
         drawCalls = 2;
         const animTimeSeconds = now() / 1000; // seconds for animation cycle
         humanoidRenderer.render(viewProjection, frame.players, animTimeSeconds);
@@ -670,7 +776,8 @@ export function createGameRenderer(
         }
         destroyed = true;
         staticBuffer.destroy();
-        gridBuffer.destroy();
+        lightBuffer.destroy();
+        materials.destroy();
         humanoidRenderer.destroy();
         beamBuffer.destroy();
         regl.destroy();

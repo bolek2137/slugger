@@ -12,12 +12,22 @@
 - Renderer consumes presentation state; it does not own or advance authoritative simulation.
 
 ## MVP renderables
-- One static enclosed square arena.
+- One static enclosed square arena with procedural wood floor and sheet-metal walls.
+- Five ceiling industrial light fixtures with emissive panels and analytic reflections.
 - Instanced player spheres.
 - Instanced health pickups.
-- Simple beam/line effect for railgun.
+- Slim circular railgun beam with layered glow.
 - Lightweight nailgun projectile rendering.
 - HTML/CSS crosshair and HUD overlays.
+
+## Arena materials and lighting
+
+- `client/src/renderer/materials.ts` generates deterministic wood and brushed-metal RGBA textures at startup; there are no external texture assets.
+- Arena vertices carry UV coordinates and a material ID. The floor selects the wood texture and walls select sheet metal; the grid overlay is not drawn so the materials remain visible.
+- `client/src/renderer/geometry.ts` creates five ceiling fixtures. Their emissive panels use an unlit shader so they remain visibly bright.
+- The arena fragment shader applies ambient/directional fill plus five point lights with distance attenuation, diffuse lighting, and Blinn-Phong specular highlights. Wood has broader/weaker highlights; sheet metal has tighter/stronger reflections.
+- Floor reflections of the ceiling fixtures are approximated analytically by reflecting the view ray to the ceiling plane and adding soft light pools. This is cosmetic; it does not affect authoritative gameplay.
+- The railgun trace uses a 12-sided tube with a thin bright core, a wider halo, and a soft outer glow rather than a large square cross-section.
 
 ## Camera controller
 
