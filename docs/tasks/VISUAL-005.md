@@ -29,7 +29,7 @@ Lead / integration.
 
 ## Base commit
 
-`5b497e6`. Branch commit `5107f65`; integrated at merge commit `1aa90f2`.
+`5b497e6`. Branch commit `5107f65`; integrated at merge commit `1aa90f2`; released as 0.33.0 at `2e2ef7b`.
 
 ## Worktree / branch
 

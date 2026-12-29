@@ -37,6 +37,7 @@
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
+| 0.33.0 | ✅ Released/deployed | 2e2ef7b | main | VISUAL-005 eye contact and presentation: visor removed, eyes on face, protocol v4 cosmetic `aimYaw` synchronization for eye contact, bot faces nearest human, scoreboard enlarged to 440 px. Client 112/112 tests and canonical validation passed; live two-client verification confirms eye contact (dot ≈ 1.0), larger scoreboard and no console errors. |
 | 0.32.0 | ✅ Released/deployed | c259c3c | main | VISUAL-004 humanoid polish (eyes/neck, grounded boots, procedural walk cycle, in-game WebGL scoreboard) and FIX-014 join reliability (three-human-plus-bot regression, one-shot cache-busting reload for stale clients after releases). Client 110/110 tests and canonical validation passed; live verification confirms 0.32.0, bot presence, in-game scoreboard pixels, no HTML scoreboard and no console errors. |
 | 0.31.0 | ✅ Released/deployed | 70d3247 | main | BOT-003 server-managed practice bot: optional `practice_bot` config, stationary `BOT` using normal authoritative hitboxes/damage/lifecycle and existing 5-second respawn. Enabled in production config; protocol integration and browser verification passed. |
 | 0.30.0 | ✅ Released/deployed | 9cdbe3f | main | FIX-013 FPS/frame pacing: 500 ms windowed FPS display, measured-delta cosmetic projectiles, and server-tick snapshot interpolation with slow clock-offset tracking and bounded 75 ms late-snapshot extrapolation. Client 100/100 tests and canonical validation passed; two-client browser verification showed stable ~60 FPS and ~1% steady-speed variation. |
@@ -285,7 +286,7 @@
 
 ### VISUAL-005 — Eye Contact, Clean Head and Larger Scoreboard
 
-- **Status:** ✅ Integrated into `main` at merge commit `1aa90f2` (branch commit `5107f65`).
+- **Status:** ✅ Integrated into `main` at merge commit `1aa90f2` (branch commit `5107f65`); released and deployed as **0.33.0** at release commit `2e2ef7b`.
 - **Task spec:** `docs/tasks/VISUAL-005.md`
 - **Worktree:** `/home/aiagent/slugger-eyes` (branch `work/visual-005-eye-contact`, base `5b497e6`)
 - **Goal:** Remove the visor block, place eyes correctly, synchronize facing for eye contact, and enlarge the in-game scoreboard.
