@@ -22,7 +22,7 @@
 | FIX-009 | ✅ Integrated | 5c72681 | work/fix-009-railgun-beam-recovery |
 | FIX-010 | ✅ Integrated | 5293321 | work/fix-010-railgun-beam-audio |
 | BOT-001 | ✅ Integrated | 5a6f123 | work/bot-001-combat-scenarios |
-| BOT-002 | ✅ Implemented | (pending integration) | work/bot-002-headshot-verification |
+| BOT-002 | ✅ Integrated | c02645f | work/bot-002-headshot-verification |
 
 ## Release
 
@@ -188,7 +188,7 @@
 
 ### BOT-002 — Hitbox Surface and Headshot Instant-Death Verification
 
-- **Status:** ✅ Implemented on `work/bot-002-headshot-verification`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `c02645f` (branch commit `7903b80`).
 - **Task spec:** `docs/tasks/BOT-002.md`
 - **Worktree:** `/home/aiagent/slugger-botcheck` (branch `work/bot-002-headshot-verification`, base `00176e4`)
 - **Goal:** Prove bot logs show correct hitbox-surface registration and same-tick railgun headshot death.
