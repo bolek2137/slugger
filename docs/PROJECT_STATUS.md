@@ -24,7 +24,7 @@
 | BOT-001 | ✅ Integrated | 5a6f123 | work/bot-001-combat-scenarios |
 | BOT-002 | ✅ Integrated | c02645f | work/bot-002-headshot-verification |
 | FIX-011 | ✅ Integrated | 49a2bd3 | work/fix-011-responsive-walking |
-| VISUAL-002 | ✅ Implemented | (pending integration) | work/visual-002-arena-materials |
+| VISUAL-002 | ✅ Integrated | 45f0018 | work/visual-002-arena-materials |
 
 ## Release
 
@@ -209,7 +209,7 @@
 
 ### VISUAL-002 — Rounded Beam and Industrial Arena Materials
 
-- **Status:** ✅ Implemented on `work/visual-002-arena-materials`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `45f0018` (branch commit `e83bf59`).
 - **Task spec:** `docs/tasks/VISUAL-002.md`
 - **Worktree:** `/home/aiagent/slugger-visual2` (branch `work/visual-002-arena-materials`, base `da16376`)
 - **Goal:** Slim rounded glowing railgun beam; procedural wood floor, sheet-metal walls, ceiling industrial lights, and reflective lighting.
