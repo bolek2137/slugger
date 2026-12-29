@@ -1,0 +1,58 @@
+//! Regression coverage for three human clients joining alongside the bot.
+
+#[allow(dead_code)]
+mod bot_combat_support;
+
+use std::time::Duration;
+
+use bot_combat_support::{start_server_with_config, wait_until, Bot, Recorder};
+use slugger_server::network::ServerConfig;
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn three_humans_and_practice_bot_share_one_world() {
+    let server = start_server_with_config(ServerConfig {
+        practice_bot: true,
+        ..ServerConfig::default()
+    })
+    .await;
+    let mut recorder = Recorder::new("multiplayer_capacity");
+    let mut clients = Vec::new();
+    for _ in 0..3 {
+        clients.push(Bot::connect(server.addr).await);
+    }
+
+    assert_eq!(
+        clients.iter().map(|client| client.id).collect::<Vec<_>>(),
+        vec![1, 2, 3]
+    );
+
+    for client in &mut clients {
+        let snapshot = wait_until(client, &mut recorder, Duration::from_secs(5), |message| {
+            if message.get("type").and_then(|value| value.as_str()) != Some("snapshot") {
+                return false;
+            }
+            let Some(players) = message["players"].as_array() else {
+                return false;
+            };
+            let ids: Vec<u64> = players
+                .iter()
+                .filter_map(|player| player["playerId"].as_u64())
+                .collect();
+            ids.len() == 4 && [0, 1, 2, 3].iter().all(|expected| ids.contains(expected))
+        })
+        .await
+        .expect("every client should see the bot and all three humans");
+
+        let names: Vec<&str> = snapshot["players"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|player| player["name"].as_str())
+            .collect();
+        assert!(names.contains(&"BOT"));
+    }
+
+    recorder.finish();
+    drop(clients);
+    server.stop().await;
+}

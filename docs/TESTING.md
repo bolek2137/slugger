@@ -150,6 +150,15 @@ cargo test --manifest-path server/Cargo.toml --test practice_bot -- --nocapture
 
 For browser verification, build client/server, start the server with the bot enabled, connect a browser client, confirm `BOT` appears in the arena/scoreboard, shoot it with the nailgun and railgun, and verify authoritative damage/death followed by respawn after 5 seconds. Record console errors (must be none).
 
+### Multiplayer capacity and stale-client recovery (FIX-014)
+
+Three human clients can share a server with the practice bot; the regression test connects all three through the real protocol and verifies every client sees all four players:
+```bash
+cargo test --manifest-path server/Cargo.toml --test multiplayer_capacity -- --nocapture
+```
+
+If a browser has a stale client after a release, the server's version-mismatch response triggers one cache-busting reload (preserving `?server=`). A five-minute session cooldown prevents reload loops; if the mismatch persists, the normal error remains visible. Unit coverage is in `client/src/versionReload.test.ts`. For a manual three-player check, open three independent browser clients and confirm all receive unique IDs and see each other plus `BOT`.
+
 ## How to add tests
 
 ### Unit tests
