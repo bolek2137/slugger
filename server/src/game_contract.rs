@@ -5,7 +5,7 @@
 
 /// Compatibility identifier for the Phase 2 client/server protocol.
 pub const PROTOCOL_VERSION: u16 = 4;
-pub const PRODUCT_VERSION: &str = "0.34.0";
+pub const PRODUCT_VERSION: &str = "0.35.0";
 pub const DEFAULT_TICK_RATE_HZ: u32 = 120;
 pub const DEFAULT_SNAPSHOT_RATE_HZ: u32 = 30;
 pub const DEFAULT_INPUT_RATE_HZ: u32 = 60;
