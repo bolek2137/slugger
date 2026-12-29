@@ -26,7 +26,7 @@
 | FIX-011 | ✅ Integrated | 49a2bd3 | work/fix-011-responsive-walking |
 | VISUAL-002 | ✅ Integrated | 45f0018 | work/visual-002-arena-materials |
 | FIX-012 | ✅ Integrated | 4652b0b | work/fix-012-nailgun-path-parity |
-| VISUAL-003 | ✅ Implemented | (pending integration) | work/visual-003-humanoid-polish |
+| VISUAL-003 | ✅ Integrated | 3dfe25a | work/visual-003-humanoid-polish |
 
 ## Release
 
@@ -230,7 +230,7 @@
 
 ### VISUAL-003 — Humanoid Model Polish
 
-- **Status:** ✅ Implemented on `work/visual-003-humanoid-polish`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `3dfe25a` (branch commit `0d28d2d`).
 - **Task spec:** `docs/tasks/VISUAL-003.md`
 - **Worktree:** `/home/aiagent/slugger-humanoid` (branch `work/visual-003-humanoid-polish`, base `dee72c9`)
 - **Goal:** Replace the six-cube humanoid with a smoother, more readable multi-part model while preserving authoritative hitboxes.
