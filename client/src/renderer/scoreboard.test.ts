@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ScoreboardEntry } from '../game/contract';
-import { scoreboardRows, scoreboardSignature } from './scoreboard';
+import {
+  SCOREBOARD_DISPLAY_WIDTH_PX,
+  SCOREBOARD_FONT_PX,
+  scoreboardRows,
+  scoreboardSignature,
+} from './scoreboard';
 
 function entry(
   playerId: number,
@@ -12,6 +17,12 @@ function entry(
 }
 
 describe('in-game scoreboard model', () => {
+  it('keeps the compact panel size while using larger text', () => {
+    expect(SCOREBOARD_DISPLAY_WIDTH_PX).toBe(300);
+    expect(SCOREBOARD_FONT_PX.row).toBeGreaterThan(18);
+    expect(SCOREBOARD_FONT_PX.title).toBeGreaterThan(25);
+  });
+
   it('maps authoritative snapshot rows and marks the local player', () => {
     const rows = scoreboardRows([
       entry(1, 'PLAYER1', 3, true),

@@ -32,6 +32,7 @@
 | VISUAL-004 | ✅ Integrated | 5b55866 | work/visual-004-game-polish |
 | FIX-014 | ✅ Integrated | 7ee344b | work/fix-014-join-reliability |
 | VISUAL-005 | ✅ Integrated | 1aa90f2 | work/visual-005-eye-contact |
+| FIX-015 | ✅ Implemented | (pending integration) | work/fix-015-bot-lifecycle-scoreboard |
 
 ## Release
 
@@ -292,3 +293,12 @@
 - **Goal:** Remove the visor block, place eyes correctly, synchronize facing for eye contact, and enlarge the in-game scoreboard.
 - **Key changes:** Visor removed; protocol v4 adds cosmetic `aimYaw` to input/snapshots; server stores per-player facing and bot tracks nearest human; renderer converts camera yaw to model-facing yaw; scoreboard enlarged to 440 px.
 - **Checks:** Client tests 112/112, server tests/clippy pass, three-player capacity test passes, `./scripts/check.sh` 11/11 PASS. Browser verification confirms both players' models face each other (dot ≈ 1.0), enlarged scoreboard pixels, no HTML scoreboard and no console errors.
+
+### FIX-015 — Practice Bot Lifecycle and Scoreboard Font Size
+
+- **Status:** ✅ Implemented on `work/fix-015-bot-lifecycle-scoreboard`; pending integration into `main`.
+- **Task spec:** `docs/tasks/FIX-015.md`
+- **Worktree:** `/home/aiagent/slugger-bot-scoreboard` (branch `work/fix-015-bot-lifecycle-scoreboard`, base `b85caa9`)
+- **Goal:** Remove the practice bot when a second human joins and make scoreboard text larger without changing its 300 px panel size.
+- **Key changes:** World syncs bot presence against human session count; bot leaves at two humans and returns for solo play; scoreboard title/subtitle/row fonts increased while width stays 300 px.
+- **Checks:** Bot lifecycle and capacity tests pass; browser verification confirms solo bot, removal on second human, return after departure, and no console errors. `./scripts/check.sh` 11/11 PASS.
