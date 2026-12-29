@@ -282,8 +282,8 @@ python3 scripts/playtest.py --scenario combat --duration 120
 | Metric | Source | Expected |
 |--------|--------|----------|
 | Average walking speed | Snapshot position deltas | ≈ 6.0 m/s (max walk speed) |
-| Acceleration time | Time to reach ~5 m/s | Determined by 12 m/s² steering |
-| Stopping time | Time to near-stop after release | Determined by 10 m/s² ground friction |
+| Acceleration time | Time to reach ~5 m/s | ≈ 0.15 s to 6 m/s with 40 m/s² steering |
+| Stopping time | Time to near-stop after release | ≈ 0.15 s from 6 m/s with 40 m/s² ground friction |
 | Jump apex | Max Y position during jump | 36 m (20 × 1.8 m character height) |
 | Jump duration | Airborne-to-landing time | ≈ 4 s (2 s up + 2 s down) |
 | Grounded/airborne ratio | Snapshot `grounded` flag | Varies by scenario |

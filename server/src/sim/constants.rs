@@ -74,13 +74,19 @@ pub const GRAVITY_M_S2: f32 = 18.0;
 pub const JUMP_VELOCITY_M_S: f32 = 36.0;
 
 /// Horizontal walking acceleration in metres per second squared.
-pub const STEERING_ACCELERATION_M_S2: f32 = 12.0;
+///
+/// Tuned for responsive first-person control: at 120 Hz the player reaches the
+/// 6 m/s walking cap in about 0.15 s from rest.
+pub const STEERING_ACCELERATION_M_S2: f32 = 40.0;
 
 /// Maximum horizontal walking speed in metres per second.
 pub const MAX_WALK_SPEED_M_S: f32 = 6.0;
 
 /// Ground friction deceleration in metres per second squared (applied when grounded with no input).
-pub const GROUND_FRICTION_M_S2: f32 = 10.0;
+///
+/// Matches the responsive acceleration tuning so releasing input stops the
+/// player from full walking speed in about 0.15 s.
+pub const GROUND_FRICTION_M_S2: f32 = 40.0;
 
 /// Airborne horizontal control factor (0 = no air control, 1 = full ground control).
 pub const AIR_CONTROL_FACTOR: f32 = 0.4;
