@@ -34,7 +34,7 @@
 | VISUAL-005 | ✅ Integrated | 1aa90f2 | work/visual-005-eye-contact |
 | FIX-015 | ✅ Integrated | 73755ff | work/fix-015-bot-lifecycle-scoreboard |
 | FIX-016 | ✅ Integrated | 0f7280b | work/fix-016-combat-movement |
-| AUDIO-002 | ✅ Implemented | (pending integration) | work/audio-002-rewarding-sound |
+| AUDIO-002 | ✅ Integrated | 2ca8f47 | work/audio-002-rewarding-sound |
 
 ## Release
 
@@ -316,7 +316,7 @@
 
 ### AUDIO-002 — Rewarding Synth Sound Palette
 
-- **Status:** ✅ Implemented on `work/audio-002-rewarding-sound`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `2ca8f47` (branch commit `d0b2155`).
 - **Task spec:** `docs/tasks/AUDIO-002.md`
 - **Worktree:** `/home/aiagent/slugger-audio2` (branch `work/audio-002-rewarding-sound`, base `423e6de`)
 - **Goal:** Make synthesized combat audio more pleasant and impactful, with a distinct headshot reward cue.
