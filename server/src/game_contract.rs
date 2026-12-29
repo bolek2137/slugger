@@ -363,8 +363,13 @@ pub struct SimulationSnapshot {
 pub enum SimulationError {
     PlayerAlreadyExists(PlayerId),
     PlayerNotFound(PlayerId),
+    /// Player exists but is dead/sleeping and cannot perform the action.
+    PlayerNotActive(PlayerId),
     InvalidInput(InputValidationError),
-    StaleInput { last: Option<u64>, received: u64 },
+    StaleInput {
+        last: Option<u64>,
+        received: u64,
+    },
 }
 
 impl core::fmt::Display for SimulationError {
@@ -372,6 +377,9 @@ impl core::fmt::Display for SimulationError {
         match self {
             Self::PlayerAlreadyExists(id) => write!(f, "player {} already exists", id.0),
             Self::PlayerNotFound(id) => write!(f, "player {} does not exist", id.0),
+            Self::PlayerNotActive(id) => {
+                write!(f, "player {} is not active", id.0)
+            }
             Self::InvalidInput(error) => write!(f, "invalid input: {error}"),
             Self::StaleInput { last, received } => {
                 write!(f, "stale input sequence {received}; last accepted {last:?}")
@@ -601,8 +609,8 @@ pub const DEFAULT_WEAPON_STATE: WeaponState = WeaponState {
     railgun_recovery_end_tick: None,
 };
 
-/** Railgun charge duration in milliseconds. */
-pub const RAILGUN_CHARGE_MS: u64 = 2000;
+/** Legacy railgun charge duration; firing no longer waits for a charge. */
+pub const RAILGUN_CHARGE_MS: u64 = 0;
 /** Railgun post-shot recovery duration in milliseconds (authoritative). */
 pub const RAILGUN_RECOVERY_MS: u64 = 3000;
 

@@ -33,6 +33,7 @@
 | FIX-014 | ✅ Integrated | 7ee344b | work/fix-014-join-reliability |
 | VISUAL-005 | ✅ Integrated | 1aa90f2 | work/visual-005-eye-contact |
 | FIX-015 | ✅ Integrated | 73755ff | work/fix-015-bot-lifecycle-scoreboard |
+| FIX-016 | ✅ Implemented | (pending integration) | work/fix-016-combat-movement |
 
 ## Release
 
@@ -302,3 +303,12 @@
 - **Goal:** Remove the practice bot when a second human joins and make scoreboard text larger without changing its 300 px panel size.
 - **Key changes:** World syncs bot presence against human session count; bot leaves at two humans and returns for solo play; scoreboard title/subtitle/row fonts increased while width stays 300 px.
 - **Checks:** Bot lifecycle and capacity tests pass; browser verification confirms solo bot, removal on second human, return after departure, and no console errors. `./scripts/check.sh` 11/11 PASS.
+
+### FIX-016 — Combat State, Player Collision and Instant Railgun Fire
+
+- **Status:** ✅ Implemented on `work/fix-016-combat-movement`; pending integration into `main`.
+- **Task spec:** `docs/tasks/FIX-016.md`
+- **Worktree:** `/home/aiagent/slugger-combatfix2` (branch `work/fix-016-combat-movement`, base `8b9b60a`)
+- **Goal:** Prevent dead/sleeping fire, stop player overlap, and make the railgun fire immediately.
+- **Key changes:** Server lifecycle gate for railgun/nailgun; deterministic horizontal player-player collision in the fixed simulation; railgun charge gate removed while 3-second recovery remains authoritative.
+- **Checks:** Client 114/114, server 156 unit + integration suites pass, `./scripts/check.sh` 11/11 PASS. Browser verification confirms immediate railgun fire (shot result without charge delay), bot death/respawn and no console errors; collision and dead-fire covered by simulation/unit tests.

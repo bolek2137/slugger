@@ -15,7 +15,6 @@ use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 
 type Ws = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
-const CHARGE_TICKS: u64 = 240;
 const RECOVERY_TICKS: u64 = 360;
 /// Allow for scheduling/snapshot jitter around the 3-second recovery boundary.
 const RECOVERY_BOUNDARY_TOLERANCE_TICKS: u64 = 30;
@@ -143,11 +142,11 @@ async fn railgun_trace_uses_eye_origin_and_recovery_blocks_until_three_seconds()
     wait_for_two_players(&mut attacker.ws).await;
     wait_for_two_players(&mut observer.ws).await;
 
-    // Start firing shortly before the 2-second charge completes so the test
-    // also proves that the charge is required.
-    let charge_probe_tick = attacker.hello_tick + CHARGE_TICKS - 30;
-    let attacker_snapshot = wait_until_server_tick(&mut attacker.ws, charge_probe_tick).await;
-    let _ = wait_until_server_tick(&mut observer.ws, charge_probe_tick).await;
+    // Start firing immediately after both clients are ready; the railgun no
+    // longer has a charge delay.
+    let attacker_snapshot = wait_until_server_tick(&mut attacker.ws, attacker.hello_tick).await;
+    let _ = wait_until_server_tick(&mut observer.ws, attacker.hello_tick).await;
+    let fire_start_tick = attacker_snapshot["serverTick"].as_u64().unwrap();
 
     let (shooter_x, shooter_y, shooter_z) = player_position(&attacker_snapshot, attacker.player_id);
     let (target_x, target_y, target_z) = player_position(&attacker_snapshot, observer.player_id);
@@ -218,11 +217,14 @@ async fn railgun_trace_uses_eye_origin_and_recovery_blocks_until_three_seconds()
     let first_tick = first["serverTick"].as_u64().unwrap();
     let second_tick = second["serverTick"].as_u64().unwrap();
 
-    // First shot cannot happen before the unchanged 2-second charge completes.
+    // The first click fires immediately; no charge wait is required.
     assert!(
-        first_tick >= attacker.hello_tick + CHARGE_TICKS,
-        "first shot at tick {first_tick} bypassed charge started at {}",
-        attacker.hello_tick
+        first_tick >= fire_start_tick,
+        "first shot at tick {first_tick} predates firing start {fire_start_tick}"
+    );
+    assert!(
+        first_tick <= fire_start_tick + RECOVERY_BOUNDARY_TOLERANCE_TICKS,
+        "first shot at tick {first_tick} was delayed past {fire_start_tick}"
     );
 
     // The live hit/trace origin is on the shooter's eye line, not at their feet.
@@ -238,9 +240,8 @@ async fn railgun_trace_uses_eye_origin_and_recovery_blocks_until_three_seconds()
     // Both clients see exactly the same authoritative trace.
     assert_eq!(first, &observer_shots[0]);
 
-    // Repeated fire during recovery cannot produce a shot. Charging overlaps
-    // recovery, so the next accepted shot is at the 3-second boundary (plus
-    // scheduling tolerance), not after another 2-second charge.
+    // Repeated fire during recovery cannot produce a shot. The next accepted
+    // shot is at the 3-second boundary (plus scheduling tolerance).
     let cadence = second_tick - first_tick;
     assert!(
         cadence >= RECOVERY_TICKS,
@@ -248,7 +249,7 @@ async fn railgun_trace_uses_eye_origin_and_recovery_blocks_until_three_seconds()
     );
     assert!(
         cadence <= RECOVERY_TICKS + RECOVERY_BOUNDARY_TOLERANCE_TICKS,
-        "recovery plus a second full charge should not be required: {cadence} ticks"
+        "recovery should last about three seconds: {cadence} ticks"
     );
 
     let _ = shutdown_tx.send(());

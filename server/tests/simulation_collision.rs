@@ -1,6 +1,8 @@
 //! Public-API tests for wall, floor, ceiling and corner contacts.
 
-use slugger_server::game_contract::{InputCommand, InputState, PlayerId, SimulationConfig};
+use slugger_server::game_contract::{
+    InputCommand, InputState, LifecycleState, PlayerId, SimulationConfig, Vec3,
+};
 use slugger_server::sim::Simulation;
 
 const EPSILON: f32 = 1.0e-4;
@@ -322,4 +324,70 @@ fn corner_contact_resolves_both_walls_without_penetration() {
     assert!(player.position.x < bound);
     assert!(player.position.z < bound);
     assert_inside_arena(&simulation, PlayerId(1));
+}
+
+#[test]
+fn overlapping_players_are_separated_horizontally() {
+    let mut simulation = Simulation::new(contact_config());
+    simulation.add_player(PlayerId(1)).unwrap();
+    simulation.add_player(PlayerId(2)).unwrap();
+    simulation.player_mut(PlayerId(1)).unwrap().position = Vec3::new(0.0, 0.5, 0.0);
+    simulation.player_mut(PlayerId(2)).unwrap().position = Vec3::new(0.25, 0.5, 0.0);
+
+    simulation.step();
+
+    let first = simulation.player(PlayerId(1)).unwrap().position;
+    let second = simulation.player(PlayerId(2)).unwrap().position;
+    let distance = ((second.x - first.x).powi(2) + (second.z - first.z).powi(2)).sqrt();
+    assert!(
+        distance >= 1.0 - EPSILON,
+        "players still overlap: {distance}"
+    );
+    assert_inside_arena(&simulation, PlayerId(1));
+    assert_inside_arena(&simulation, PlayerId(2));
+}
+
+#[test]
+fn coincident_players_separate_deterministically() {
+    let mut first_run = Simulation::new(contact_config());
+    first_run.add_player(PlayerId(1)).unwrap();
+    first_run.add_player(PlayerId(2)).unwrap();
+    first_run.player_mut(PlayerId(1)).unwrap().position = Vec3::new(0.0, 0.5, 0.0);
+    first_run.player_mut(PlayerId(2)).unwrap().position = Vec3::new(0.0, 0.5, 0.0);
+    first_run.step();
+
+    let mut second_run = Simulation::new(contact_config());
+    second_run.add_player(PlayerId(1)).unwrap();
+    second_run.add_player(PlayerId(2)).unwrap();
+    second_run.player_mut(PlayerId(1)).unwrap().position = Vec3::new(0.0, 0.5, 0.0);
+    second_run.player_mut(PlayerId(2)).unwrap().position = Vec3::new(0.0, 0.5, 0.0);
+    second_run.step();
+
+    for id in [PlayerId(1), PlayerId(2)] {
+        let a = first_run.player(id).unwrap().position;
+        let b = second_run.player(id).unwrap().position;
+        assert_close(a.x, b.x);
+        assert_close(a.z, b.z);
+    }
+    let first = first_run.player(PlayerId(1)).unwrap().position;
+    let second = first_run.player(PlayerId(2)).unwrap().position;
+    let distance = ((second.x - first.x).powi(2) + (second.z - first.z).powi(2)).sqrt();
+    assert!(distance >= 1.0 - EPSILON);
+}
+
+#[test]
+fn sleeping_players_do_not_collide() {
+    let mut simulation = Simulation::new(contact_config());
+    simulation.add_player(PlayerId(1)).unwrap();
+    simulation.add_player(PlayerId(2)).unwrap();
+    simulation.player_mut(PlayerId(1)).unwrap().position = Vec3::new(0.0, 0.5, 0.0);
+    simulation.player_mut(PlayerId(2)).unwrap().position = Vec3::new(0.0, 0.5, 0.0);
+    simulation.player_mut(PlayerId(2)).unwrap().lifecycle = LifecycleState::Sleeping;
+
+    simulation.step();
+
+    let first = simulation.player(PlayerId(1)).unwrap().position;
+    let second = simulation.player(PlayerId(2)).unwrap().position;
+    let distance = ((second.x - first.x).powi(2) + (second.z - first.z).powi(2)).sqrt();
+    assert!(distance < EPSILON);
 }

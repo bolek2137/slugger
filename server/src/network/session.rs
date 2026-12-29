@@ -322,6 +322,13 @@ where
                             message: error.to_string(),
                             close: true,
                         },
+                        crate::game_contract::SimulationError::PlayerNotActive(_) => {
+                            ProtocolError {
+                                code: ERROR_INVALID_INPUT,
+                                message: error.to_string(),
+                                close: false,
+                            }
+                        }
                         crate::game_contract::SimulationError::PlayerAlreadyExists(_) => {
                             ProtocolError {
                                 code: ERROR_INVALID_MESSAGE,
@@ -454,6 +461,11 @@ where
             code: ERROR_INVALID_MESSAGE,
             message: error.to_string(),
             close: true,
+        },
+        crate::game_contract::SimulationError::PlayerNotActive(_) => ProtocolError {
+            code: ERROR_INVALID_INPUT,
+            message: error.to_string(),
+            close: false,
         },
     };
     let keep_open = !protocol_error.close;

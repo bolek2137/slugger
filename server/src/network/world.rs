@@ -230,9 +230,7 @@ impl<S: SimulationApi> World<S> {
                 let result = self.simulation.add_player(player_id).map(|()| {
                     self.sessions.insert(player_id, ());
                     self.facing_yaws.insert(player_id, 0.0);
-                    let mut ws = DEFAULT_WEAPON_STATE;
-                    // Start initial railgun charge so first shot can fire after charge duration.
-                    self.railgun.start_charge(&mut ws, self.simulation.tick());
+                    let ws = DEFAULT_WEAPON_STATE;
                     self.weapon_states.insert(player_id, ws);
                     RegisterResponse {
                         player_id,
@@ -292,12 +290,6 @@ impl<S: SimulationApi> World<S> {
                         state.selected = weapon_id;
                         // Selecting a weapon clears in-progress railgun charge.
                         state.railgun_charge_start_tick = None;
-                        // Re-arm railgun charge when selecting railgun.
-                        if weapon_id == WeaponId::Railgun
-                            && !self.railgun.is_in_recovery(state, self.simulation.tick())
-                        {
-                            self.railgun.start_charge(state, self.simulation.tick());
-                        }
                     }
                     debug!(
                         player_id = player_id.0,
@@ -360,6 +352,13 @@ impl<S: SimulationApi> World<S> {
                     let _ = response.send(Err(SimulationError::PlayerNotFound(player_id)));
                     return;
                 }
+                let shooter_active = self.simulation.player(player_id).is_some_and(|player| {
+                    player.lifecycle == crate::game_contract::LifecycleState::Active
+                });
+                if !shooter_active {
+                    let _ = response.send(Err(SimulationError::PlayerNotActive(player_id)));
+                    return;
+                }
                 if duplicate {
                     let last = self.fire_dedup.last_sequence(player_id);
                     let _ = response.send(Err(SimulationError::StaleInput {
@@ -380,15 +379,6 @@ impl<S: SimulationApi> World<S> {
                         };
                         // Ensure selected weapon matches command.
                         weapon_state.selected = WeaponId::Railgun;
-
-                        // Lazy charge start: first fire intent begins charging when not
-                        // in recovery and no charge is in progress. This preserves the
-                        // 2s charge mechanic without a separate charge input message.
-                        if weapon_state.railgun_charge_start_tick.is_none()
-                            && !self.railgun.is_in_recovery(weapon_state, tick)
-                        {
-                            self.railgun.start_charge(weapon_state, tick);
-                        }
 
                         let Some(shooter) = self.simulation.player(player_id) else {
                             let _ = response.send(Err(SimulationError::PlayerNotFound(player_id)));
@@ -674,18 +664,6 @@ pub(crate) async fn run<S>(
                     shared_tick.store(world.simulation.tick(), Ordering::Relaxed);
                 }
                 world.drain_combat_events(&broadcast_tx);
-                // Keep railgun charging whenever a charge is not in progress.
-                // Charging intentionally overlaps post-shot recovery: the 2 s
-                // charge may complete during the 3 s recovery, but firing
-                // remains blocked until the recovery boundary.
-                let tick = world.simulation.tick();
-                for state in world.weapon_states.values_mut() {
-                    if state.selected == WeaponId::Railgun
-                        && state.railgun_charge_start_tick.is_none()
-                    {
-                        world.railgun.start_charge(state, tick);
-                    }
-                }
                 while let Ok(command) = commands.try_recv() {
                     world.handle(command, &broadcast_tx);
                 }
@@ -762,6 +740,37 @@ mod tests {
         world.simulation.remove_player(PlayerId(2)).unwrap();
         world.sync_practice_bot(&broadcast_tx);
         assert!(world.simulation.player(PRACTICE_BOT_ID).is_some());
+    }
+
+    #[test]
+    fn dead_player_cannot_fire_weapons() {
+        for weapon_id in [WeaponId::Railgun, WeaponId::Nailgun] {
+            let mut world = practice_world(false);
+            let player_id = PlayerId(1);
+            world.sessions.insert(player_id, ());
+            world.simulation.add_player(player_id).unwrap();
+            world.weapon_states.insert(player_id, DEFAULT_WEAPON_STATE);
+            world.simulation.player_mut(player_id).unwrap().lifecycle = LifecycleState::Dead;
+            let (broadcast_tx, _broadcast_rx) = broadcast::channel(8);
+            let (response_tx, response_rx) = oneshot::channel();
+
+            world.handle(
+                WorldCommand::FireCommand {
+                    player_id,
+                    sequence: 1,
+                    weapon_id,
+                    aim_direction: Vec3::new(1.0, 0.0, 0.0),
+                    view_tick: 0,
+                    response: response_tx,
+                },
+                &broadcast_tx,
+            );
+
+            assert_eq!(
+                response_rx.blocking_recv().unwrap(),
+                Err(SimulationError::PlayerNotActive(player_id))
+            );
+        }
     }
 
     #[test]

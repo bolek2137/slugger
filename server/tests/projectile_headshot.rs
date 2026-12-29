@@ -153,7 +153,6 @@ fn railgun_headshot_is_instant_death_regardless_of_health() {
         railgun_charge_start_tick: None,
         railgun_recovery_end_tick: None,
     };
-    railgun.start_charge(&mut weapon_state, 0);
 
     let shooter_position = Vec3::new(0.0, 0.75, 0.0);
     let target_position = Vec3::new(10.0, 0.75, 0.0);
@@ -180,7 +179,7 @@ fn railgun_headshot_is_instant_death_regardless_of_health() {
     };
     let arena = slugger_server::game_contract::ArenaConfig::default();
 
-    // Charge completes at tick 240 (started at tick 0).
+    // The railgun fires immediately; no charge wait is required.
     let result = railgun
         .fire(
             &mut weapon_state,
@@ -189,7 +188,7 @@ fn railgun_headshot_is_instant_death_regardless_of_health() {
             &other_players,
             &arena,
             &command,
-            240,
+            0,
         )
         .unwrap();
 

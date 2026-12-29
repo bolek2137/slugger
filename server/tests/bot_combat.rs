@@ -130,7 +130,7 @@ async fn railgun_body_hit() -> Value {
     assert_hit(name, &shot, &damage, target.id, "body");
     assert_eq!(death["playerId"].as_u64(), Some(target.id));
     assert_eq!(death["serverTick"], damage["serverTick"]);
-    assert!(shot["serverTick"].as_u64().unwrap() >= shooter.hello_tick + 240);
+    assert!(shot["serverTick"].as_u64().unwrap() >= shooter.hello_tick);
     assert!(
         (shot["origin"]["y"].as_f64().unwrap()
             - f64::from(shooter_position.y + PLAYER_EYE_HEIGHT_M))

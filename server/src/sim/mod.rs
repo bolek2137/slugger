@@ -46,9 +46,9 @@ pub mod projectile;
 use std::collections::BTreeMap;
 
 use crate::game_contract::{
-    DamageEvent, DeathEvent, InputCommand, InputState, LifecycleState, PickupEvent, PlayerId,
-    PlayerState, ProjectileState, RespawnEvent, ShotResult, SimulationConfig, SimulationError,
-    SimulationSnapshot, Vec3,
+    ArenaConfig, DamageEvent, DeathEvent, InputCommand, InputState, LifecycleState, PickupEvent,
+    PlayerId, PlayerState, ProjectileState, RespawnEvent, ShotResult, SimulationConfig,
+    SimulationError, SimulationSnapshot, Vec3,
 };
 pub use crate::game_contract::{FixedStepAccumulator, SimulationApi, StepAdvance};
 pub use crate::sim::nailgun::{fire_interval_ticks, validate_aim, Nailgun, NailgunError};
@@ -234,6 +234,15 @@ impl Simulation {
             motion::clamp_horizontal_speed(&mut player.state, &movement);
         }
 
+        // 8. Resolve player-player overlap so models cannot occupy the same
+        // horizontal space. A final arena pass keeps everyone in bounds.
+        self.resolve_player_collisions(&arena);
+        for player in self.players.values_mut() {
+            if player.state.lifecycle == LifecycleState::Active {
+                collision::resolve_arena_contacts(&mut player.state, &arena, &movement);
+            }
+        }
+
         self.tick = self.tick.wrapping_add(1);
 
         // Players who died this tick transition to Sleeping. Sleeping players
@@ -286,6 +295,58 @@ impl Simulation {
             }
             if let Some(event) = death_event {
                 self.pending_death_events.push(event);
+            }
+        }
+    }
+
+    /// Resolves horizontal overlap between active players using deterministic
+    /// pairwise positional correction. Vertical separation is intentionally
+    /// ignored so jumping over another player remains possible.
+    fn resolve_player_collisions(&mut self, arena: &ArenaConfig) {
+        let min_distance = arena.player_radius.max(0.0) * 2.0;
+        if min_distance <= 0.0 {
+            return;
+        }
+        let ids: Vec<PlayerId> = self.players.keys().copied().collect();
+        for _ in 0..4 {
+            let mut corrections: Vec<(PlayerId, f32, f32)> = Vec::new();
+            for (index, first_id) in ids.iter().enumerate() {
+                for second_id in ids.iter().skip(index + 1) {
+                    let Some(first) = self.players.get(first_id) else {
+                        continue;
+                    };
+                    let Some(second) = self.players.get(second_id) else {
+                        continue;
+                    };
+                    if first.state.lifecycle != LifecycleState::Active
+                        || second.state.lifecycle != LifecycleState::Active
+                    {
+                        continue;
+                    }
+                    let dx = second.state.position.x - first.state.position.x;
+                    let dz = second.state.position.z - first.state.position.z;
+                    let distance_squared = dx * dx + dz * dz;
+                    if distance_squared >= min_distance * min_distance {
+                        continue;
+                    }
+                    let (nx, nz, overlap) = if distance_squared > 1.0e-8 {
+                        let distance = distance_squared.sqrt();
+                        (dx / distance, dz / distance, min_distance - distance)
+                    } else {
+                        (1.0, 0.0, min_distance)
+                    };
+                    corrections.push((*first_id, -nx * overlap * 0.5, -nz * overlap * 0.5));
+                    corrections.push((*second_id, nx * overlap * 0.5, nz * overlap * 0.5));
+                }
+            }
+            if corrections.is_empty() {
+                break;
+            }
+            for (id, correction_x, correction_z) in corrections {
+                if let Some(player) = self.players.get_mut(&id) {
+                    player.state.position.x += correction_x;
+                    player.state.position.z += correction_z;
+                }
             }
         }
     }
@@ -379,6 +440,9 @@ impl Simulation {
             .players
             .get(&player_id)
             .ok_or(SimulationError::PlayerNotFound(player_id))?;
+        if player.state.lifecycle != LifecycleState::Active {
+            return Err(SimulationError::PlayerNotActive(player_id));
+        }
         let origin = Vec3 {
             x: player.state.position.x,
             y: player.state.position.y + crate::sim::constants::PLAYER_EYE_HEIGHT_M,
@@ -412,11 +476,18 @@ impl Simulation {
         sequence: u64,
         current_tick: u64,
     ) -> Result<ShotResult, SimulationError> {
+        let player = self
+            .players
+            .get(&player_id)
+            .ok_or(SimulationError::PlayerNotFound(player_id))?;
+        if player.state.lifecycle != LifecycleState::Active {
+            return Err(SimulationError::PlayerNotActive(player_id));
+        }
+
         let nailgun = self
             .nailguns
             .get_mut(&player_id)
             .ok_or(SimulationError::PlayerNotFound(player_id))?;
-
         nailgun.can_fire(current_tick)?;
 
         let aim = validate_aim(aim_direction)?;

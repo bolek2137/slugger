@@ -110,6 +110,23 @@ describe('computeJump', () => {
   });
 });
 
+describe('canFireForLifecycle', () => {
+  async function importCanFire() {
+    stubDom(() => null);
+    vi.resetModules();
+    const mod = await import('./main');
+    return mod.canFireForLifecycle;
+  }
+
+  it('allows firing only while active', async () => {
+    const canFire = await importCanFire();
+    expect(canFire('active')).toBe(true);
+    expect(canFire('dead')).toBe(false);
+    expect(canFire('sleeping')).toBe(false);
+    expect(canFire(null)).toBe(false);
+  });
+});
+
 describe('computeWake', () => {
   async function importComputeWake() {
     stubDom(() => null);

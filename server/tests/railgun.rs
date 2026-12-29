@@ -148,12 +148,12 @@ fn hitscan_wall_blocks_beyond_arena() {
 #[test]
 fn railgun_defaults() {
     let railgun = Railgun::with_defaults();
-    assert_eq!(railgun.charge_duration_ms(), 2000);
-    assert_eq!(railgun.charge_duration_ticks(), 240);
+    assert_eq!(railgun.charge_duration_ms(), 0);
+    assert_eq!(railgun.charge_duration_ticks(), 0);
 }
 
 #[test]
-fn railgun_charge_timing() {
+fn railgun_has_no_charge_delay() {
     let railgun = Railgun::with_defaults();
     let mut state = slugger_server::game_contract::WeaponState {
         selected: WeaponId::Railgun,
@@ -161,8 +161,7 @@ fn railgun_charge_timing() {
         railgun_recovery_end_tick: None,
     };
     railgun.start_charge(&mut state, 100);
-    assert!(!railgun.is_charge_complete(&state, 339)); // 100 + 239
-    assert!(railgun.is_charge_complete(&state, 340)); // 100 + 240
+    assert!(railgun.is_charge_complete(&state, 100));
 }
 
 #[test]
@@ -277,7 +276,7 @@ fn railgun_duplicate_sequence_rejected() {
 }
 
 #[test]
-fn railgun_charge_not_complete_rejected() {
+fn railgun_fires_without_charge_delay() {
     let mut railgun = Railgun::with_defaults();
     let mut state = slugger_server::game_contract::WeaponState {
         selected: WeaponId::Railgun,
@@ -286,18 +285,16 @@ fn railgun_charge_not_complete_rejected() {
     };
     let shooter = Vec3::new(0.0, 0.90, 0.0);
 
-    let err = railgun
-        .fire(
-            &mut state,
-            shooter,
-            PlayerId(1),
-            &[],
-            &arena(),
-            &fire_cmd(1, Vec3::new(1.0, 0.0, 0.0), 100),
-            100 + 100,
-        )
-        .unwrap_err();
-    assert_eq!(err, RailgunError::ChargeNotComplete);
+    let result = railgun.fire(
+        &mut state,
+        shooter,
+        PlayerId(1),
+        &[],
+        &arena(),
+        &fire_cmd(1, Vec3::new(1.0, 0.0, 0.0), 100),
+        100,
+    );
+    assert!(result.is_ok());
 }
 
 #[test]
