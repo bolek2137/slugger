@@ -6,8 +6,9 @@ use crate::game_contract::{
 };
 use crate::network::combat::FireCommandDedup;
 use crate::protocol::{
-    DamageEventMessage, DeathEventMessage, PlayerSnapshotMessage, ProjectileSpawnMessage,
-    RespawnEventMessage, ServerMessage, ShotResultMessage, WorldSnapshotMessage,
+    DamageEventMessage, DeathEventMessage, PlayerJoinedMessage, PlayerLeftMessage,
+    PlayerSnapshotMessage, ProjectileSpawnMessage, RespawnEventMessage, ServerMessage,
+    ShotResultMessage, WorldSnapshotMessage,
 };
 use crate::sim::constants::PLAYER_EYE_HEIGHT_M;
 use crate::sim::hitbox::compute_player_hitboxes;
@@ -141,6 +142,36 @@ impl<S: SimulationApi> World<S> {
         debug!(player_id = PRACTICE_BOT_ID.0, "practice bot joined");
     }
 
+    /// Keeps the practice target available for solo play. Once two human
+    /// sessions are present the bot leaves, and it returns if the server drops
+    /// back to one human.
+    fn sync_practice_bot(&mut self, broadcast_tx: &broadcast::Sender<BroadcastMessage>) {
+        if !self.practice_bot {
+            return;
+        }
+        let present = self.simulation.player(PRACTICE_BOT_ID).is_some();
+        let should_be_present = self.sessions.len() < 2;
+        if should_be_present && !present {
+            self.add_practice_bot();
+            let message = ServerMessage::PlayerJoined(PlayerJoinedMessage {
+                player_id: PRACTICE_BOT_ID.0,
+                server_tick: self.simulation.tick(),
+            });
+            broadcast_event(broadcast_tx, &message);
+        } else if !should_be_present
+            && present
+            && self.simulation.remove_player(PRACTICE_BOT_ID).is_ok()
+        {
+            self.facing_yaws.remove(&PRACTICE_BOT_ID);
+            let message = ServerMessage::PlayerLeft(PlayerLeftMessage {
+                player_id: PRACTICE_BOT_ID.0,
+                server_tick: self.simulation.tick(),
+            });
+            broadcast_event(broadcast_tx, &message);
+            debug!(player_id = PRACTICE_BOT_ID.0, "practice bot left");
+        }
+    }
+
     /// Keeps the practice target predictable. The existing simulation
     /// lifecycle still owns death and respawn.
     fn maintain_practice_bot(&mut self) {
@@ -217,6 +248,7 @@ impl<S: SimulationApi> World<S> {
                     broadcast_event(broadcast_tx, &message);
                     debug!(player_id = player_id.0, "player registered");
                 }
+                self.sync_practice_bot(broadcast_tx);
                 let _ = response.send(result);
             }
             WorldCommand::Input { command, response } => {
@@ -246,6 +278,7 @@ impl<S: SimulationApi> World<S> {
                             warn!(player_id = player_id.0, %error, "failed to remove player");
                         }
                     }
+                    self.sync_practice_bot(broadcast_tx);
                 }
             }
             WorldCommand::WeaponSelection {
@@ -709,6 +742,26 @@ mod tests {
 
         let without_bot = practice_world(false);
         assert!(without_bot.simulation.snapshot().players.is_empty());
+    }
+
+    #[test]
+    fn practice_bot_leaves_when_second_human_joins_and_returns_when_alone() {
+        let mut world = practice_world(true);
+        let (broadcast_tx, _broadcast_rx) = broadcast::channel(8);
+        world.sessions.insert(PlayerId(1), ());
+        world.simulation.add_player(PlayerId(1)).unwrap();
+        world.sync_practice_bot(&broadcast_tx);
+        assert!(world.simulation.player(PRACTICE_BOT_ID).is_some());
+
+        world.sessions.insert(PlayerId(2), ());
+        world.simulation.add_player(PlayerId(2)).unwrap();
+        world.sync_practice_bot(&broadcast_tx);
+        assert!(world.simulation.player(PRACTICE_BOT_ID).is_none());
+
+        world.sessions.remove(&PlayerId(2));
+        world.simulation.remove_player(PlayerId(2)).unwrap();
+        world.sync_practice_bot(&broadcast_tx);
+        assert!(world.simulation.player(PRACTICE_BOT_ID).is_some());
     }
 
     #[test]

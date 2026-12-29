@@ -141,7 +141,7 @@ Coverage:
 
 The server can spawn a stationary, server-managed target named `BOT`. It uses the normal authoritative player hitboxes, damage, death and 5-second auto-respawn lifecycle; it is not a browser-side fake and does not open a WebSocket session.
 
-Enable it for local runs with `practice_bot = true` in `server.cfg` or `SLUGGER_PRACTICE_BOT=1`. The production `server/server.cfg` enables it; the default remains disabled so existing test servers are unchanged.
+Enable it for local runs with `practice_bot = true` in `server.cfg` or `SLUGGER_PRACTICE_BOT=1`. The production `server/server.cfg` enables it; the default remains disabled so existing test servers are unchanged. The bot is present for solo practice and leaves when a second human joins, returning if the server drops back to one human.
 
 Run the real-protocol integration test (bot appears in snapshots and takes nailgun damage):
 ```bash
@@ -267,6 +267,7 @@ Unit coverage lives in `client/src/framePacing.test.ts`, `client/src/renderer/pr
 
 - Unit tests: `npx vitest run client/src/renderer/humanoid.test.ts client/src/renderer/scoreboard.test.ts`.
 - Browser: connect two clients, confirm eyes/neck are visible and no visor block is present, boots touch the floor, legs animate while walking and settle at idle, and the scoreboard appears in the top-right of the rendered game frame with names/scores and local highlighting.
+- The scoreboard stays 300 px wide with larger title/subtitle/row fonts.
 - Face the two clients at each other with their crosshairs and confirm the models make eye contact, including while stationary.
 - Confirm there is no `#scoreboard` HTML element and no console errors.
 

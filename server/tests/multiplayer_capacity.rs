@@ -1,4 +1,4 @@
-//! Regression coverage for three human clients joining alongside the bot.
+//! Regression coverage for three human clients sharing one authoritative world.
 
 #[allow(dead_code)]
 mod bot_combat_support;
@@ -9,7 +9,7 @@ use bot_combat_support::{start_server_with_config, wait_until, Bot, Recorder};
 use slugger_server::network::ServerConfig;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn three_humans_and_practice_bot_share_one_world() {
+async fn three_humans_share_one_world_without_practice_bot() {
     let server = start_server_with_config(ServerConfig {
         practice_bot: true,
         ..ServerConfig::default()
@@ -43,7 +43,7 @@ async fn three_humans_and_practice_bot_share_one_world() {
                 .iter()
                 .filter_map(|player| player["playerId"].as_u64())
                 .collect();
-            if ids.len() != 4 || ![0, 1, 2, 3].iter().all(|expected| ids.contains(expected)) {
+            if ids.len() != 3 || ![1, 2, 3].iter().all(|expected| ids.contains(expected)) {
                 return false;
             }
             (1..=3).all(|id| {
@@ -56,7 +56,7 @@ async fn three_humans_and_practice_bot_share_one_world() {
             })
         })
         .await
-        .expect("every client should see the bot and all three humans");
+        .expect("every client should see all three humans and no practice bot");
 
         let names: Vec<&str> = snapshot["players"]
             .as_array()
@@ -64,7 +64,7 @@ async fn three_humans_and_practice_bot_share_one_world() {
             .iter()
             .filter_map(|player| player["name"].as_str())
             .collect();
-        assert!(names.contains(&"BOT"));
+        assert!(!names.contains(&"BOT"));
     }
 
     recorder.finish();

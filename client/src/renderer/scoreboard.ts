@@ -10,11 +10,17 @@ import type { ScoreboardEntry } from '../game/contract';
 type ReglBuffer = ReturnType<Regl['buffer']>;
 type ReglTexture = ReturnType<Regl['texture']>;
 
+export const SCOREBOARD_DISPLAY_WIDTH_PX = 300;
+export const SCOREBOARD_FONT_PX = {
+  title: 34,
+  subtitle: 20,
+  row: 26,
+} as const;
+
 const CANVAS_WIDTH = 512;
 const CANVAS_HEIGHT = 256;
 const MAX_ROWS = 8;
 const MARGIN_PX = 16;
-const DISPLAY_WIDTH_PX = 440;
 
 export interface ScoreboardRow {
   name: string;
@@ -140,20 +146,20 @@ void main() {
     context.strokeRect(1.5, 1.5, CANVAS_WIDTH - 3, CANVAS_HEIGHT - 3);
 
     context.fillStyle = '#7ee3c7';
-    context.font = '700 25px system-ui, sans-serif';
+    context.font = `700 ${SCOREBOARD_FONT_PX.title}px system-ui, sans-serif`;
     context.textAlign = 'left';
-    context.fillText('SCOREBOARD', 22, 36);
+    context.fillText('SCOREBOARD', 22, 40);
     context.fillStyle = '#8c9ab5';
-    context.font = '15px system-ui, sans-serif';
+    context.font = `${SCOREBOARD_FONT_PX.subtitle}px system-ui, sans-serif`;
     context.fillText(
       `${entries.length} PLAYER${entries.length === 1 ? '' : 'S'}`,
       22,
-      58,
+      64,
     );
 
-    context.font = '18px system-ui, sans-serif';
+    context.font = `${SCOREBOARD_FONT_PX.row}px system-ui, sans-serif`;
     rows.forEach((row, index) => {
-      const y = 91 + index * 25;
+      const y = 84 + index * 23;
       context.fillStyle = row.isLocal ? '#7ee3c7' : '#f2f5fa';
       context.textAlign = 'left';
       const name =
@@ -176,7 +182,7 @@ void main() {
         lastSignature = signature;
       }
 
-      const displayWidth = Math.min(DISPLAY_WIDTH_PX, width * 0.45);
+      const displayWidth = Math.min(SCOREBOARD_DISPLAY_WIDTH_PX, width * 0.45);
       const displayHeight = displayWidth / 2;
       const margin = Math.min(MARGIN_PX, width * 0.03, height * 0.03);
       const leftPx = width - margin - displayWidth;

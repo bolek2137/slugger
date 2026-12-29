@@ -85,3 +85,72 @@ async fn practice_bot_is_visible_and_takes_authoritative_damage() {
     recorder.finish();
     server.stop().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn practice_bot_leaves_when_second_human_joins_and_returns() {
+    let server = start_server_with_config(ServerConfig {
+        practice_bot: true,
+        ..ServerConfig::default()
+    })
+    .await;
+    let mut first = Bot::connect(server.addr).await;
+    let mut recorder = Recorder::new("practice_bot_lifecycle");
+
+    wait_until(
+        &mut first,
+        &mut recorder,
+        Duration::from_secs(5),
+        |message| {
+            message.get("type").and_then(|value| value.as_str()) == Some("snapshot")
+                && message["players"].as_array().is_some_and(|players| {
+                    players
+                        .iter()
+                        .any(|player| player["name"].as_str() == Some("BOT"))
+                })
+        },
+    )
+    .await
+    .expect("solo player should see the practice bot");
+
+    let second = Bot::connect(server.addr).await;
+    let snapshot = wait_until(
+        &mut first,
+        &mut recorder,
+        Duration::from_secs(5),
+        |message| {
+            if message.get("type").and_then(|value| value.as_str()) != Some("snapshot") {
+                return false;
+            }
+            let Some(players) = message["players"].as_array() else {
+                return false;
+            };
+            players.len() == 2
+                && players
+                    .iter()
+                    .all(|player| player["name"].as_str() != Some("BOT"))
+        },
+    )
+    .await
+    .expect("second human should remove the practice bot");
+    assert_eq!(snapshot["players"].as_array().unwrap().len(), 2);
+
+    drop(second);
+    wait_until(
+        &mut first,
+        &mut recorder,
+        Duration::from_secs(5),
+        |message| {
+            message.get("type").and_then(|value| value.as_str()) == Some("snapshot")
+                && message["players"].as_array().is_some_and(|players| {
+                    players
+                        .iter()
+                        .any(|player| player["name"].as_str() == Some("BOT"))
+                })
+        },
+    )
+    .await
+    .expect("practice bot should return for solo play");
+
+    recorder.finish();
+    server.stop().await;
+}
