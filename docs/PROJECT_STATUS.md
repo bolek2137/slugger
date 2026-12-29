@@ -25,7 +25,7 @@
 | BOT-002 | ✅ Integrated | c02645f | work/bot-002-headshot-verification |
 | FIX-011 | ✅ Integrated | 49a2bd3 | work/fix-011-responsive-walking |
 | VISUAL-002 | ✅ Integrated | 45f0018 | work/visual-002-arena-materials |
-| FIX-012 | ✅ Implemented | (pending integration) | work/fix-012-nailgun-path-parity |
+| FIX-012 | ✅ Integrated | 4652b0b | work/fix-012-nailgun-path-parity |
 
 ## Release
 
@@ -220,7 +220,7 @@
 
 ### FIX-012 — Nailgun Path Parity with Railgun
 
-- **Status:** ✅ Implemented on `work/fix-012-nailgun-path-parity`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `4652b0b` (branch commit `a639325`).
 - **Task spec:** `docs/tasks/FIX-012.md`
 - **Worktree:** `/home/aiagent/slugger-nailgun-parity` (branch `work/fix-012-nailgun-path-parity`, base `754e625`)
 - **Goal:** Align nailgun origin and feedback with the railgun while keeping nailgun cadence/physics/damage server-authoritative.
