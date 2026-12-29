@@ -29,7 +29,8 @@
 | VISUAL-003 | ✅ Integrated | 3dfe25a | work/visual-003-humanoid-polish |
 | FIX-013 | ✅ Integrated | 6f583f7 | work/fix-013-frame-pacing |
 | BOT-003 | ✅ Integrated | da0adc2 | work/bot-003-practice-target |
-| VISUAL-004 | ✅ Implemented | (pending integration) | work/visual-004-game-polish |
+| VISUAL-004 | ✅ Integrated | 5b55866 | work/visual-004-game-polish |
+| FIX-014 | ✅ Implemented | (pending integration) | work/fix-014-join-reliability |
 
 ## Release
 
@@ -264,9 +265,18 @@
 
 ### VISUAL-004 — Model Detail, Grounding, Walk Cycle and In-Game Scoreboard
 
-- **Status:** ✅ Implemented on `work/visual-004-game-polish`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `5b55866` (branch commit `4cd618c`).
 - **Task spec:** `docs/tasks/VISUAL-004.md`
 - **Worktree:** `/home/aiagent/slugger-polish` (branch `work/visual-004-game-polish`, base `0342abc`)
 - **Goal:** Improve humanoid presentation and render the scoreboard inside the game frame.
 - **Key changes:** Eyes and refined neck; boot-grounded leg proportions; smoothed procedural leg/arm walk cycle; WebGL scoreboard overlay rasterized from an offscreen canvas, with HTML scoreboard CSS/DOM path removed.
 - **Checks:** Client tests 105/105, typecheck/lint/format/build pass; `./scripts/check.sh` 11/11 PASS. Browser screenshots contain the in-game scoreboard and no console errors; boot grounding and limb motion covered by unit tests.
+
+### FIX-014 — Three-Player Join Reliability
+
+- **Status:** ✅ Implemented on `work/fix-014-join-reliability`; pending integration into `main`.
+- **Task spec:** `docs/tasks/FIX-014.md`
+- **Worktree:** `/home/aiagent/slugger-joinfix` (branch `work/fix-014-join-reliability`, base `5b55866`)
+- **Goal:** Ensure three or more players can join reliably, including stale clients after a release.
+- **Key changes:** Three-human-plus-bot protocol regression test; one-shot cache-busting reload with five-minute session cooldown on product/protocol version mismatch, preserving `?server=`.
+- **Checks:** Three-client capacity test and browser verification pass (IDs 1/2/3 plus BOT). Client tests 110/110, typecheck/lint/format pass; `./scripts/check.sh` 11/11 PASS.

@@ -25,6 +25,7 @@ import { createCombatAudio } from './combat/audio';
 import { applyConfirmedShotFeedback } from './combat/feedback';
 import { productVersion } from './version';
 import { createFpsMeter, measuredDeltaSeconds } from './framePacing';
+import { attemptVersionReload, isVersionMismatch } from './versionReload';
 
 const DEFAULT_INPUT: InputState = { moveX: 0, moveZ: 0, jump: false };
 
@@ -422,6 +423,12 @@ function start(): void {
 
   void client.connect(serverUrl).catch((error: unknown) => {
     const message = `Multiplayer connection failed: ${formatInitError(error)}`;
+    const detail = client.diagnostics.lastError ?? message;
+    if (isVersionMismatch(detail) && attemptVersionReload()) {
+      debug.lastError =
+        'Game version changed on the server; reloading the latest client…';
+      return;
+    }
     debug.lastError = message;
     showError(message);
   });
