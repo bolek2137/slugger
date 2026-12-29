@@ -1,24 +1,25 @@
 /** Humanoid player model rendering for SLUGGER.
  *
- * Renders a simple blocky humanoid (head, torso, arms, legs) using geometric
- * cubes. The visible model is separate from the server-authoritative hitboxes;
- * this module is purely cosmetic. Sleeping and dead players are not rendered
- * by the game loop (callers filter them out).
+ * The visible model is a smooth, multi-part cosmetic character. It is separate
+ * from the server-authoritative hitboxes: gameplay collision and hit
+ * registration never depend on this geometry.
  */
 
 import type { DrawCommand, Regl } from 'regl';
 import type { RenderPlayer } from '../game/contract';
+import { createSphereGeometry, sphereVertexCount } from './geometry';
 
 type ReglBuffer = ReturnType<Regl['buffer']>;
 
 const CUBE_VERTEX_FLOATS = 6; // x, y, z, nx, ny, nz (color is a uniform)
+const SPHERE_SLICES = 16;
+const SPHERE_STACKS = 12;
+const SPHERE_VERTEX_COUNT = sphereVertexCount(SPHERE_SLICES, SPHERE_STACKS);
 
 /** Unit cube vertices (position + normal), 6 faces × 2 triangles × 3 vertices. */
 function createCubeGeometry(): Float32Array {
   const vertices: number[] = [];
-  // Each face: 4 corners, 2 triangles (6 vertices), with outward normal.
   const faces = [
-    // +X face
     {
       nx: 1,
       ny: 0,
@@ -30,7 +31,6 @@ function createCubeGeometry(): Float32Array {
         [0.5, -0.5, -0.5],
       ],
     },
-    // -X face
     {
       nx: -1,
       ny: 0,
@@ -42,7 +42,6 @@ function createCubeGeometry(): Float32Array {
         [-0.5, -0.5, 0.5],
       ],
     },
-    // +Y face
     {
       nx: 0,
       ny: 1,
@@ -54,7 +53,6 @@ function createCubeGeometry(): Float32Array {
         [0.5, 0.5, -0.5],
       ],
     },
-    // -Y face
     {
       nx: 0,
       ny: -1,
@@ -66,7 +64,6 @@ function createCubeGeometry(): Float32Array {
         [0.5, -0.5, 0.5],
       ],
     },
-    // +Z face
     {
       nx: 0,
       ny: 0,
@@ -78,7 +75,6 @@ function createCubeGeometry(): Float32Array {
         [-0.5, 0.5, 0.5],
       ],
     },
-    // -Z face
     {
       nx: 0,
       ny: 0,
@@ -103,32 +99,140 @@ function createCubeGeometry(): Float32Array {
 
 export { CUBE_VERTEX_FLOATS, createCubeGeometry };
 
-/** Relative offsets and scales for each body part in units of ~1m character height. */
-interface BodyPart {
-  /** Position offset from the player's feet position. */
-  offset: [number, number, number];
-  /** Per-axis scale [x, y, z]. */
-  scale: [number, number, number];
+/** A single cosmetic body part. */
+export interface BodyPart {
+  offset: readonly [number, number, number];
+  scale: readonly [number, number, number];
+  shape: 'box' | 'ellipsoid';
+  color: 'team' | 'teamDark' | 'skin' | 'dark' | 'visor';
 }
 
-/** Blocky humanoid proportions (feet at y=0, head at y≈1.45). */
-const BODY_PARTS: Record<string, BodyPart> = {
-  head: { offset: [0, 1.45, 0], scale: [0.6, 0.6, 0.6] },
-  torso: { offset: [0, 0.9, 0], scale: [0.5, 0.8, 0.5] },
-  leftArm: { offset: [-0.35, 0.9, 0], scale: [0.2, 0.6, 0.2] },
-  rightArm: { offset: [0.35, 0.9, 0], scale: [0.2, 0.6, 0.2] },
-  leftLeg: { offset: [-0.18, 0.3, 0], scale: [0.22, 0.6, 0.22] },
-  rightLeg: { offset: [0.18, 0.3, 0], scale: [0.22, 0.6, 0.22] },
-};
-
-const PART_NAMES = [
-  'head',
-  'torso',
-  'leftArm',
-  'rightArm',
-  'leftLeg',
-  'rightLeg',
-] as const;
+/**
+ * Multi-part humanoid proportions. The head stays near the server's head
+ * hitbox centre (1.45 m) and the body remains roughly 1.8 m tall.
+ */
+export const HUMANOID_PARTS: readonly BodyPart[] = [
+  {
+    offset: [0, 0.7, 0],
+    scale: [0.46, 0.24, 0.3],
+    shape: 'box',
+    color: 'teamDark',
+  },
+  {
+    offset: [0, 1.04, 0],
+    scale: [0.58, 0.64, 0.34],
+    shape: 'box',
+    color: 'team',
+  },
+  {
+    offset: [0, 1.27, 0],
+    scale: [0.66, 0.22, 0.36],
+    shape: 'box',
+    color: 'team',
+  },
+  {
+    offset: [-0.36, 1.28, 0],
+    scale: [0.2, 0.18, 0.2],
+    shape: 'ellipsoid',
+    color: 'team',
+  },
+  {
+    offset: [0.36, 1.28, 0],
+    scale: [0.2, 0.18, 0.2],
+    shape: 'ellipsoid',
+    color: 'team',
+  },
+  {
+    offset: [0, 1.38, 0],
+    scale: [0.16, 0.18, 0.16],
+    shape: 'ellipsoid',
+    color: 'skin',
+  },
+  {
+    offset: [0, 1.48, 0],
+    scale: [0.32, 0.36, 0.32],
+    shape: 'ellipsoid',
+    color: 'skin',
+  },
+  {
+    offset: [0, 1.49, -0.3],
+    scale: [0.26, 0.08, 0.04],
+    shape: 'box',
+    color: 'visor',
+  },
+  {
+    offset: [-0.42, 1.04, 0],
+    scale: [0.15, 0.3, 0.15],
+    shape: 'ellipsoid',
+    color: 'teamDark',
+  },
+  {
+    offset: [0.42, 1.04, 0],
+    scale: [0.15, 0.3, 0.15],
+    shape: 'ellipsoid',
+    color: 'teamDark',
+  },
+  {
+    offset: [-0.44, 0.74, 0],
+    scale: [0.12, 0.26, 0.12],
+    shape: 'ellipsoid',
+    color: 'teamDark',
+  },
+  {
+    offset: [0.44, 0.74, 0],
+    scale: [0.12, 0.26, 0.12],
+    shape: 'ellipsoid',
+    color: 'teamDark',
+  },
+  {
+    offset: [-0.44, 0.46, 0],
+    scale: [0.13, 0.15, 0.13],
+    shape: 'ellipsoid',
+    color: 'skin',
+  },
+  {
+    offset: [0.44, 0.46, 0],
+    scale: [0.13, 0.15, 0.13],
+    shape: 'ellipsoid',
+    color: 'skin',
+  },
+  {
+    offset: [-0.16, 0.45, 0],
+    scale: [0.2, 0.34, 0.2],
+    shape: 'ellipsoid',
+    color: 'teamDark',
+  },
+  {
+    offset: [0.16, 0.45, 0],
+    scale: [0.2, 0.34, 0.2],
+    shape: 'ellipsoid',
+    color: 'teamDark',
+  },
+  {
+    offset: [-0.16, 0.18, 0],
+    scale: [0.16, 0.24, 0.16],
+    shape: 'ellipsoid',
+    color: 'dark',
+  },
+  {
+    offset: [0.16, 0.18, 0],
+    scale: [0.16, 0.24, 0.16],
+    shape: 'ellipsoid',
+    color: 'dark',
+  },
+  {
+    offset: [-0.16, 0.06, -0.05],
+    scale: [0.2, 0.12, 0.32],
+    shape: 'box',
+    color: 'dark',
+  },
+  {
+    offset: [0.16, 0.06, -0.05],
+    scale: [0.2, 0.12, 0.32],
+    shape: 'box',
+    color: 'dark',
+  },
+];
 
 /** Animation scale per animation state (applied as per-axis stretch/squash). */
 function animScaleForState(animationState: string): [number, number, number] {
@@ -142,7 +246,7 @@ function animScaleForState(animationState: string): [number, number, number] {
       return [1.3, 0.4, 1.3];
     case 'sleeping':
       return [0.9, 0.9, 0.9];
-    default: // idle, walking
+    default:
       return [1, 1, 1];
   }
 }
@@ -153,21 +257,67 @@ const HITBOX_BODY_RADIUS_M = 0.75;
 const HITBOX_HEAD_OFFSET_Y_M = 1.45;
 const HITBOX_BODY_OFFSET_Y_M = 0.9;
 
-/** Wireframe hitbox colors: head = cyan, body = orange. */
 const HITBOX_HEAD_COLOR: [number, number, number] = [0.0, 1.0, 1.0];
 const HITBOX_BODY_COLOR: [number, number, number] = [1.0, 0.65, 0.0];
 
-interface CubeDrawProps {
+export type Rgb = [number, number, number];
+
+export function shadeColor(color: readonly number[], factor: number): Rgb {
+  return [
+    Math.max(0, Math.min(1, color[0] * factor)),
+    Math.max(0, Math.min(1, color[1] * factor)),
+    Math.max(0, Math.min(1, color[2] * factor)),
+  ];
+}
+
+/** Rotates an XZ offset to match the model's facing direction. */
+export function rotateOffset(
+  offset: readonly [number, number, number],
+  yaw: number,
+): [number, number, number] {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  return [
+    c * offset[0] + s * offset[2],
+    offset[1],
+    -s * offset[0] + c * offset[2],
+  ];
+}
+
+function colorForPart(
+  part: BodyPart,
+  teamColor: readonly [number, number, number],
+): Rgb {
+  switch (part.color) {
+    case 'team':
+      return [teamColor[0], teamColor[1], teamColor[2]];
+    case 'teamDark':
+      return shadeColor(teamColor, 0.58);
+    case 'skin':
+      return [0.76, 0.58, 0.44];
+    case 'visor':
+      return [0.025, 0.07, 0.1];
+    case 'dark':
+      return [0.07, 0.08, 0.1];
+  }
+}
+
+interface PartDrawProps {
   viewProjection: Float32Array;
   position: [number, number, number];
-  color: [number, number, number];
+  color: Rgb;
   scale: [number, number, number];
   animTime: number;
   animState: number;
+  yaw: number;
 }
 
-/** Creates a ReGL draw command for rendering a single cube at a given position. */
-function createCubeDraw(regl: Regl, cubeBuffer: ReglBuffer): DrawCommand {
+/** Creates a ReGL draw command for a static mesh used as a body part. */
+function createPartDraw(
+  regl: Regl,
+  buffer: ReglBuffer,
+  vertexCount: number,
+): DrawCommand {
   return regl({
     vert: `#version 300 es
 precision highp float;
@@ -179,17 +329,25 @@ uniform vec3 uColor;
 uniform vec3 uScale;
 uniform float uAnimTime;
 uniform float uAnimState;
+uniform float uYaw;
 out vec3 vNormal;
 out vec3 vColor;
 void main() {
   vec3 p = aPosition;
-  // Walking bob: offset Y by sin wave.
   if (uAnimState == 1.0) {
-    p.y += sin(uAnimTime * 10.0) * 0.05;
+    p.y += sin(uAnimTime * 10.0) * 0.035;
   }
+  float c = cos(uYaw);
+  float s = sin(uYaw);
+  p = vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
   vec3 world = (p * uScale) + uPosition;
   gl_Position = uViewProjection * vec4(world, 1.0);
-  vNormal = aNormal * uScale;
+  vec3 rotatedNormal = vec3(
+    c * aNormal.x + s * aNormal.z,
+    aNormal.y,
+    -s * aNormal.x + c * aNormal.z
+  );
+  vNormal = rotatedNormal * uScale;
   vColor = uColor;
 }
 `,
@@ -206,70 +364,118 @@ void main() {
 `,
     attributes: {
       aPosition: {
-        buffer: cubeBuffer,
-        stride: CUBE_VERTEX_FLOATS * 4,
+        buffer,
+        stride: PART_VERTEX_FLOATS * 4,
         offset: 0,
       },
       aNormal: {
-        buffer: cubeBuffer,
-        stride: CUBE_VERTEX_FLOATS * 4,
+        buffer,
+        stride: PART_VERTEX_FLOATS * 4,
         offset: 3 * 4,
       },
     },
     uniforms: {
-      uViewProjection: regl.prop<CubeDrawProps, 'viewProjection'>(
+      uViewProjection: regl.prop<PartDrawProps, 'viewProjection'>(
         'viewProjection',
       ),
-      uPosition: regl.prop<CubeDrawProps, 'position'>('position'),
-      uColor: regl.prop<CubeDrawProps, 'color'>('color'),
-      uScale: regl.prop<CubeDrawProps, 'scale'>('scale'),
+      uPosition: regl.prop<PartDrawProps, 'position'>('position'),
+      uColor: regl.prop<PartDrawProps, 'color'>('color'),
+      uScale: regl.prop<PartDrawProps, 'scale'>('scale'),
       uLightDirection: [-0.35, -1, -0.25],
-      uAnimTime: regl.prop<CubeDrawProps, 'animTime'>('animTime'),
-      uAnimState: regl.prop<CubeDrawProps, 'animState'>('animState'),
+      uAnimTime: regl.prop<PartDrawProps, 'animTime'>('animTime'),
+      uAnimState: regl.prop<PartDrawProps, 'animState'>('animState'),
+      uYaw: regl.prop<PartDrawProps, 'yaw'>('yaw'),
     },
-    count: 36, // 6 faces × 6 vertices
+    count: vertexCount,
     primitive: 'triangles',
     depth: { enable: true },
   });
 }
 
+const PART_VERTEX_FLOATS = CUBE_VERTEX_FLOATS;
+
 /**
- * HumanoidRenderer renders blocky humanoid player models.
- *
- * Each player is rendered as 6 cubes: head, torso, 2 arms, 2 legs.
- * Sleeping players are not rendered (callers filter them out).
+ * HumanoidRenderer renders a smoother multi-part humanoid for each player.
+ * All gameplay hitboxes remain server-authoritative and unchanged.
  */
 export class HumanoidRenderer {
-  private readonly drawCube: DrawCommand;
+  private readonly drawBox: DrawCommand;
+  private readonly drawEllipsoid: DrawCommand;
   private readonly cubeBuffer: ReglBuffer;
+  private readonly ellipsoidBuffer: ReglBuffer;
   private drawCalls = 0;
-
-  /** Dev-only: show server-authoritative hitboxes around players. */
   private showHitboxes = false;
+  private readonly facingYaw = new Map<number, number>();
 
   constructor(regl: Regl) {
-    const cubeData = createCubeGeometry();
-    this.cubeBuffer = regl.buffer({ data: cubeData, usage: 'static' });
-    this.drawCube = createCubeDraw(regl, this.cubeBuffer);
+    this.cubeBuffer = regl.buffer({
+      data: createCubeGeometry(),
+      usage: 'static',
+    });
+    this.ellipsoidBuffer = regl.buffer({
+      data: createSphereGeometry(SPHERE_SLICES, SPHERE_STACKS),
+      usage: 'static',
+    });
+    this.drawBox = createPartDraw(regl, this.cubeBuffer, 36);
+    this.drawEllipsoid = createPartDraw(
+      regl,
+      this.ellipsoidBuffer,
+      SPHERE_VERTEX_COUNT,
+    );
   }
 
-  /** Toggle hitbox visualization on/off (dev-only). */
   setShowHitboxes(show: boolean): void {
     this.showHitboxes = show;
   }
 
-  /** Returns whether hitbox visualization is enabled. */
   getShowHitboxes(): boolean {
     return this.showHitboxes;
   }
 
-  /** Renders all players in the frame as humanoid models. */
+  private drawPart(
+    part: BodyPart,
+    player: RenderPlayer,
+    yaw: number,
+    animTimeSeconds: number,
+    animState: number,
+  ): void {
+    const offset = rotateOffset(part.offset, yaw);
+    const animationScale = animScaleForState(player.animationState);
+    const scale: [number, number, number] = [
+      animationScale[0] * part.scale[0],
+      animationScale[1] * part.scale[1],
+      animationScale[2] * part.scale[2],
+    ];
+    const props: PartDrawProps = {
+      viewProjection: this.currentViewProjection,
+      position: [
+        player.position.x + offset[0],
+        player.position.y + offset[1],
+        player.position.z + offset[2],
+      ],
+      color: colorForPart(part, player.color),
+      scale,
+      animTime: animTimeSeconds,
+      animState,
+      yaw,
+    };
+    if (part.shape === 'box') {
+      this.drawBox(props);
+    } else {
+      this.drawEllipsoid(props);
+    }
+    this.drawCalls += 1;
+  }
+
+  private currentViewProjection: Float32Array = new Float32Array(16);
+
   render(
     viewProjection: Float32Array,
     players: readonly RenderPlayer[],
     animTimeSeconds: number,
   ): void {
     this.drawCalls = 0;
+    this.currentViewProjection = viewProjection;
     const animStateMap: Record<string, number> = {
       idle: 0,
       walking: 1,
@@ -279,41 +485,35 @@ export class HumanoidRenderer {
       dead: 5,
       sleeping: 6,
     };
+    const seen = new Set<number>();
 
     for (const player of players) {
-      // Sleeping players are not rendered.
       if (player.animationState === 'sleeping') {
         continue;
       }
+      seen.add(player.playerId);
+      const speed = Math.hypot(player.velocity.x, player.velocity.z);
+      if (speed > 0.1) {
+        this.facingYaw.set(
+          player.playerId,
+          Math.atan2(-player.velocity.x, -player.velocity.z),
+        );
+      }
+      const yaw = this.facingYaw.get(player.playerId) ?? 0;
       const animState = animStateMap[player.animationState] ?? 0;
-      const baseScale = animScaleForState(player.animationState);
 
-      for (const partName of PART_NAMES) {
-        const part = BODY_PARTS[partName];
-        const scale: [number, number, number] = [
-          baseScale[0] * part.scale[0],
-          baseScale[1] * part.scale[1],
-          baseScale[2] * part.scale[2],
-        ];
-        const position: [number, number, number] = [
-          player.position.x + part.offset[0],
-          player.position.y + part.offset[1],
-          player.position.z + part.offset[2],
-        ];
-        this.drawCube({
-          viewProjection,
-          position,
-          color: player.color,
-          scale,
-          animTime: animTimeSeconds,
-          animState,
-        });
-        this.drawCalls += 1;
+      for (const part of HUMANOID_PARTS) {
+        this.drawPart(part, player, yaw, animTimeSeconds, animState);
       }
 
-      // Render hitbox visualization if enabled.
       if (this.showHitboxes) {
         this.renderHitbox(viewProjection, player, animTimeSeconds);
+      }
+    }
+
+    for (const playerId of this.facingYaw.keys()) {
+      if (!seen.has(playerId)) {
+        this.facingYaw.delete(playerId);
       }
     }
   }
@@ -324,9 +524,6 @@ export class HumanoidRenderer {
     player: RenderPlayer,
     animTimeSeconds: number,
   ): void {
-    const animTime = animTimeSeconds;
-
-    // Head hitbox
     this.drawHitboxSphere(
       viewProjection,
       [
@@ -336,10 +533,8 @@ export class HumanoidRenderer {
       ],
       HITBOX_HEAD_RADIUS_M,
       HITBOX_HEAD_COLOR,
-      animTime,
+      animTimeSeconds,
     );
-
-    // Body hitbox
     this.drawHitboxSphere(
       viewProjection,
       [
@@ -349,11 +544,11 @@ export class HumanoidRenderer {
       ],
       HITBOX_BODY_RADIUS_M,
       HITBOX_BODY_COLOR,
-      animTime,
+      animTimeSeconds,
     );
   }
 
-  /** Renders a wireframe sphere hitbox. */
+  /** Renders a wireframe sphere hitbox (cosmetic debug aid only). */
   private drawHitboxSphere(
     viewProjection: Float32Array,
     center: [number, number, number],
@@ -361,18 +556,16 @@ export class HumanoidRenderer {
     color: [number, number, number],
     animTime: number,
   ): void {
-    // Wireframe sphere: draw 3 orthogonal great circles using line segments.
-    // We reuse the cube buffer but draw as lines for a wireframe effect.
-    // For simplicity, we render the cube with wireframe-style lines.
-    const wireframeProps: CubeDrawProps = {
+    const wireframeProps: PartDrawProps = {
       viewProjection,
       position: center,
       color,
       scale: [radius, radius, radius],
       animTime,
-      animState: 0, // no animation for hitboxes
+      animState: 0,
+      yaw: 0,
     };
-    this.drawCube(wireframeProps);
+    this.drawEllipsoid(wireframeProps);
     this.drawCalls += 1;
   }
 
@@ -382,5 +575,6 @@ export class HumanoidRenderer {
 
   destroy(): void {
     this.cubeBuffer.destroy();
+    this.ellipsoidBuffer.destroy();
   }
 }

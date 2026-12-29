@@ -20,6 +20,13 @@
 - Lightweight nailgun projectile rendering.
 - HTML/CSS crosshair and HUD overlays.
 
+## Humanoid presentation
+
+- `client/src/renderer/humanoid.ts` renders a cosmetic multi-part humanoid: armored torso/pelvis, shoulders, neck, head, visor, upper/lower arms, hands, thighs, shins, and boots.
+- Head, limbs, and hands use smooth ellipsoid geometry; armor and boots use structured boxes. No external model assets are required.
+- Team colors are shaded per part, with skin tones and dark visor/boots. Models face their movement direction; animation states are preserved.
+- The model is presentation only. Server-authoritative head/body hitboxes and their positions/dimensions are unchanged, and hitbox debug rendering remains available.
+
 ## Arena materials and lighting
 
 - `client/src/renderer/materials.ts` generates deterministic wood and brushed-metal RGBA textures at startup; there are no external texture assets.
