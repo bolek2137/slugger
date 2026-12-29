@@ -44,6 +44,9 @@
 - Floor contact snaps the player to the floor, kills downward velocity, and
   sets `grounded = true` (no bounce). Ceiling contact kills upward velocity
   (no bounce). Walls reflect with `wall_restitution`.
+- Active players are separated by deterministic horizontal player-player
+  collision using twice the player radius; sleeping/dead players are excluded.
+  A final arena pass keeps corrected positions inside the arena.
 - Ground friction decelerates horizontal velocity toward zero when grounded
   with no input, allowing players to stop completely. Air control scales
   steering acceleration while airborne.

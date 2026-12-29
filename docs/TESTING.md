@@ -100,6 +100,10 @@ cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path server/Cargo.toml
 # Focused railgun trace/recovery regression (two real WebSocket clients):
 cargo test --manifest-path server/Cargo.toml --test railgun_network_integration
+# Player collision and fire-eligibility regressions:
+cargo test --manifest-path server/Cargo.toml --test simulation_collision --test nailgun_cadence
+# Immediate railgun fire (no charge delay):
+cargo test --manifest-path server/Cargo.toml --test railgun --test railgun_network_integration
 cargo build --manifest-path server/Cargo.toml
 cargo build --manifest-path server/Cargo.toml --release
 cargo run --manifest-path server/Cargo.toml -- --version

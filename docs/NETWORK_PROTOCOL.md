@@ -69,8 +69,8 @@ The client does not send authoritative damage, target health, knockback, ray ori
 
 Server procedure:
 1. Deduplicate `sequence_id`; reject replayed/duplicate commands.
-2. Validate player connection, alive state, selected weapon and fire eligibility.
-3. Validate the server-recorded 2-second charge state. Client-reported charge duration is not trusted.
+2. Validate player connection, active lifecycle (dead/sleeping cannot fire), selected weapon and fire eligibility.
+3. Validate the server-authoritative 3-second recovery state; the railgun fires immediately when recovery has elapsed.
 4. Validate aim vector (finite, normalized or safely normalized, bounded).
 5. Validate `view_tick` against server-issued snapshot history, acknowledged/known view state and a bounded rewind window. Never trust arbitrary client timestamps.
 6. Reconstruct historical shooter origin and target collision spheres at the validated view tick.

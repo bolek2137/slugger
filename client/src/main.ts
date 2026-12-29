@@ -193,6 +193,11 @@ export function computeWake(
   };
 }
 
+/** Returns true only when the local player is active and may fire. */
+export function canFireForLifecycle(lifecycle: LifecycleState | null): boolean {
+  return lifecycle === 'active';
+}
+
 function start(): void {
   const version = productVersion();
   window.__SLUGGER_VERSION__ = version;
@@ -255,6 +260,7 @@ function start(): void {
   const audio = createCombatAudio();
   let selectedWeapon: WeaponId = 'railgun';
   let lastFireTime = 0;
+  let localLifecycle: LifecycleState | null = null;
   const FIRE_COOLDOWN_MS = 100; // client-side spam guard; server validates cadence.
 
   // Jump / wake input state.
@@ -325,6 +331,9 @@ function start(): void {
 
   function handleFire(): void {
     const now = performance.now();
+    if (!canFireForLifecycle(localLifecycle)) {
+      return;
+    }
     if (now - lastFireTime < FIRE_COOLDOWN_MS) {
       return;
     }
@@ -588,6 +597,7 @@ function start(): void {
     const local = sampled.find(
       (player) => player.playerId === client.localPlayerId,
     );
+    localLifecycle = local?.lifecycle ?? null;
     if (local) {
       hud.setHealth(local.health);
     }

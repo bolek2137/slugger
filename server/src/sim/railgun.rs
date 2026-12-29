@@ -178,7 +178,6 @@ impl Railgun {
     /// - The fire command sequence must be strictly newer than the last
     ///   processed sequence for this player (duplicate/replay protection).
     /// - The railgun must not be in post-shot recovery.
-    /// - The charge must be complete.
     /// - The aim direction must be a valid non-zero finite vector.
     ///
     /// On success, the charge is cleared, recovery is started, and a
@@ -215,10 +214,6 @@ impl Railgun {
 
         if self.is_in_recovery(weapon_state, server_tick) {
             return Err(RailgunError::RecoveryNotComplete);
-        }
-
-        if !self.is_charge_complete(weapon_state, server_tick) {
-            return Err(RailgunError::ChargeNotComplete);
         }
 
         let aim_direction = normalize_direction(command.aim_direction)?;
@@ -379,34 +374,20 @@ mod tests {
     }
 
     #[test]
-    fn charge_duration_is_2000_ms_by_default() {
+    fn charge_duration_is_zero_by_default() {
         let railgun = Railgun::with_defaults();
         assert_eq!(railgun.charge_duration_ms(), RAILGUN_CHARGE_MS);
-        assert_eq!(railgun.charge_duration_ms(), 2000);
+        assert_eq!(railgun.charge_duration_ms(), 0);
     }
 
     #[test]
-    fn charge_duration_ticks_at_120hz_is_240() {
+    fn charge_duration_ticks_are_zero() {
         let railgun = Railgun::with_defaults();
-        // 2000 ms / (1000/120 ms per tick) = 240 ticks exactly.
-        assert_eq!(railgun.charge_duration_ticks(), 240);
+        assert_eq!(railgun.charge_duration_ticks(), 0);
     }
 
     #[test]
-    fn charge_not_complete_immediately_after_start() {
-        let railgun = Railgun::with_defaults();
-        let mut weapon_state = WeaponState {
-            selected: WeaponId::Railgun,
-            railgun_charge_start_tick: None,
-            railgun_recovery_end_tick: None,
-        };
-        railgun.start_charge(&mut weapon_state, 100);
-        assert!(!railgun.is_charge_complete(&weapon_state, 100));
-        assert!(!railgun.is_charge_complete(&weapon_state, 100 + 239));
-    }
-
-    #[test]
-    fn charge_complete_after_240_ticks() {
+    fn charge_completes_immediately() {
         let railgun = Railgun::with_defaults();
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
@@ -414,8 +395,20 @@ mod tests {
             railgun_recovery_end_tick: None,
         };
         railgun.start_charge(&mut weapon_state, 100);
-        assert!(railgun.is_charge_complete(&weapon_state, 100 + 240));
-        assert!(railgun.is_charge_complete(&weapon_state, 100 + 241));
+        assert!(railgun.is_charge_complete(&weapon_state, 100));
+    }
+
+    #[test]
+    fn charge_complete_at_start_tick() {
+        let railgun = Railgun::with_defaults();
+        let mut weapon_state = WeaponState {
+            selected: WeaponId::Railgun,
+            railgun_charge_start_tick: None,
+            railgun_recovery_end_tick: None,
+        };
+        railgun.start_charge(&mut weapon_state, 100);
+        assert!(railgun.is_charge_complete(&weapon_state, 100));
+        assert!(railgun.is_charge_complete(&weapon_state, 100 + 1));
     }
 
     #[test]
@@ -450,7 +443,7 @@ mod tests {
     }
 
     #[test]
-    fn fire_rejects_when_charge_not_complete() {
+    fn fire_succeeds_without_waiting_for_charge() {
         let mut railgun = Railgun::with_defaults();
         let mut weapon_state = WeaponState {
             selected: WeaponId::Railgun,
@@ -464,9 +457,9 @@ mod tests {
             &[],
             &default_arena(),
             &fire_command(1, Vec3::new(1.0, 0.0, 0.0), 100),
-            100 + 100, // only 100 ticks elapsed, need 240
+            100,
         );
-        assert_eq!(result, Err(RailgunError::ChargeNotComplete));
+        assert!(result.is_ok());
     }
 
     #[test]

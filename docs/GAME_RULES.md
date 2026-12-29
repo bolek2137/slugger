@@ -15,6 +15,9 @@ This document is the gameplay contract. Implementations and tests must follow it
   character). Gravity pulls the player back down naturally.
 - Landing stops downward motion cleanly (no bounce). Ceiling collision stops
   upward movement. Wall collision reflects with configurable restitution.
+- Active players cannot overlap horizontally. The server separates overlapping
+  players deterministically using the player radius; sleeping/dead players do
+  not participate in player collision.
 - Movement speed, acceleration, air control, friction, and jump velocity are
   all configurable tuning values.
 - Exact arena dimensions, player radius, acceleration/control strength, and
@@ -29,6 +32,7 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Death occurs when health reaches zero or below.
 - On death, player automatically respawns at a randomly selected valid spawn point.
 - Respawn health: 100 HP.
+- Dead/sleeping players cannot fire weapons.
 - Server owns health, death and respawn state.
 
 ## Health pickups
@@ -52,19 +56,17 @@ This document is the gameplay contract. Implementations and tests must follow it
 ## Railgun
 
 - Selected with key `1`.
-- Charge duration: 2 seconds (`RAILGUN_CHARGE_MS = 2000`).
+- Fires immediately on click while the player is active and not in post-shot recovery; there is no charge delay.
 - Post-shot recovery duration: 3 seconds (`RAILGUN_RECOVERY_MS = 3000`, authoritative tick-based timing at 120 Hz; 360 ticks). Recovery starts on confirmed fire and blocks firing until complete.
-- The 2-second charge resumes during post-shot recovery, so a ready railgun can fire again at the 3-second recovery boundary; recovery is a firing lockout, not an extra charge delay.
 - Left mouse button is the fire control.
 - The shot is an instantaneous hitscan beam, not a physical slug.
-- Server validates charge completion, recovery completion, and firing eligibility.
+- Server validates active lifecycle, recovery completion, and firing eligibility.
 - Server performs the hit test using server-authoritative head/body hitboxes.
 - Damage: 100 HP (instant death at full health).
 - Confirmed hit causes a small trajectory-changing knockback/disruption.
 - Arena walls block the beam.
 - First valid collision along the beam wins. Head takes priority over body when both overlap.
 - Client renders the authoritative railgun beam trace from server shot events (1.0 s fade, cosmetic only); confirmed hit feedback comes from the server. The trace starts on the server-authoritative eye/aim line, not at the player's feet.
-- Exact charge input semantics (hold-to-charge/auto-fire versus release-to-fire) must be settled in the task implementation and then updated here before implementation is considered complete. Do not silently assume it.
 
 ## Nailgun
 
@@ -93,7 +95,7 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Health displayed at bottom of HUD.
 - Simple crosshair.
 - Crosshair changes on server-confirmed hit.
-- Railgun shot and confirmed hit sounds. The discharge sound is triggered by the same server-confirmed `shotResult` event that spawns the beam; charging or rejected clicks do not play it.
+- Railgun shot and confirmed hit sounds. The discharge sound is triggered by the same server-confirmed `shotResult` event that spawns the beam; rejected clicks do not play it.
 - Confirmed hit sound: short, distinctive cracking sound.
 - Confirmed headshot hit: cosmetic bone-crunch sound on the client, synthesised
   from Web Audio API oscillators and noise (no external assets). The sound plays

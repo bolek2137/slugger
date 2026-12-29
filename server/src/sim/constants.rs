@@ -5,7 +5,7 @@
 //! are referenced directly from there rather than duplicated:
 //! - `NAILGUN_DAMAGE` (5 HP) and `NAILGUN_FIRE_INTERVAL_MS` (250 ms) are
 //!   defined in `game_contract.rs`.
-//! - `RAILGUN_DAMAGE` (100 HP), `RAILGUN_CHARGE_MS` (2000 ms) are
+//! - `RAILGUN_DAMAGE` (100 HP), `RAILGUN_CHARGE_MS` (0 ms, immediate fire) are
 //!   defined in `game_contract.rs`.
 //! - `DEFAULT_HEALTH` (100 HP) is defined in `game_contract.rs`.
 //!

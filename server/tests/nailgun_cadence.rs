@@ -5,7 +5,7 @@
 //! server-enforced 4 shots/second (250 ms) cadence.
 
 use slugger_server::game_contract::SimulationError;
-use slugger_server::game_contract::{PlayerId, SimulationConfig, Vec3};
+use slugger_server::game_contract::{LifecycleState, PlayerId, SimulationConfig, Vec3};
 use slugger_server::sim::{fire_interval_ticks, validate_aim, Nailgun, NailgunError, Simulation};
 
 fn cadence_at_120hz() -> Nailgun {
@@ -114,4 +114,23 @@ fn test_config() -> SimulationConfig {
     config.movement.spawn_vertical_speed = 0.0;
     config.movement.max_walk_speed = 100.0;
     config
+}
+
+#[test]
+fn dead_or_sleeping_player_cannot_fire_nailgun() {
+    let mut sim = Simulation::new(test_config());
+    sim.add_player(PlayerId(1)).unwrap();
+    let aim = Vec3::new(0.0, 0.0, -1.0);
+
+    sim.player_mut(PlayerId(1)).unwrap().lifecycle = LifecycleState::Dead;
+    assert_eq!(
+        sim.fire_nailgun(PlayerId(1), aim, 1, 0),
+        Err(SimulationError::PlayerNotActive(PlayerId(1)))
+    );
+
+    sim.player_mut(PlayerId(1)).unwrap().lifecycle = LifecycleState::Sleeping;
+    assert_eq!(
+        sim.fire_nailgun(PlayerId(1), aim, 2, 1),
+        Err(SimulationError::PlayerNotActive(PlayerId(1)))
+    );
 }
