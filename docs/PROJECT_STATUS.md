@@ -26,6 +26,7 @@
 | FIX-011 | ✅ Integrated | 49a2bd3 | work/fix-011-responsive-walking |
 | VISUAL-002 | ✅ Integrated | 45f0018 | work/visual-002-arena-materials |
 | FIX-012 | ✅ Integrated | 4652b0b | work/fix-012-nailgun-path-parity |
+| VISUAL-003 | ✅ Implemented | (pending integration) | work/visual-003-humanoid-polish |
 
 ## Release
 
@@ -226,3 +227,12 @@
 - **Goal:** Align nailgun origin and feedback with the railgun while keeping nailgun cadence/physics/damage server-authoritative.
 - **Key changes:** Eye-height projectile origin plus 0.5 m muzzle offset; nailgun HUD waits for damage instead of fire-time miss; remote nailgun fire audio; remaining-health-based kill feedback; local health bar no longer changes when another player is hit; cadence rejection no longer disconnects.
 - **Checks:** Targeted nailgun/projectile tests and client tests pass, including same-tick cadence rejection without disconnect and eye/muzzle spawn position. `./scripts/check.sh` 11/11 PASS.
+
+### VISUAL-003 — Humanoid Model Polish
+
+- **Status:** ✅ Implemented on `work/visual-003-humanoid-polish`; pending integration into `main`.
+- **Task spec:** `docs/tasks/VISUAL-003.md`
+- **Worktree:** `/home/aiagent/slugger-humanoid` (branch `work/visual-003-humanoid-polish`, base `dee72c9`)
+- **Goal:** Replace the six-cube humanoid with a smoother, more readable multi-part model while preserving authoritative hitboxes.
+- **Key changes:** 20 cosmetic parts with smooth ellipsoids and structured armor/boots; team-shaded armor, skin tones, visor; movement-facing yaw; preserved animation states and hitbox debug rendering.
+- **Checks:** Typecheck/lint/renderer tests pass (21 tests). Browser two-client verification shows the model at multiple angles with no console errors. `./scripts/check.sh` 11/11 PASS.
