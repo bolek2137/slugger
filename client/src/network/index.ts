@@ -53,7 +53,7 @@ export interface CombatClient extends MultiplayerClient {
 /** Creates a connected multiplayer client over WebSocket with combat support. */
 export function createMultiplayerClient(): CombatClient {
   let session: SessionInfo | null = null;
-  const interpolator = createSnapshotInterpolator();
+  let interpolator = createSnapshotInterpolator();
   let latestInput: InputState = { moveX: 0, moveZ: 0, jump: false };
   /** Last input actually transmitted, so transient inputs (e.g. a single
    *  jump press pulse) are sent immediately instead of relying on the
@@ -65,6 +65,9 @@ export function createMultiplayerClient(): CombatClient {
 
   const socket = new GameSocket({
     onHello: (hello) => {
+      // The snapshot timeline uses the authoritative rate advertised by the
+      // server, not a client-assumed constant.
+      interpolator = createSnapshotInterpolator({ tickRate: hello.tickRate });
       session = {
         productVersion: hello.productVersion,
         protocolVersion: hello.protocolVersion,
