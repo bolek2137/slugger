@@ -23,7 +23,7 @@
 | FIX-010 | ✅ Integrated | 5293321 | work/fix-010-railgun-beam-audio |
 | BOT-001 | ✅ Integrated | 5a6f123 | work/bot-001-combat-scenarios |
 | BOT-002 | ✅ Integrated | c02645f | work/bot-002-headshot-verification |
-| FIX-011 | ✅ Implemented | (pending integration) | work/fix-011-responsive-walking |
+| FIX-011 | ✅ Integrated | 49a2bd3 | work/fix-011-responsive-walking |
 
 ## Release
 
@@ -198,7 +198,7 @@
 
 ### FIX-011 — Responsive Ground Walking
 
-- **Status:** ✅ Implemented on `work/fix-011-responsive-walking`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `49a2bd3` (branch commit `6b3e8fe`).
 - **Task spec:** `docs/tasks/FIX-011.md`
 - **Worktree:** `/home/aiagent/slugger-movement-feel` (branch `work/fix-011-responsive-walking`, base `c15eb97`)
 - **Goal:** Reduce time-to-speed and stopping time while keeping the 6 m/s cap and server-authoritative movement.
