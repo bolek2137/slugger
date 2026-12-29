@@ -258,6 +258,7 @@ export class GameSocket {
         input.moveX,
         input.moveZ,
         input.jump,
+        input.aimYaw,
       ),
     );
   }

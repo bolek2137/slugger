@@ -45,6 +45,7 @@ Exact serialization, numeric widths and schema format are implementation tasks. 
 - Snapshot transmission is independent of simulation (initial target 30 Hz, configurable). Do not confuse simulation tick rate with snapshot transmission rate.
 - Client input transmission is independent (initial target 60 Hz, configurable).
 - Every `WorldSnapshot` must carry the authoritative simulation tick it represents. Snapshot/event references (e.g. `view_tick`, `server_tick`) refer to simulation ticks.
+- Protocol version 4 adds `aimYaw` to input and snapshots. It is a cosmetic camera-yaw value in radians, stored by the server and used for model facing; it is never used for hit detection.
 - Clients interpolate snapshots on the authoritative simulation tick timeline with an initial 100 ms presentation buffer target (configurable). Arrival timestamps are used only for a slow clock-offset estimate, so packet jitter does not change apparent movement speed. A late next snapshot may use cosmetic velocity extrapolation capped at 75 ms; this never feeds back into gameplay. Client render FPS is independent and never drives physics.
 - `ServerHello` must advertise timing/rate configuration needed by the client (simulation tick rate, snapshot rate, or equivalent).
 - Input commands should carry a sequence and the client's latest known/used simulation tick reference where applicable.

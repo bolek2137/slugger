@@ -31,6 +31,7 @@
 | BOT-003 | ✅ Integrated | da0adc2 | work/bot-003-practice-target |
 | VISUAL-004 | ✅ Integrated | 5b55866 | work/visual-004-game-polish |
 | FIX-014 | ✅ Integrated | 7ee344b | work/fix-014-join-reliability |
+| VISUAL-005 | ✅ Implemented | (pending integration) | work/visual-005-eye-contact |
 
 ## Release
 
@@ -281,3 +282,12 @@
 - **Goal:** Ensure three or more players can join reliably, including stale clients after a release.
 - **Key changes:** Three-human-plus-bot protocol regression test; one-shot cache-busting reload with five-minute session cooldown on product/protocol version mismatch, preserving `?server=`.
 - **Checks:** Three-client capacity test and browser verification pass (IDs 1/2/3 plus BOT). Client tests 110/110, typecheck/lint/format pass; `./scripts/check.sh` 11/11 PASS.
+
+### VISUAL-005 — Eye Contact, Clean Head and Larger Scoreboard
+
+- **Status:** ✅ Implemented on `work/visual-005-eye-contact`; pending integration into `main`.
+- **Task spec:** `docs/tasks/VISUAL-005.md`
+- **Worktree:** `/home/aiagent/slugger-eyes` (branch `work/visual-005-eye-contact`, base `5b497e6`)
+- **Goal:** Remove the visor block, place eyes correctly, synchronize facing for eye contact, and enlarge the in-game scoreboard.
+- **Key changes:** Visor removed; protocol v4 adds cosmetic `aimYaw` to input/snapshots; server stores per-player facing and bot tracks nearest human; renderer converts camera yaw to model-facing yaw; scoreboard enlarged to 440 px.
+- **Checks:** Client tests 112/112, server tests/clippy pass, three-player capacity test passes, `./scripts/check.sh` 11/11 PASS. Browser verification confirms both players' models face each other (dot ≈ 1.0), enlarged scoreboard pixels, no HTML scoreboard and no console errors.

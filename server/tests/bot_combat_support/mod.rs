@@ -127,6 +127,16 @@ impl Bot {
     }
 
     pub async fn send_input(&mut self, move_x: f32, move_z: f32, jump: bool) {
+        self.send_input_with_yaw(move_x, move_z, jump, 0.0).await;
+    }
+
+    pub async fn send_input_with_yaw(
+        &mut self,
+        move_x: f32,
+        move_z: f32,
+        jump: bool,
+        aim_yaw: f32,
+    ) {
         assert!(
             move_x.is_finite() && move_x.abs() <= 1.0 && move_z.is_finite() && move_z.abs() <= 1.0,
             "bot {} invalid input axes ({move_x}, {move_z})",
@@ -141,6 +151,7 @@ impl Bot {
                 "moveX": move_x,
                 "moveZ": move_z,
                 "jump": jump,
+                "aimYaw": aim_yaw,
             }),
         )
         .await;

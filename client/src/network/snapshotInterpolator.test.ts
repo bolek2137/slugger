@@ -24,6 +24,7 @@ function player(
     score: 0,
     sleepingStartTick: null,
     lastInputSequence: null,
+    aimYaw: 0,
     ...overrides,
   };
 }

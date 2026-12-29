@@ -39,20 +39,21 @@ All messages are JSON objects with a camelCase `type` discriminator and camelCas
 ### ClientHello
 
 ```json
-{ "type": "hello", "productVersion": "0.1.0", "protocolVersion": 1 }
+{ "type": "hello", "productVersion": "0.1.0", "protocolVersion": 4 }
 ```
 
-Must be the first message and arrive within 5 seconds. Product version must exactly equal root `VERSION`; protocol version must equal 1. Rejection is an `error` message followed by close.
+Must be the first message and arrive within 5 seconds. Product version must exactly equal root `VERSION`; protocol version must equal 4. Rejection is an `error` message followed by close.
 
 ### Input
 
 ```json
-{ "type": "input", "sequence": 1, "moveX": 0.0, "moveZ": -1.0 }
+{ "type": "input", "sequence": 1, "moveX": 0.0, "moveZ": -1.0, "jump": false, "aimYaw": 0.0 }
 ```
 
 - `sequence` is a positive safe integer, strictly increasing per session.
 - `moveX`/`moveZ` are world-space movement intentions in [-1,1], combined magnitude <= 1 (small epsilon allowed).
 - W at yaw 0 produces `moveZ=-1`; D produces `moveX=1`.
+- `aimYaw` is the camera yaw in radians (0 looks toward -Z; positive turns toward +X). It is cosmetic, synchronized for model facing, and never used for hit detection. Non-finite values are ignored.
 - The latest accepted input remains active until replaced. Releasing keys sends neutral input; it does not stop momentum.
 - Duplicate/stale sequences and malformed ranges are rejected without changing authoritative state. A malformed envelope may close the connection.
 - No coordinates, velocity, timestamps or player ID are accepted from the client.
@@ -73,7 +74,7 @@ Server replies with `pong`, preserving the safe-integer nonce.
 {
   "type": "hello",
   "productVersion": "0.1.0",
-  "protocolVersion": 1,
+  "protocolVersion": 4,
   "playerId": 1,
   "tickRate": 120,
   "snapshotRate": 30,
@@ -95,7 +96,8 @@ Server replies with `pong`, preserving the safe-integer nonce.
       "position": { "x": 1.0, "y": 2.0, "z": -3.0 },
       "velocity": { "x": 0.5, "y": 1.2, "z": -4.0 },
       "lifecycle": "active",
-      "lastInputSequence": 42
+      "lastInputSequence": 42,
+      "aimYaw": 0.0
     }
   ]
 }

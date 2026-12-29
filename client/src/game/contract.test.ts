@@ -13,6 +13,7 @@ describe('computeAnimationState', () => {
     health: 100,
     score: 0,
     sleepingStartTick: null,
+    aimYaw: 0,
     ...overrides,
   });
 

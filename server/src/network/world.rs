@@ -100,6 +100,7 @@ struct World<S> {
     weapon_states: HashMap<PlayerId, WeaponState>,
     railgun: Railgun,
     practice_bot: bool,
+    facing_yaws: HashMap<PlayerId, f32>,
 }
 
 impl<S: SimulationApi> World<S> {
@@ -115,6 +116,7 @@ impl<S: SimulationApi> World<S> {
             weapon_states: HashMap::new(),
             railgun: Railgun::with_defaults(),
             practice_bot,
+            facing_yaws: HashMap::new(),
         };
         if practice_bot {
             world.add_practice_bot();
@@ -135,6 +137,7 @@ impl<S: SimulationApi> World<S> {
             bot.velocity = Vec3::ZERO;
             bot.grounded = true;
         }
+        self.facing_yaws.insert(PRACTICE_BOT_ID, 0.0);
         debug!(player_id = PRACTICE_BOT_ID.0, "practice bot joined");
     }
 
@@ -147,6 +150,39 @@ impl<S: SimulationApi> World<S> {
         if let Some(bot) = self.simulation.player_mut(PRACTICE_BOT_ID) {
             if bot.lifecycle == crate::game_contract::LifecycleState::Active {
                 bot.velocity = Vec3::ZERO;
+            }
+        }
+        // Face the nearest human so the target reads as a character rather
+        // than a statue. This is cosmetic; hitboxes are unchanged.
+        let snapshot = self.simulation.snapshot();
+        let Some(bot) = snapshot
+            .players
+            .iter()
+            .find(|player| player.id == PRACTICE_BOT_ID)
+        else {
+            return;
+        };
+        let nearest = snapshot
+            .players
+            .iter()
+            .filter(|player| {
+                player.id != PRACTICE_BOT_ID
+                    && player.lifecycle == crate::game_contract::LifecycleState::Active
+            })
+            .min_by(|a, b| {
+                let da = (a.position.x - bot.position.x).powi(2)
+                    + (a.position.z - bot.position.z).powi(2);
+                let db = (b.position.x - bot.position.x).powi(2)
+                    + (b.position.z - bot.position.z).powi(2);
+                da.total_cmp(&db)
+            });
+        if let Some(target) = nearest {
+            let dx = target.position.x - bot.position.x;
+            let dz = target.position.z - bot.position.z;
+            if dx * dx + dz * dz > 1.0e-4 {
+                // Camera yaw convention: forward = [sin(yaw), -cos(yaw)].
+                let model_yaw = (-dx).atan2(-dz);
+                self.facing_yaws.insert(PRACTICE_BOT_ID, -model_yaw);
             }
         }
     }
@@ -162,6 +198,7 @@ impl<S: SimulationApi> World<S> {
                 self.next_player_id = self.next_player_id.saturating_add(1);
                 let result = self.simulation.add_player(player_id).map(|()| {
                     self.sessions.insert(player_id, ());
+                    self.facing_yaws.insert(player_id, 0.0);
                     let mut ws = DEFAULT_WEAPON_STATE;
                     // Start initial railgun charge so first shot can fire after charge duration.
                     self.railgun.start_charge(&mut ws, self.simulation.tick());
@@ -183,12 +220,18 @@ impl<S: SimulationApi> World<S> {
                 let _ = response.send(result);
             }
             WorldCommand::Input { command, response } => {
+                let player_id = command.player_id;
+                let aim_yaw = command.state.aim_yaw();
                 let result = self.simulation.set_input(command);
+                if result.is_ok() {
+                    self.facing_yaws.insert(player_id, aim_yaw);
+                }
                 let _ = response.send(result);
             }
             WorldCommand::Disconnect { player_id } => {
                 if self.sessions.remove(&player_id).is_some() {
                     self.weapon_states.remove(&player_id);
+                    self.facing_yaws.remove(&player_id);
                     match self.simulation.remove_player(player_id) {
                         Ok(()) => {
                             let message =
@@ -533,7 +576,11 @@ impl<S: SimulationApi> World<S> {
             players: snapshot
                 .players
                 .iter()
-                .map(PlayerSnapshotMessage::from)
+                .map(|player| {
+                    let mut message = PlayerSnapshotMessage::from(player);
+                    message.aim_yaw = self.facing_yaws.get(&player.id).copied().unwrap_or(0.0);
+                    message
+                })
                 .collect(),
         });
         match message.encode() {
@@ -662,6 +709,24 @@ mod tests {
 
         let without_bot = practice_world(false);
         assert!(without_bot.simulation.snapshot().players.is_empty());
+    }
+
+    #[test]
+    fn practice_bot_faces_nearest_player() {
+        let mut world = practice_world(true);
+        world.simulation.add_player(PlayerId(1)).unwrap();
+        {
+            let bot = world.simulation.player_mut(PRACTICE_BOT_ID).unwrap();
+            bot.position = Vec3::new(0.0, 0.75, 0.0);
+        }
+        {
+            let human = world.simulation.player_mut(PlayerId(1)).unwrap();
+            human.position = Vec3::new(0.0, 0.75, 5.0);
+        }
+
+        world.maintain_practice_bot();
+        let aim_yaw = world.facing_yaws[&PRACTICE_BOT_ID];
+        assert!((aim_yaw - std::f32::consts::PI).abs() < 1.0e-5);
     }
 
     #[test]

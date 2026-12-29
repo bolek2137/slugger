@@ -4,7 +4,7 @@
 //! these types; transport serialization stays outside the simulation boundary.
 
 /// Compatibility identifier for the Phase 2 client/server protocol.
-pub const PROTOCOL_VERSION: u16 = 3;
+pub const PROTOCOL_VERSION: u16 = 4;
 pub const PRODUCT_VERSION: &str = "0.32.0";
 pub const DEFAULT_TICK_RATE_HZ: u32 = 120;
 pub const DEFAULT_SNAPSHOT_RATE_HZ: u32 = 30;
@@ -127,12 +127,14 @@ impl std::error::Error for InputValidationError {}
 pub struct InputState {
     move_x: f32,
     move_z: f32,
+    aim_yaw: f32,
 }
 
 impl InputState {
     pub const NEUTRAL: Self = Self {
         move_x: 0.0,
         move_z: 0.0,
+        aim_yaw: 0.0,
     };
 
     pub fn try_new(move_x: f32, move_z: f32) -> Result<Self, InputValidationError> {
@@ -145,7 +147,19 @@ impl InputState {
         if (move_x * move_x + move_z * move_z).sqrt() > 1.0 + 1.0e-4 {
             return Err(InputValidationError::MagnitudeOutOfRange);
         }
-        Ok(Self { move_x, move_z })
+        Ok(Self {
+            move_x,
+            move_z,
+            aim_yaw: 0.0,
+        })
+    }
+
+    /// Adds the cosmetic camera yaw. Non-finite values are ignored.
+    pub fn with_aim_yaw(mut self, aim_yaw: f32) -> Self {
+        if aim_yaw.is_finite() {
+            self.aim_yaw = aim_yaw;
+        }
+        self
     }
 
     pub const fn move_x(self) -> f32 {
@@ -154,6 +168,10 @@ impl InputState {
 
     pub const fn move_z(self) -> f32 {
         self.move_z
+    }
+
+    pub const fn aim_yaw(self) -> f32 {
+        self.aim_yaw
     }
 }
 

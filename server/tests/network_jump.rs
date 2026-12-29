@@ -237,6 +237,7 @@ fn grounded_in_player_snapshot_message() {
         last_input_sequence: Some(5),
         sleeping_start_tick: None,
         grounded: true,
+        aim_yaw: 0.0,
     };
 
     let json = slugger_server::protocol::ServerMessage::Snapshot(

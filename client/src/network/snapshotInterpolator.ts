@@ -55,6 +55,7 @@ function copyPlayer(
     health: player.health,
     score: player.score,
     sleepingStartTick: player.sleepingStartTick,
+    aimYaw: player.aimYaw ?? 0,
   };
 }
 

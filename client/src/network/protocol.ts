@@ -15,7 +15,7 @@ import type {
   ServerCombatEvent,
 } from '../game/contract';
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const DEFAULT_SERVER_URL = 'wss://blaze.pl:10003';
 export const MAX_CLIENT_MESSAGE_BYTES = 4096;
 
@@ -43,6 +43,7 @@ export interface ClientInput {
   moveX: number;
   moveZ: number;
   jump: boolean;
+  aimYaw: number;
 }
 
 export interface ClientPing {
@@ -98,6 +99,7 @@ export interface PlayerSnapshot {
   score: number;
   sleepingStartTick: number | null;
   lastInputSequence: number | null;
+  aimYaw: number;
 }
 
 export interface WorldSnapshot {
@@ -161,8 +163,16 @@ export function encodeClientInput(
   moveX: number,
   moveZ: number,
   jump: boolean,
+  aimYaw = 0,
 ): string {
-  return JSON.stringify({ type: 'input', sequence, moveX, moveZ, jump });
+  return JSON.stringify({
+    type: 'input',
+    sequence,
+    moveX,
+    moveZ,
+    jump,
+    aimYaw,
+  });
 }
 
 export function encodeClientPing(nonce: number): string {

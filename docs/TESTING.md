@@ -266,7 +266,8 @@ Unit coverage lives in `client/src/framePacing.test.ts`, `client/src/renderer/pr
 ### Humanoid and in-game scoreboard verification (VISUAL-004)
 
 - Unit tests: `npx vitest run client/src/renderer/humanoid.test.ts client/src/renderer/scoreboard.test.ts`.
-- Browser: connect two clients, confirm eyes/neck are visible, boots touch the floor, legs animate while walking and settle at idle, and the scoreboard appears in the top-right of the rendered game frame with names/scores and local highlighting.
+- Browser: connect two clients, confirm eyes/neck are visible and no visor block is present, boots touch the floor, legs animate while walking and settle at idle, and the scoreboard appears in the top-right of the rendered game frame with names/scores and local highlighting.
+- Face the two clients at each other with their crosshairs and confirm the models make eye contact, including while stationary.
 - Confirm there is no `#scoreboard` HTML element and no console errors.
 
 

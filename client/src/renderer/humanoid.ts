@@ -167,12 +167,6 @@ export const HUMANOID_PARTS: readonly BodyPart[] = [
     color: 'skin',
   },
   {
-    offset: [0, 1.49, -0.3],
-    scale: [0.26, 0.08, 0.04],
-    shape: 'box',
-    color: 'visor',
-  },
-  {
     offset: [-0.085, 1.51, -0.326],
     scale: [0.035, 0.026, 0.018],
     shape: 'ellipsoid',
@@ -304,6 +298,11 @@ export function shadeColor(color: readonly number[], factor: number): Rgb {
     Math.max(0, Math.min(1, color[1] * factor)),
     Math.max(0, Math.min(1, color[2] * factor)),
   ];
+}
+
+/** Converts camera aim yaw to model-facing yaw. */
+export function modelYawForAim(aimYaw: number): number {
+  return -aimYaw;
 }
 
 /** Rotates an XZ offset to match the model's facing direction. */
@@ -588,7 +587,10 @@ export class HumanoidRenderer {
       }
       seen.add(player.playerId);
       const speed = Math.hypot(player.velocity.x, player.velocity.z);
-      if (speed > 0.1) {
+      if (Number.isFinite(player.aimYaw)) {
+        // Camera forward is +X at yaw π/2; model forward is local -Z.
+        this.facingYaw.set(player.playerId, modelYawForAim(player.aimYaw));
+      } else if (speed > 0.1) {
         this.facingYaw.set(
           player.playerId,
           Math.atan2(-player.velocity.x, -player.velocity.z),

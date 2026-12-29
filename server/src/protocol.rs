@@ -76,6 +76,9 @@ pub struct InputMessage {
     pub move_z: f32,
     /// Discrete jump intent (true on press frame; server validates grounded).
     pub jump: bool,
+    /// Cosmetic camera yaw in radians. Defaults to 0 for older clients.
+    #[serde(default)]
+    pub aim_yaw: f32,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize)]
@@ -95,7 +98,7 @@ impl InputMessage {
             ));
         }
         InputState::try_new(self.move_x, self.move_z)
-            .map(|state| (self.sequence, state))
+            .map(|state| (self.sequence, state.with_aim_yaw(self.aim_yaw)))
             .map_err(|error| ProtocolError::new(ERROR_INVALID_INPUT, error.to_string(), false))
     }
 }
@@ -181,6 +184,8 @@ pub struct PlayerSnapshotMessage {
     pub sleeping_start_tick: Option<u64>,
     /// Server-authoritative grounded state, synchronized to clients.
     pub grounded: bool,
+    /// Cosmetic camera yaw in radians; used for model facing, never hit tests.
+    pub aim_yaw: f32,
 }
 
 impl From<&PlayerState> for PlayerSnapshotMessage {
@@ -196,6 +201,7 @@ impl From<&PlayerState> for PlayerSnapshotMessage {
             last_input_sequence: value.last_input_sequence,
             sleeping_start_tick: value.sleeping_start_tick,
             grounded: value.grounded,
+            aim_yaw: 0.0,
         }
     }
 }
@@ -505,6 +511,7 @@ mod tests {
                 move_x: 0.0,
                 move_z: -1.0,
                 jump: true,
+                aim_yaw: 0.0,
             })
         );
         assert_eq!(
@@ -517,6 +524,20 @@ mod tests {
                 move_x: 0.5,
                 move_z: 0.0,
                 jump: false,
+                aim_yaw: 0.0,
+            })
+        );
+        assert_eq!(
+            decode_client_message(
+                r#"{"type":"input","sequence":3,"moveX":0.0,"moveZ":0.0,"jump":false,"aimYaw":1.25}"#
+            )
+            .unwrap(),
+            ClientMessage::Input(InputMessage {
+                sequence: 3,
+                move_x: 0.0,
+                move_z: 0.0,
+                jump: false,
+                aim_yaw: 1.25,
             })
         );
         assert_eq!(
@@ -578,7 +599,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             hello,
-            r#"{"type":"hello","productVersion":"0.1.0","protocolVersion":3,"playerId":7,"tickRate":60,"snapshotRate":30,"arena":{"halfExtent":24.0,"height":10.0,"playerRadius":0.75},"serverTick":12}"#
+            r#"{"type":"hello","productVersion":"0.1.0","protocolVersion":4,"playerId":7,"tickRate":60,"snapshotRate":30,"arena":{"halfExtent":24.0,"height":10.0,"playerRadius":0.75},"serverTick":12}"#
         );
 
         let snapshot = ServerMessage::Snapshot(WorldSnapshotMessage {
@@ -603,6 +624,7 @@ mod tests {
                 last_input_sequence: Some(9),
                 sleeping_start_tick: Some(12),
                 grounded: true,
+                aim_yaw: 0.0,
             }],
         })
         .encode()
