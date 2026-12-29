@@ -254,6 +254,12 @@ After building the client and server and connecting two local clients:
 
 Unit coverage lives in `client/src/framePacing.test.ts`, `client/src/renderer/projectileMotion.test.ts` and `client/src/network/snapshotInterpolator.test.ts`. The interpolation tests inject irregular arrival timestamps and verify stable tick-timeline sampling and bounded extrapolation.
 
+### Humanoid and in-game scoreboard verification (VISUAL-004)
+
+- Unit tests: `npx vitest run client/src/renderer/humanoid.test.ts client/src/renderer/scoreboard.test.ts`.
+- Browser: connect two clients, confirm eyes/neck are visible, boots touch the floor, legs animate while walking and settle at idle, and the scoreboard appears in the top-right of the rendered game frame with names/scores and local highlighting.
+- Confirm there is no `#scoreboard` HTML element and no console errors.
+
 
 ### Bootstrap browser verification record (2026-12-26)
 

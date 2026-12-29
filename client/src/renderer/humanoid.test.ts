@@ -4,6 +4,7 @@ import {
   HUMANOID_PARTS,
   rotateOffset,
   shadeColor,
+  walkOffsetForPart,
 } from './humanoid';
 
 describe('humanoid model', () => {
@@ -26,7 +27,7 @@ describe('humanoid model', () => {
         expect(Number.isFinite(axis)).toBe(true);
         expect(axis).toBeGreaterThan(0);
       }
-      expect(part.offset[1]).toBeGreaterThanOrEqual(0);
+      expect(part.offset[1]).toBeGreaterThan(-1);
       expect(part.offset[1]).toBeLessThan(2);
     }
   });
@@ -41,6 +42,32 @@ describe('humanoid model', () => {
   it('shades team colors without leaving the valid color range', () => {
     expect(shadeColor([1, 0.5, 0.25], 0.5)).toEqual([0.5, 0.25, 0.125]);
     expect(shadeColor([1, 0.5, 0.25], 2)).toEqual([1, 1, 0.5]);
+  });
+
+  it('puts both boots on the floor and eyes on the front of the head', () => {
+    const boots = HUMANOID_PARTS.filter((part) => part.limb?.endsWith('Foot'));
+    expect(boots).toHaveLength(2);
+    for (const boot of boots) {
+      expect(boot.offset[1] - boot.scale[1] / 2).toBeCloseTo(-0.75, 6);
+    }
+
+    const eyes = HUMANOID_PARTS.filter((part) => part.color === 'eye');
+    expect(eyes).toHaveLength(2);
+    for (const eye of eyes) {
+      expect(eye.offset[2]).toBeLessThan(-0.3);
+    }
+  });
+
+  it('swings opposite limbs while walking and returns to rest at idle', () => {
+    const leftFoot = HUMANOID_PARTS.find((part) => part.limb === 'leftFoot')!;
+    const rightFoot = HUMANOID_PARTS.find((part) => part.limb === 'rightFoot')!;
+
+    expect(walkOffsetForPart(leftFoot, Math.PI / 2, 0)).toEqual([0, 0, 0]);
+    const left = walkOffsetForPart(leftFoot, Math.PI / 2, 1);
+    const right = walkOffsetForPart(rightFoot, Math.PI / 2, 1);
+    expect(left[2]).toBeGreaterThan(0.2);
+    expect(right[2]).toBeLessThan(-0.2);
+    expect(left[1]).toBeGreaterThan(0);
   });
 
   it('keeps the unit cube geometry contract', () => {

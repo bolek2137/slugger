@@ -227,7 +227,6 @@ function start(): void {
 
   const connectionElement = document.getElementById('connection');
   const playersElement = document.getElementById('players');
-  const scoreboardElement = document.getElementById('scoreboard');
   const keys: MovementKeys = {
     forward: false,
     backward: false,
@@ -551,28 +550,6 @@ function start(): void {
     if (playersElement) {
       playersElement.textContent = `Players: ${String(sampled.length)}`;
     }
-    if (scoreboardElement) {
-      scoreboardElement.innerHTML = '';
-      for (const player of sampled) {
-        const row = document.createElement('div');
-        row.className = 'player';
-        if (player.playerId === client.localPlayerId) {
-          row.classList.add('local');
-        }
-        const nameSpan = document.createElement('span');
-        row.appendChild(nameSpan);
-        const scoreSpan = document.createElement('span');
-        scoreSpan.className = 'score';
-        scoreSpan.textContent = String(player.score);
-        nameSpan.textContent =
-          player.playerId === client.localPlayerId
-            ? `🎯 ${player.name}`
-            : player.name;
-        row.appendChild(nameSpan);
-        row.appendChild(scoreSpan);
-        scoreboardElement.appendChild(row);
-      }
-    }
   };
 
   const frame = (now: number): void => {
@@ -638,6 +615,12 @@ function start(): void {
       serverTick: client.diagnostics.serverTick,
       camera: cameraState,
       players: renderPlayers,
+      scoreboard: sampled.map((player) => ({
+        playerId: player.playerId,
+        name: player.name,
+        score: player.score,
+        isLocal: player.playerId === client.localPlayerId,
+      })),
       deltaSeconds,
     });
     updateDiagnostics(now, sampled);

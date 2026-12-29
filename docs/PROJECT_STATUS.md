@@ -29,6 +29,7 @@
 | VISUAL-003 | ✅ Integrated | 3dfe25a | work/visual-003-humanoid-polish |
 | FIX-013 | ✅ Integrated | 6f583f7 | work/fix-013-frame-pacing |
 | BOT-003 | ✅ Integrated | da0adc2 | work/bot-003-practice-target |
+| VISUAL-004 | ✅ Implemented | (pending integration) | work/visual-004-game-polish |
 
 ## Release
 
@@ -260,3 +261,12 @@
 - **Goal:** Add a server-managed practice target that appears in snapshots and can be shot with normal authoritative weapons.
 - **Key changes:** Optional `practice_bot` config / `SLUGGER_PRACTICE_BOT`; reserved server-owned player `BOT` with normal hitboxes/damage/lifecycle, stationary maintenance and existing 5-second respawn; production config enables it.
 - **Checks:** Server tests 153 unit + all integration suites pass; clippy `-D warnings` PASS; protocol integration test proves the bot appears and takes nailgun damage. Browser verification confirms BOT visible, nailgun damage 5 (95 remaining), railgun death and respawn, no console errors. `./scripts/check.sh` 11/11 PASS. Release 0.31.0 deployed and live browser verification confirms the bot is present with no console errors.
+
+### VISUAL-004 — Model Detail, Grounding, Walk Cycle and In-Game Scoreboard
+
+- **Status:** ✅ Implemented on `work/visual-004-game-polish`; pending integration into `main`.
+- **Task spec:** `docs/tasks/VISUAL-004.md`
+- **Worktree:** `/home/aiagent/slugger-polish` (branch `work/visual-004-game-polish`, base `0342abc`)
+- **Goal:** Improve humanoid presentation and render the scoreboard inside the game frame.
+- **Key changes:** Eyes and refined neck; boot-grounded leg proportions; smoothed procedural leg/arm walk cycle; WebGL scoreboard overlay rasterized from an offscreen canvas, with HTML scoreboard CSS/DOM path removed.
+- **Checks:** Client tests 105/105, typecheck/lint/format/build pass; `./scripts/check.sh` 11/11 PASS. Browser screenshots contain the in-game scoreboard and no console errors; boot grounding and limb motion covered by unit tests.

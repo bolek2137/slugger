@@ -153,10 +153,19 @@ export const IDLE_SPEED_THRESHOLD = 0.05;
 /** Threshold above which vertical velocity indicates jumping vs falling. */
 export const JUMP_VELOCITY_THRESHOLD = 0.1;
 
+export interface ScoreboardEntry {
+  playerId: number;
+  name: string;
+  score: number;
+  isLocal: boolean;
+}
+
 export interface RenderFrame {
   serverTick: number;
   camera: CameraState;
   players: readonly RenderPlayer[];
+  /** Scoreboard rows rendered inside the WebGL game frame. */
+  scoreboard: readonly ScoreboardEntry[];
   /** Measured presentation delta for cosmetic effects; never advances gameplay. */
   deltaSeconds: number;
 }

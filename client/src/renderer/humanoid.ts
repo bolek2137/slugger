@@ -100,11 +100,23 @@ function createCubeGeometry(): Float32Array {
 export { CUBE_VERTEX_FLOATS, createCubeGeometry };
 
 /** A single cosmetic body part. */
+export type Limb =
+  | 'leftThigh'
+  | 'leftShin'
+  | 'leftFoot'
+  | 'rightThigh'
+  | 'rightShin'
+  | 'rightFoot'
+  | 'leftArm'
+  | 'rightArm';
+
 export interface BodyPart {
   offset: readonly [number, number, number];
   scale: readonly [number, number, number];
   shape: 'box' | 'ellipsoid';
-  color: 'team' | 'teamDark' | 'skin' | 'dark' | 'visor';
+  color: 'team' | 'teamDark' | 'skin' | 'dark' | 'visor' | 'eye';
+  /** Optional limb tag used by the procedural walk cycle. */
+  limb?: Limb;
 }
 
 /**
@@ -143,8 +155,8 @@ export const HUMANOID_PARTS: readonly BodyPart[] = [
     color: 'team',
   },
   {
-    offset: [0, 1.38, 0],
-    scale: [0.16, 0.18, 0.16],
+    offset: [0, 1.36, 0],
+    scale: [0.15, 0.22, 0.15],
     shape: 'ellipsoid',
     color: 'skin',
   },
@@ -161,76 +173,100 @@ export const HUMANOID_PARTS: readonly BodyPart[] = [
     color: 'visor',
   },
   {
+    offset: [-0.085, 1.51, -0.326],
+    scale: [0.035, 0.026, 0.018],
+    shape: 'ellipsoid',
+    color: 'eye',
+  },
+  {
+    offset: [0.085, 1.51, -0.326],
+    scale: [0.035, 0.026, 0.018],
+    shape: 'ellipsoid',
+    color: 'eye',
+  },
+  {
     offset: [-0.42, 1.04, 0],
     scale: [0.15, 0.3, 0.15],
     shape: 'ellipsoid',
     color: 'teamDark',
+    limb: 'leftArm',
   },
   {
     offset: [0.42, 1.04, 0],
     scale: [0.15, 0.3, 0.15],
     shape: 'ellipsoid',
     color: 'teamDark',
+    limb: 'rightArm',
   },
   {
     offset: [-0.44, 0.74, 0],
     scale: [0.12, 0.26, 0.12],
     shape: 'ellipsoid',
     color: 'teamDark',
+    limb: 'leftArm',
   },
   {
     offset: [0.44, 0.74, 0],
     scale: [0.12, 0.26, 0.12],
     shape: 'ellipsoid',
     color: 'teamDark',
+    limb: 'rightArm',
   },
   {
     offset: [-0.44, 0.46, 0],
     scale: [0.13, 0.15, 0.13],
     shape: 'ellipsoid',
     color: 'skin',
+    limb: 'leftArm',
   },
   {
     offset: [0.44, 0.46, 0],
     scale: [0.13, 0.15, 0.13],
     shape: 'ellipsoid',
     color: 'skin',
+    limb: 'rightArm',
   },
   {
-    offset: [-0.16, 0.45, 0],
+    offset: [-0.16, 0.24, 0],
     scale: [0.2, 0.34, 0.2],
     shape: 'ellipsoid',
     color: 'teamDark',
+    limb: 'leftThigh',
   },
   {
-    offset: [0.16, 0.45, 0],
+    offset: [0.16, 0.24, 0],
     scale: [0.2, 0.34, 0.2],
     shape: 'ellipsoid',
     color: 'teamDark',
+    limb: 'rightThigh',
   },
   {
-    offset: [-0.16, 0.18, 0],
+    offset: [-0.16, -0.34, 0],
     scale: [0.16, 0.24, 0.16],
     shape: 'ellipsoid',
     color: 'dark',
+    limb: 'leftShin',
   },
   {
-    offset: [0.16, 0.18, 0],
+    offset: [0.16, -0.34, 0],
     scale: [0.16, 0.24, 0.16],
     shape: 'ellipsoid',
     color: 'dark',
+    limb: 'rightShin',
   },
   {
-    offset: [-0.16, 0.06, -0.05],
+    offset: [-0.16, -0.69, -0.05],
     scale: [0.2, 0.12, 0.32],
     shape: 'box',
     color: 'dark',
+    limb: 'leftFoot',
   },
   {
-    offset: [0.16, 0.06, -0.05],
+    offset: [0.16, -0.69, -0.05],
     scale: [0.2, 0.12, 0.32],
     shape: 'box',
     color: 'dark',
+    limb: 'rightFoot',
   },
 ];
 
@@ -284,6 +320,42 @@ export function rotateOffset(
   ];
 }
 
+/**
+ * Procedural walk-cycle offset for a limb part, in model-local space.
+ * `blend` is 0 at idle and 1 at full walk, keeping transitions smooth.
+ */
+export function walkOffsetForPart(
+  part: BodyPart,
+  phase: number,
+  blend: number,
+): [number, number, number] {
+  if (!part.limb || blend <= 0) {
+    return [0, 0, 0];
+  }
+  const amount = Math.min(Math.max(blend, 0), 1);
+  const isLeft = part.limb.startsWith('left');
+  const isArm = part.limb.endsWith('Arm');
+  const limbPhase = phase + (isLeft ? 0 : Math.PI) + (isArm ? Math.PI : 0);
+  const swing = Math.sin(limbPhase);
+  const lift = Math.max(0, Math.cos(limbPhase));
+
+  let y = 0;
+  let z: number;
+  if (part.limb === 'leftThigh' || part.limb === 'rightThigh') {
+    z = swing * 0.12;
+  } else if (part.limb === 'leftShin' || part.limb === 'rightShin') {
+    y = lift * 0.04;
+    z = swing * 0.2;
+  } else if (part.limb === 'leftFoot' || part.limb === 'rightFoot') {
+    y = lift * 0.1;
+    z = swing * 0.26;
+  } else {
+    // Arms swing opposite the same-side leg.
+    z = swing * 0.12;
+  }
+  return [0, y * amount, z * amount];
+}
+
 function colorForPart(
   part: BodyPart,
   teamColor: readonly [number, number, number],
@@ -297,6 +369,8 @@ function colorForPart(
       return [0.76, 0.58, 0.44];
     case 'visor':
       return [0.025, 0.07, 0.1];
+    case 'eye':
+      return [0.8, 0.96, 1.0];
     case 'dark':
       return [0.07, 0.08, 0.1];
   }
@@ -406,6 +480,9 @@ export class HumanoidRenderer {
   private drawCalls = 0;
   private showHitboxes = false;
   private readonly facingYaw = new Map<number, number>();
+  private readonly walkPhase = new Map<number, number>();
+  private readonly walkBlend = new Map<number, number>();
+  private lastAnimTimeSeconds: number | null = null;
 
   constructor(regl: Regl) {
     this.cubeBuffer = regl.buffer({
@@ -438,8 +515,18 @@ export class HumanoidRenderer {
     yaw: number,
     animTimeSeconds: number,
     animState: number,
+    walkPhase: number,
+    walkBlend: number,
   ): void {
-    const offset = rotateOffset(part.offset, yaw);
+    const walkOffset = walkOffsetForPart(part, walkPhase, walkBlend);
+    const offset = rotateOffset(
+      [
+        part.offset[0] + walkOffset[0],
+        part.offset[1] + walkOffset[1],
+        part.offset[2] + walkOffset[2],
+      ],
+      yaw,
+    );
     const animationScale = animScaleForState(player.animationState);
     const scale: [number, number, number] = [
       animationScale[0] * part.scale[0],
@@ -476,6 +563,14 @@ export class HumanoidRenderer {
   ): void {
     this.drawCalls = 0;
     this.currentViewProjection = viewProjection;
+    const deltaSeconds =
+      this.lastAnimTimeSeconds === null
+        ? 0
+        : Math.min(
+            Math.max(animTimeSeconds - this.lastAnimTimeSeconds, 0),
+            0.1,
+          );
+    this.lastAnimTimeSeconds = animTimeSeconds;
     const animStateMap: Record<string, number> = {
       idle: 0,
       walking: 1,
@@ -501,9 +596,26 @@ export class HumanoidRenderer {
       }
       const yaw = this.facingYaw.get(player.playerId) ?? 0;
       const animState = animStateMap[player.animationState] ?? 0;
+      const walkPhase =
+        (this.walkPhase.get(player.playerId) ?? 0) + deltaSeconds * 8;
+      this.walkPhase.set(player.playerId, walkPhase);
+      const targetBlend = player.animationState === 'walking' ? 1 : 0;
+      const previousBlend = this.walkBlend.get(player.playerId) ?? 0;
+      const blendWeight = 1 - Math.exp(-12 * deltaSeconds);
+      const walkBlend =
+        previousBlend + (targetBlend - previousBlend) * blendWeight;
+      this.walkBlend.set(player.playerId, walkBlend);
 
       for (const part of HUMANOID_PARTS) {
-        this.drawPart(part, player, yaw, animTimeSeconds, animState);
+        this.drawPart(
+          part,
+          player,
+          yaw,
+          animTimeSeconds,
+          animState,
+          walkPhase,
+          walkBlend,
+        );
       }
 
       if (this.showHitboxes) {
@@ -514,6 +626,12 @@ export class HumanoidRenderer {
     for (const playerId of this.facingYaw.keys()) {
       if (!seen.has(playerId)) {
         this.facingYaw.delete(playerId);
+      }
+    }
+    for (const playerId of this.walkPhase.keys()) {
+      if (!seen.has(playerId)) {
+        this.walkPhase.delete(playerId);
+        this.walkBlend.delete(playerId);
       }
     }
   }
