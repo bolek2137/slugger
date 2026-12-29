@@ -24,6 +24,7 @@
 | BOT-001 | ✅ Integrated | 5a6f123 | work/bot-001-combat-scenarios |
 | BOT-002 | ✅ Integrated | c02645f | work/bot-002-headshot-verification |
 | FIX-011 | ✅ Integrated | 49a2bd3 | work/fix-011-responsive-walking |
+| VISUAL-002 | ✅ Implemented | (pending integration) | work/visual-002-arena-materials |
 
 ## Release
 
@@ -205,3 +206,12 @@
 - **Goal:** Reduce time-to-speed and stopping time while keeping the 6 m/s cap and server-authoritative movement.
 - **Key changes:** Steering acceleration 12 → 40 m/s² and ground friction 10 → 40 m/s²; new regression tests bound both transitions to 24 ticks (0.2 s) at 120 Hz.
 - **Checks:** Movement tests pass (time-to-max and time-to-stop bounded to 24 ticks / 0.2 s). `cargo test --manifest-path server/Cargo.toml --test movement_walk --test movement_jump --test simulation_movement` PASS; `./scripts/check.sh` 11/11 PASS.
+
+### VISUAL-002 — Rounded Beam and Industrial Arena Materials
+
+- **Status:** ✅ Implemented on `work/visual-002-arena-materials`; pending integration into `main`.
+- **Task spec:** `docs/tasks/VISUAL-002.md`
+- **Worktree:** `/home/aiagent/slugger-visual2` (branch `work/visual-002-arena-materials`, base `da16376`)
+- **Goal:** Slim rounded glowing railgun beam; procedural wood floor, sheet-metal walls, ceiling industrial lights, and reflective lighting.
+- **Key changes:** 12-sided beam tube with smaller core and layered glow; generated wood/metal textures; UV/material arena data; five emissive ceiling fixtures with point-light diffuse/specular lighting and analytic floor reflections.
+- **Checks:** Typecheck/lint/renderer tests pass (16 tests). Browser verification shows wood floor, metal walls, visible warm ceiling fixtures, no console errors, and a smaller round beam. `./scripts/check.sh` 11/11 PASS.
