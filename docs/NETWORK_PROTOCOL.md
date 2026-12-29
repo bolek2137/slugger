@@ -82,8 +82,8 @@ Use a circular history buffer of collision-relevant state. An initial rewind-win
 
 ## Nailgun
 
-- Server validates firing cadence (4 shots/second).
-- Server creates and simulates authoritative projectiles.
+- Server validates firing cadence (4 shots/second); cadence rejection is a gameplay outcome and must not close the WebSocket.
+- Server creates and simulates authoritative projectiles from the eye/aim line with a 0.5 m muzzle offset.
 - Server detects projectile collisions and applies configured damage.
 - Client may render predicted cosmetic projectiles, but server projectile state determines hits.
 - Nailgun hits do not change target trajectory.

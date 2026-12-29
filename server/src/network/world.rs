@@ -395,24 +395,40 @@ impl<S: SimulationApi> World<S> {
                         }
                     }
                     WeaponId::Nailgun => {
-                        let result =
-                            self.simulation
-                                .fire_nailgun(player_id, aim_direction, sequence, tick);
-                        if let Ok(shot) = &result {
-                            let shot_msg = ServerMessage::ShotResult(ShotResultMessage {
-                                sequence: shot.sequence,
-                                shooter_id: shot.shooter_id.0,
-                                weapon_id: shot.weapon_id,
-                                origin: shot.origin,
-                                end: shot.end,
-                                hit: shot.hit,
-                                target_id: shot.target_id.map(|id| id.0),
-                                server_tick: shot.server_tick,
-                            });
-                            broadcast_event(broadcast_tx, &shot_msg);
-                            self.drain_combat_events(broadcast_tx);
+                        match self
+                            .simulation
+                            .fire_nailgun(player_id, aim_direction, sequence, tick)
+                        {
+                            Ok(shot) => {
+                                let shot_msg = ServerMessage::ShotResult(ShotResultMessage {
+                                    sequence: shot.sequence,
+                                    shooter_id: shot.shooter_id.0,
+                                    weapon_id: shot.weapon_id,
+                                    origin: shot.origin,
+                                    end: shot.end,
+                                    hit: shot.hit,
+                                    target_id: shot.target_id.map(|id| id.0),
+                                    server_tick: shot.server_tick,
+                                });
+                                broadcast_event(broadcast_tx, &shot_msg);
+                                self.drain_combat_events(broadcast_tx);
+                                Ok(())
+                            }
+                            Err(SimulationError::PlayerNotFound(id)) => {
+                                Err(SimulationError::PlayerNotFound(id))
+                            }
+                            Err(error) => {
+                                // Cadence/validation rejections are expected
+                                // gameplay outcomes, not transport failures.
+                                debug!(
+                                    player_id = player_id.0,
+                                    sequence,
+                                    ?error,
+                                    "nailgun fire rejected"
+                                );
+                                Ok(())
+                            }
                         }
-                        result.map(|_| ())
                     }
                 };
 

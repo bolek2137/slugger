@@ -6,6 +6,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use slugger_server::game_contract::PROTOCOL_VERSION;
 use slugger_server::network::{self, ServerConfig};
+use slugger_server::sim::constants::{NAILGUN_MUZZLE_OFFSET_M, PLAYER_EYE_HEIGHT_M};
 use slugger_server::sim::Simulation;
 use tokio::net::TcpListener;
 use tokio::time::timeout;
@@ -138,7 +139,7 @@ async fn nailgun_spawn_and_damage_reach_other_client() {
     let (shooter_x, shooter_y, shooter_z) = player_position(&snapshot, first_id);
     let aim = [
         target_x - shooter_x,
-        target_y + 0.9 - shooter_y,
+        target_y + 0.9 - (shooter_y + PLAYER_EYE_HEIGHT_M),
         target_z - shooter_z,
     ];
     let length = (aim[0] * aim[0] + aim[1] * aim[1] + aim[2] * aim[2]).sqrt();
@@ -164,16 +165,56 @@ async fn nailgun_spawn_and_damage_reach_other_client() {
         }),
     )
     .await;
+    // Same-tick cadence rejection must be a gameplay outcome, not a
+    // transport failure.
+    send(
+        &mut attacker,
+        serde_json::json!({
+            "type": "fireCommand",
+            "sequence": 2,
+            "weaponId": "nailgun",
+            "aimDirection": aim,
+            "viewTick": 0,
+        }),
+    )
+    .await;
 
     let spawn = next_of_type(&mut observer, "projectileSpawn").await;
     assert_eq!(spawn["ownerId"].as_u64(), Some(first_id));
     assert_eq!(spawn["weaponId"], "nailgun");
+    assert!(
+        (spawn["position"]["y"].as_f64().unwrap()
+            - f64::from(
+                shooter_y
+                    + PLAYER_EYE_HEIGHT_M
+                    + aim["y"].as_f64().unwrap() as f32 * NAILGUN_MUZZLE_OFFSET_M,
+            ))
+        .abs()
+            < 0.001
+    );
 
     let damage = next_of_type(&mut observer, "damageEvent").await;
     assert_eq!(damage["attackerId"].as_u64(), Some(first_id));
     assert_eq!(damage["targetId"].as_u64(), Some(second_id));
     assert_eq!(damage["damage"].as_i64(), Some(5));
     assert_eq!(damage["remainingHealth"].as_i64(), Some(95));
+
+    // The immediate second fire was rejected by cadence. Reaching the damage
+    // event and a later snapshot proves that rejection did not close the
+    // attacker's WebSocket.
+    let barrier_tick = damage["serverTick"].as_u64().unwrap();
+    timeout(Duration::from_secs(2), async {
+        loop {
+            let message = next_json(&mut attacker).await;
+            if message.get("type").and_then(Value::as_str) == Some("snapshot")
+                && message["serverTick"].as_u64().unwrap_or(0) > barrier_tick
+            {
+                break;
+            }
+        }
+    })
+    .await
+    .expect("client should remain connected after nailgun cooldown rejection");
 
     let _ = shutdown_tx.send(());
     let _ = timeout(Duration::from_secs(2), server).await;

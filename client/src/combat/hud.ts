@@ -16,7 +16,7 @@ import type {
   ShotResult,
   WeaponId,
 } from '../game/contract';
-import { RAILGUN_DAMAGE, NAILGUN_DAMAGE } from '../game/contract';
+import { RAILGUN_DAMAGE } from '../game/contract';
 import { createHealthHUD } from './ui';
 import type { HealthHUD } from './ui';
 import { createWeaponSelection } from './ui';
@@ -59,18 +59,23 @@ export function createCombatHUD(
     },
 
     onDamageEvent(event: DamageEvent): void {
-      // Authoritative remaining health from the server.
-      healthHUD.setHealth(event.remainingHealth);
+      // Visual/audio feedback for the confirmed hit. Local health is updated
+      // separately from authoritative snapshots (or by the caller when the
+      // local player is the target), so other players' damage never changes
+      // our health bar.
+      const isKill = event.remainingHealth <= 0;
+      const isRailgunHit = event.damage >= RAILGUN_DAMAGE;
 
-      const isKill = event.damage >= RAILGUN_DAMAGE;
       if (isKill) {
         healthHUD.showKillFeedback();
-        audio.playRailgunHit(true);
-      } else if (event.damage >= NAILGUN_DAMAGE) {
-        healthHUD.showWoundFeedback();
-        audio.playNailgunHit();
       } else {
-        audio.playDamageTaken();
+        healthHUD.showWoundFeedback();
+      }
+
+      if (isRailgunHit) {
+        audio.playRailgunHit(isKill);
+      } else {
+        audio.playNailgunHit();
       }
 
       // Server-confirmed headshot: cosmetic bone-crunch feedback. Plays on any
@@ -82,6 +87,9 @@ export function createCombatHUD(
     },
 
     onShotResult(event: ShotResult): void {
+      if (event.weaponId !== 'railgun') {
+        return;
+      }
       // Crosshair changes only after server confirmation of hit/miss.
       // Audio for the impact is played in onDamageEvent (the authoritative
       // damage event); the shot result is the confirmation signal only.

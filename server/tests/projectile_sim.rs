@@ -7,7 +7,7 @@
 //! hitbox centre (feet position + body offset).
 
 use slugger_server::game_contract::{HitLocation, PlayerId, SimulationConfig, Vec3};
-use slugger_server::sim::constants::HITBOX_BODY_OFFSET_Y_M;
+use slugger_server::sim::constants::PLAYER_EYE_HEIGHT_M;
 use slugger_server::sim::Simulation;
 
 fn open_arena_config() -> SimulationConfig {
@@ -28,10 +28,11 @@ const BODY_OFFSET_Y: f32 = 0.90;
 /// Aims at the target's body hitbox centre (feet Y + body offset).
 fn aim(from: Vec3, to: Vec3) -> Vec3 {
     let body_center = Vec3::new(to.x, to.y + BODY_OFFSET_Y, to.z);
+    let origin = Vec3::new(from.x, from.y + PLAYER_EYE_HEIGHT_M, from.z);
     let delta = Vec3::new(
-        body_center.x - from.x,
-        body_center.y - from.y,
-        body_center.z - from.z,
+        body_center.x - origin.x,
+        body_center.y - origin.y,
+        body_center.z - origin.z,
     );
     let length = (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z).sqrt();
     assert!(length > 0.0, "aim source and target must differ");
@@ -40,12 +41,6 @@ fn aim(from: Vec3, to: Vec3) -> Vec3 {
 
 fn is_zero(v: Vec3) -> bool {
     v.x == 0.0 && v.y == 0.0 && v.z == 0.0
-}
-
-/// The body hitbox centre for a player at `position` (feet position + body
-/// vertical offset). Projectiles must aim here to strike the body.
-fn body_center(position: Vec3) -> Vec3 {
-    Vec3::new(position.x, position.y + HITBOX_BODY_OFFSET_Y_M, position.z)
 }
 
 #[test]
@@ -59,7 +54,7 @@ fn nailgun_shot_deals_exactly_five_damage_to_the_target() {
 
     // Fire at tick 1; the projectile travels server-side and collides later.
     assert!(sim
-        .fire_nailgun(PlayerId(1), aim(shooter, body_center(target)), 1, 1)
+        .fire_nailgun(PlayerId(1), aim(shooter, target), 1, 1)
         .is_ok());
 
     let mut hit_seen = false;
@@ -131,7 +126,7 @@ fn repeated_nailgun_shots_are_each_authoritative_and_non_disruptive() {
     for shot in 1..=3 {
         let tick = 1 + (shot - 1) * 31; // 31 ticks apart > 30-tick interval
         assert!(
-            sim.fire_nailgun(PlayerId(1), aim(shooter, body_center(target)), shot, tick)
+            sim.fire_nailgun(PlayerId(1), aim(shooter, target), shot, tick)
                 .is_ok(),
             "shot {shot} at tick {tick} should be allowed"
         );
@@ -155,7 +150,7 @@ fn knockback_is_always_zero_on_a_nailgun_hit() {
     let shooter = sim.player(PlayerId(1)).unwrap().position;
     let target = sim.player(PlayerId(2)).unwrap().position;
     assert!(sim
-        .fire_nailgun(PlayerId(1), aim(shooter, body_center(target)), 1, 1)
+        .fire_nailgun(PlayerId(1), aim(shooter, target), 1, 1)
         .is_ok());
 
     let mut knockback_seen = None;

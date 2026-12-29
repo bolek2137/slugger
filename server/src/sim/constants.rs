@@ -66,6 +66,12 @@ pub const HITBOX_BODY_OFFSET_Y_M: f32 = 0.90;
 /// origins line up with the player's crosshair.
 pub const PLAYER_EYE_HEIGHT_M: f32 = 1.6;
 
+/// Nailgun muzzle offset forward from the eye along the aim direction.
+///
+/// Keeps the projectile from spawning inside a nearby target's inflated body
+/// hitbox when the shooter is face-to-face with them.
+pub const NAILGUN_MUZZLE_OFFSET_M: f32 = 0.5;
+
 /// Gravity in metres per second squared.
 pub const GRAVITY_M_S2: f32 = 18.0;
 

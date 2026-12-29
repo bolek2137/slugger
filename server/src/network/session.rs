@@ -532,7 +532,9 @@ where
         message: error.message.clone(),
     });
     let _ = send_server_message(sink, &message).await;
-    let _ = sink.close().await;
+    if error.close {
+        let _ = sink.close().await;
+    }
 }
 
 fn handshake_timeout_error() -> ProtocolError {
