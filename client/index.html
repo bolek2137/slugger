@@ -24,18 +24,6 @@
         height: 100%;
         outline: none;
       }
-      #hud {
-        position: fixed;
-        top: 12px;
-        left: 12px;
-        padding: 8px 10px;
-        border-radius: 4px;
-        background: rgb(8 12 17 / 70%);
-        font-size: 0.85rem;
-        line-height: 1.45;
-        pointer-events: none;
-        user-select: none;
-      }
       #help {
         position: fixed;
         bottom: 12px;
@@ -84,33 +72,6 @@
       #scoreboard .local .score {
         color: #ffcf5c;
       }
-      #crosshair {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        width: 14px;
-        height: 14px;
-        transform: translate(-50%, -50%);
-        pointer-events: none;
-      }
-      #crosshair::before,
-      #crosshair::after {
-        content: '';
-        position: absolute;
-        background: rgb(255 255 255 / 85%);
-      }
-      #crosshair::before {
-        top: 6px;
-        left: 0;
-        width: 14px;
-        height: 2px;
-      }
-      #crosshair::after {
-        top: 0;
-        left: 6px;
-        width: 2px;
-        height: 14px;
-      }
       #error {
         position: fixed;
         top: 12px;
@@ -127,26 +88,6 @@
   </head>
   <body>
     <canvas id="scene" width="1280" height="720" tabindex="0"></canvas>
-    <div id="hud">
-      <div>SLUGGER <span id="version">__SLUGGER_VERSION_DISPLAY__</span></div>
-      <div id="connection">Connecting…</div>
-      <div id="players">Players: 0</div>
-      <div id="scoreboard">
-        <div
-          style="
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 0.18em;
-            color: #8c9ab5;
-            margin-bottom: 0.25rem;
-          "
-        >
-          Scoreboard
-        </div>
-        <div id="scoreboard-list"></div>
-      </div>
-    </div>
-    <div id="crosshair" aria-hidden="true"></div>
     <div id="help">
       WASD: steer · Mouse: look (click to capture) · Esc: release
     </div>
