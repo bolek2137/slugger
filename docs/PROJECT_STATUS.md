@@ -34,6 +34,7 @@
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
+| 0.31.0 | ✅ Released/deployed | 70d3247 | main | BOT-003 server-managed practice bot: optional `practice_bot` config, stationary `BOT` using normal authoritative hitboxes/damage/lifecycle and existing 5-second respawn. Enabled in production config; protocol integration and browser verification passed. |
 | 0.30.0 | ✅ Released/deployed | 9cdbe3f | main | FIX-013 FPS/frame pacing: 500 ms windowed FPS display, measured-delta cosmetic projectiles, and server-tick snapshot interpolation with slow clock-offset tracking and bounded 75 ms late-snapshot extrapolation. Client 100/100 tests and canonical validation passed; two-client browser verification showed stable ~60 FPS and ~1% steady-speed variation. |
 | 0.29.0 | ✅ Released/deployed | 3b782fa | main | FIX-012 nailgun parity (eye/muzzle-origin projectiles, damage-driven HUD feedback, remote fire audio, remaining-health kill feedback, cadence rejection without disconnect) and VISUAL-003 polished 20-part humanoid with smooth ellipsoids, armor, visor, team shading, and movement-facing orientation. Browser verified; canonical validation passed. |
 | 0.28.0 | ✅ Released/deployed | f0af07b | main | Previous release. |
@@ -253,9 +254,9 @@
 
 ### BOT-003 — Server Practice Bot Target
 
-- **Status:** ✅ Integrated into `main` at merge commit `da0adc2` (branch commit `d8069ad`).
+- **Status:** ✅ Integrated into `main` at merge commit `da0adc2` (branch commit `d8069ad`); released and deployed as **0.31.0** at release commit `70d3247`.
 - **Task spec:** `docs/tasks/BOT-003.md`
 - **Worktree:** `/home/aiagent/slugger-practice-bot` (branch `work/bot-003-practice-target`, base `f7d2328`)
 - **Goal:** Add a server-managed practice target that appears in snapshots and can be shot with normal authoritative weapons.
 - **Key changes:** Optional `practice_bot` config / `SLUGGER_PRACTICE_BOT`; reserved server-owned player `BOT` with normal hitboxes/damage/lifecycle, stationary maintenance and existing 5-second respawn; production config enables it.
-- **Checks:** Server tests 153 unit + all integration suites pass; clippy `-D warnings` PASS; protocol integration test proves the bot appears and takes nailgun damage. Browser verification confirms BOT visible, nailgun damage 5 (95 remaining), railgun death and respawn, no console errors. `./scripts/check.sh` 11/11 PASS.
+- **Checks:** Server tests 153 unit + all integration suites pass; clippy `-D warnings` PASS; protocol integration test proves the bot appears and takes nailgun damage. Browser verification confirms BOT visible, nailgun damage 5 (95 remaining), railgun death and respawn, no console errors. `./scripts/check.sh` 11/11 PASS. Release 0.31.0 deployed and live browser verification confirms the bot is present with no console errors.
