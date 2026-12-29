@@ -32,7 +32,7 @@
 | VISUAL-004 | ✅ Integrated | 5b55866 | work/visual-004-game-polish |
 | FIX-014 | ✅ Integrated | 7ee344b | work/fix-014-join-reliability |
 | VISUAL-005 | ✅ Integrated | 1aa90f2 | work/visual-005-eye-contact |
-| FIX-015 | ✅ Implemented | (pending integration) | work/fix-015-bot-lifecycle-scoreboard |
+| FIX-015 | ✅ Integrated | 73755ff | work/fix-015-bot-lifecycle-scoreboard |
 
 ## Release
 
@@ -296,7 +296,7 @@
 
 ### FIX-015 — Practice Bot Lifecycle and Scoreboard Font Size
 
-- **Status:** ✅ Implemented on `work/fix-015-bot-lifecycle-scoreboard`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `73755ff` (branch commit `97f0c16`).
 - **Task spec:** `docs/tasks/FIX-015.md`
 - **Worktree:** `/home/aiagent/slugger-bot-scoreboard` (branch `work/fix-015-bot-lifecycle-scoreboard`, base `b85caa9`)
 - **Goal:** Remove the practice bot when a second human joins and make scoreboard text larger without changing its 300 px panel size.
