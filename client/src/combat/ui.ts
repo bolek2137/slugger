@@ -32,52 +32,99 @@ export function createHealthHUD(
   root.style.zIndex = '10';
   root.style.fontFamily = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
-  const label = document.createElement('div');
-  label.textContent = 'HEALTH';
-  label.style.fontSize = '0.75rem';
-  label.style.textTransform = 'uppercase';
-  label.style.letterSpacing = '0.18em';
-  label.style.color = '#8c9ab5';
-  label.style.marginBottom = '0.25rem';
-
-  const value = document.createElement('div');
-  value.textContent = '100';
-  value.style.fontSize = '2rem';
-  value.style.fontWeight = '700';
-  value.style.color = COLOUR_HEALTHY;
-  value.style.textShadow = '0 0 10px rgba(0,0,0,0.6)';
-
   const barBg = document.createElement('div');
-  barBg.style.width = '120px';
-  barBg.style.height = '8px';
-  barBg.style.background = 'rgba(255,255,255,0.12)';
-  barBg.style.borderRadius = '4px';
-  barBg.style.marginTop = '0.35rem';
+  barBg.style.position = 'relative';
+  barBg.style.width = '220px';
+  barBg.style.height = '32px';
+  barBg.style.background = 'rgba(255,255,255,0.10)';
+  barBg.style.borderRadius = '8px';
   barBg.style.overflow = 'hidden';
 
   const barFill = document.createElement('div');
+  barFill.style.position = 'absolute';
+  barFill.style.left = '0';
+  barFill.style.bottom = '6px';
+  barFill.style.height = '10px';
   barFill.style.width = '100%';
-  barFill.style.height = '100%';
   barFill.style.background = COLOUR_HEALTHY;
+  barFill.style.borderRadius = '5px';
   barFill.style.transition = 'width 0.15s ease, background-color 0.15s ease';
-  barBg.appendChild(barFill);
+
+  const label = document.createElement('div');
+  label.textContent = 'HEALTH';
+  label.style.position = 'absolute';
+  label.style.top = '4px';
+  label.style.left = '8px';
+  label.style.fontSize = '0.65rem';
+  label.style.textTransform = 'uppercase';
+  label.style.letterSpacing = '0.12em';
+  label.style.color = 'rgba(255,255,255,0.55)';
+  label.style.pointerEvents = 'none';
+  label.style.zIndex = '2';
+
+  const value = document.createElement('div');
+  value.textContent = '100';
+  value.style.position = 'absolute';
+  value.style.top = '10px';
+  value.style.left = '50%';
+  value.style.transform = 'translateX(-50%)';
+  value.style.fontSize = '1.2rem';
+  value.style.fontWeight = '800';
+  value.style.color = '#f2f5fa';
+  value.style.textShadow = '0 0 10px rgba(0,0,0,0.7)';
+  value.style.pointerEvents = 'none';
+  value.style.zIndex = '2';
+  value.style.whiteSpace = 'nowrap';
 
   const feedback = document.createElement('div');
   feedback.style.position = 'absolute';
   feedback.style.top = '0';
   feedback.style.left = '0';
   feedback.style.width = '100%';
-  feedback.style.textAlign = 'center';
-  feedback.style.fontSize = '1.25rem';
+  feedback.style.height = '100%';
+  feedback.style.display = 'flex';
+  feedback.style.alignItems = 'center';
+  feedback.style.justifyContent = 'center';
+  feedback.style.fontSize = '1rem';
   feedback.style.fontWeight = '800';
   feedback.style.opacity = '0';
   feedback.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
   feedback.style.pointerEvents = 'none';
+  feedback.style.zIndex = '3';
 
-  root.appendChild(label);
-  root.appendChild(value);
+  barBg.appendChild(barFill);
+  barBg.appendChild(label);
+  barBg.appendChild(value);
+  barBg.appendChild(feedback);
   root.appendChild(barBg);
-  root.appendChild(feedback);
+
+  // Status strip: version, connection, FPS.
+  const statusStrip = document.createElement('div');
+  statusStrip.style.display = 'flex';
+  statusStrip.style.gap = '12px';
+  statusStrip.style.marginTop = '6px';
+  statusStrip.style.fontSize = '0.7rem';
+  statusStrip.style.fontFamily =
+    'system-ui, -apple-system, "Segoe UI", sans-serif';
+  statusStrip.style.letterSpacing = '0.08em';
+  statusStrip.style.textTransform = 'uppercase';
+
+  const versionEl = document.createElement('div');
+  versionEl.textContent = 'v0.0.0';
+  versionEl.style.color = '#8c9ab5';
+
+  const connectionEl = document.createElement('div');
+  connectionEl.textContent = '● disconnected';
+  connectionEl.style.color = '#ff6b6b';
+
+  const fpsEl = document.createElement('div');
+  fpsEl.textContent = '-- fps';
+  fpsEl.style.color = '#8c9ab5';
+
+  statusStrip.appendChild(versionEl);
+  statusStrip.appendChild(connectionEl);
+  statusStrip.appendChild(fpsEl);
+  root.appendChild(statusStrip);
   container.appendChild(root);
 
   let health = 100;
@@ -104,7 +151,7 @@ export function createHealthHUD(
 
   function setBarWidth(h: number): void {
     // Scale the bar so 100 HP fills it; overhealth can exceed 100% width.
-    const percent = Math.min(Math.max(h / HEALTH_OVERHEALTH, 0), 200);
+    const percent = Math.min(Math.max((h / HEALTH_OVERHEALTH) * 100, 0), 200);
     barFill.style.width = `${percent}%`;
   }
 
@@ -131,6 +178,21 @@ export function createHealthHUD(
       setBarWidth(health);
       setHealthColor(health);
     },
+    setVersion(version: string): void {
+      versionEl.textContent = `v${version}`;
+    },
+    setConnectionState(connected: boolean, state?: string): void {
+      if (connected) {
+        connectionEl.textContent = '● connected';
+        connectionEl.style.color = '#7ee3c7';
+      } else {
+        connectionEl.textContent = state ? `● ${state}` : '● disconnected';
+        connectionEl.style.color = '#ff6b6b';
+      }
+    },
+    setFps(fps: number): void {
+      fpsEl.textContent = `${Math.round(fps)} fps`;
+    },
     showKillFeedback(): void {
       showFeedback('KILL', COLOUR_CRITICAL);
     },
@@ -148,6 +210,9 @@ export function createHealthHUD(
 
 export interface HealthHUD {
   setHealth(health: number): void;
+  setVersion(version: string): void;
+  setConnectionState(connected: boolean, state?: string): void;
+  setFps(fps: number): void;
   showKillFeedback(): void;
   showWoundFeedback(): void;
   destroy(): void;

@@ -28,6 +28,12 @@ import { createCombatAudio } from './audio';
 export interface CombatHUD {
   /** Update local player health from an authoritative snapshot/damage event. */
   setHealth(health: number): void;
+  /** Set the product version string displayed in the HUD. */
+  setVersion(version: string): void;
+  /** Set the connection state (connected/disconnected + optional detail). */
+  setConnectionState(connected: boolean, state?: string): void;
+  /** Set the current FPS counter. */
+  setFps(fps: number): void;
   /** Apply a confirmed damage event (colour + feedback + audio). */
   onDamageEvent(event: DamageEvent): void;
   /** Apply a confirmed shot result (crosshair hit feedback + audio). */
@@ -56,6 +62,15 @@ export function createCombatHUD(
   return {
     setHealth(health: number): void {
       healthHUD.setHealth(health);
+    },
+    setVersion(version: string): void {
+      healthHUD.setVersion(version);
+    },
+    setConnectionState(connected: boolean, state?: string): void {
+      healthHUD.setConnectionState(connected, state);
+    },
+    setFps(fps: number): void {
+      healthHUD.setFps(fps);
     },
 
     onDamageEvent(event: DamageEvent): void {

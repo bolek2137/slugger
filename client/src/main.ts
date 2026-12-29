@@ -237,8 +237,14 @@ function start(): void {
   let lastDomUpdateAt = 0;
   let stopped = false;
 
+  // FPS smoothing state.
+  let fpsLastTime = 0;
+  let fpsFrames = 0;
+  let fpsSmoothed = 0;
+
   // Combat state.
   const hud = createCombatHUD();
+  hud.setVersion(version);
   const audio = createCombatAudio();
   let selectedWeapon: WeaponId = 'railgun';
   let lastFireTime = 0;
@@ -573,6 +579,21 @@ function start(): void {
     const deltaSeconds = Math.min(Math.max((now - lastFrameAt) / 1000, 0), 0.1);
     lastFrameAt = now;
 
+    // FPS smoothing (exponential moving average).
+    if (fpsLastTime === 0) {
+      fpsLastTime = now;
+      fpsFrames = 0;
+      fpsSmoothed = 0;
+    } else {
+      fpsFrames++;
+      const elapsed = now - fpsLastTime;
+      if (elapsed >= 1000) {
+        fpsSmoothed = fpsFrames / (elapsed / 1000);
+        fpsFrames = 0;
+        fpsLastTime = now;
+      }
+    }
+
     const sampled = client.sample(now);
     for (const player of sampled) {
       playerPositions.set(player.playerId, { ...player.position });
@@ -626,6 +647,11 @@ function start(): void {
       players: renderPlayers,
     });
     updateDiagnostics(now, sampled);
+    const network = client.diagnostics;
+    hud.setConnectionState(debug.connected, network.connectionState);
+    if (fpsSmoothed > 0) {
+      hud.setFps(fpsSmoothed);
+    }
     requestAnimationFrame(frame);
   };
 
