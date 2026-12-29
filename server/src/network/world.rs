@@ -20,6 +20,11 @@ use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::time::{self, MissedTickBehavior};
 use tracing::{debug, warn};
 
+/// Reserved ID for the optional server-managed practice target. Network
+/// sessions allocate IDs from 1 upward, so this cannot collide with a client.
+pub(crate) const PRACTICE_BOT_ID: PlayerId = PlayerId(0);
+const PRACTICE_BOT_NAME: &str = "BOT";
+
 #[derive(Clone, Debug)]
 pub(crate) enum BroadcastMessage {
     Event(Arc<str>),
@@ -81,6 +86,7 @@ pub(crate) struct WorldConfig {
     pub snapshot_rate_hz: u32,
     pub max_catch_up_steps: u32,
     pub simulation: SimulationConfig,
+    pub practice_bot: bool,
 }
 
 struct World<S> {
@@ -93,11 +99,12 @@ struct World<S> {
     wake_dedup: HashMap<PlayerId, u64>,
     weapon_states: HashMap<PlayerId, WeaponState>,
     railgun: Railgun,
+    practice_bot: bool,
 }
 
 impl<S: SimulationApi> World<S> {
-    fn new(simulation: S) -> Self {
-        Self {
+    fn new(simulation: S, practice_bot: bool) -> Self {
+        let mut world = Self {
             simulation,
             next_player_id: 1,
             sessions: HashMap::new(),
@@ -107,6 +114,40 @@ impl<S: SimulationApi> World<S> {
             wake_dedup: HashMap::new(),
             weapon_states: HashMap::new(),
             railgun: Railgun::with_defaults(),
+            practice_bot,
+        };
+        if practice_bot {
+            world.add_practice_bot();
+        }
+        world
+    }
+
+    /// Adds a server-owned target using the normal simulation player,
+    /// hitboxes, damage and respawn lifecycle. It has no network session.
+    fn add_practice_bot(&mut self) {
+        if self.simulation.add_player(PRACTICE_BOT_ID).is_err() {
+            return;
+        }
+        let floor_y = self.simulation.config().arena.player_radius;
+        if let Some(bot) = self.simulation.player_mut(PRACTICE_BOT_ID) {
+            bot.name = PRACTICE_BOT_NAME.to_owned();
+            bot.position.y = floor_y;
+            bot.velocity = Vec3::ZERO;
+            bot.grounded = true;
+        }
+        debug!(player_id = PRACTICE_BOT_ID.0, "practice bot joined");
+    }
+
+    /// Keeps the practice target predictable. The existing simulation
+    /// lifecycle still owns death and respawn.
+    fn maintain_practice_bot(&mut self) {
+        if !self.practice_bot {
+            return;
+        }
+        if let Some(bot) = self.simulation.player_mut(PRACTICE_BOT_ID) {
+            if bot.lifecycle == crate::game_contract::LifecycleState::Active {
+                bot.velocity = Vec3::ZERO;
+            }
         }
     }
 
@@ -517,7 +558,7 @@ pub(crate) async fn run<S>(
     S: SimulationApi + Send + 'static,
 {
     let timestep_seconds = 1.0 / f64::from(config.tick_rate_hz);
-    let mut world = World::new(S::new(config.simulation));
+    let mut world = World::new(S::new(config.simulation), config.practice_bot);
     let mut accumulator = FixedStepAccumulator::new(timestep_seconds, config.max_catch_up_steps);
     let mut step_interval = time::interval(Duration::from_secs_f64(timestep_seconds));
     step_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -549,6 +590,7 @@ pub(crate) async fn run<S>(
                 }
                 for _ in 0..advance.steps {
                     world.simulation.step();
+                    world.maintain_practice_bot();
                     shared_tick.store(world.simulation.tick(), Ordering::Relaxed);
                 }
                 world.drain_combat_events(&broadcast_tx);
@@ -597,7 +639,70 @@ fn broadcast_event(broadcast_tx: &broadcast::Sender<BroadcastMessage>, message: 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game_contract::DEFAULT_MAX_CATCH_UP_STEPS;
+    use crate::game_contract::{
+        LifecycleState, SimulationConfig, DEFAULT_HEALTH, DEFAULT_MAX_CATCH_UP_STEPS,
+        SLEEPING_MAX_MS,
+    };
+    use crate::sim::Simulation;
+
+    fn practice_world(enabled: bool) -> World<Simulation> {
+        World::new(Simulation::new(SimulationConfig::default()), enabled)
+    }
+
+    #[test]
+    fn practice_bot_joins_only_when_enabled() {
+        let world = practice_world(true);
+        let snapshot = world.simulation.snapshot();
+        assert_eq!(snapshot.players.len(), 1);
+        let bot = &snapshot.players[0];
+        assert_eq!(bot.id, PRACTICE_BOT_ID);
+        assert_eq!(bot.name, PRACTICE_BOT_NAME);
+        assert_eq!(bot.lifecycle, LifecycleState::Active);
+        assert!(!world.sessions.contains_key(&PRACTICE_BOT_ID));
+
+        let without_bot = practice_world(false);
+        assert!(without_bot.simulation.snapshot().players.is_empty());
+    }
+
+    #[test]
+    fn practice_bot_stays_stationary() {
+        let mut world = practice_world(true);
+        for _ in 0..120 {
+            world.simulation.step();
+            world.maintain_practice_bot();
+        }
+
+        let bot = world.simulation.player(PRACTICE_BOT_ID).unwrap();
+        assert!(bot.grounded);
+        assert_eq!(bot.velocity.x, 0.0);
+        assert_eq!(bot.velocity.z, 0.0);
+        assert_eq!(
+            bot.position.y,
+            world.simulation.config().arena.player_radius
+        );
+    }
+
+    #[test]
+    fn practice_bot_auto_respawns_after_death() {
+        let mut world = practice_world(true);
+        {
+            let bot = world.simulation.player_mut(PRACTICE_BOT_ID).unwrap();
+            bot.health = 0;
+            bot.lifecycle = LifecycleState::Dead;
+        }
+
+        let sleeping_ticks = (SLEEPING_MAX_MS * 120 / 1000) as usize;
+        for _ in 0..sleeping_ticks + 3 {
+            world.simulation.step();
+            world.maintain_practice_bot();
+        }
+
+        let bot = world.simulation.player(PRACTICE_BOT_ID).unwrap();
+        assert_eq!(bot.lifecycle, LifecycleState::Active);
+        assert_eq!(bot.health, DEFAULT_HEALTH);
+        assert_eq!(bot.velocity.x, 0.0);
+        assert_eq!(bot.velocity.z, 0.0);
+    }
 
     #[test]
     fn broadcast_message_exposes_json() {

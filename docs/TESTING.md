@@ -137,6 +137,19 @@ Coverage:
 - `railgun_head_miss`: aim just outside the head/body hitboxes; no hit, damage, or health loss.
 - `free_fight`: 6-second two-bot movement/combat run with railgun and nailgun, validating finite positions, projectile spawns, and matching railgun damage events.
 
+### Practice bot target (BOT-003)
+
+The server can spawn a stationary, server-managed target named `BOT`. It uses the normal authoritative player hitboxes, damage, death and 5-second auto-respawn lifecycle; it is not a browser-side fake and does not open a WebSocket session.
+
+Enable it for local runs with `practice_bot = true` in `server.cfg` or `SLUGGER_PRACTICE_BOT=1`. The production `server/server.cfg` enables it; the default remains disabled so existing test servers are unchanged.
+
+Run the real-protocol integration test (bot appears in snapshots and takes nailgun damage):
+```bash
+cargo test --manifest-path server/Cargo.toml --test practice_bot -- --nocapture
+```
+
+For browser verification, build client/server, start the server with the bot enabled, connect a browser client, confirm `BOT` appears in the arena/scoreboard, shoot it with the nailgun and railgun, and verify authoritative damage/death followed by respawn after 5 seconds. Record console errors (must be none).
+
 ## How to add tests
 
 ### Unit tests
