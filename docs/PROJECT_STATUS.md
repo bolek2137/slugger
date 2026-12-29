@@ -36,6 +36,7 @@
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
+| 0.32.0 | ✅ Released/deployed | c259c3c | main | VISUAL-004 humanoid polish (eyes/neck, grounded boots, procedural walk cycle, in-game WebGL scoreboard) and FIX-014 join reliability (three-human-plus-bot regression, one-shot cache-busting reload for stale clients after releases). Client 110/110 tests and canonical validation passed; live verification confirms 0.32.0, bot presence, in-game scoreboard pixels, no HTML scoreboard and no console errors. |
 | 0.31.0 | ✅ Released/deployed | 70d3247 | main | BOT-003 server-managed practice bot: optional `practice_bot` config, stationary `BOT` using normal authoritative hitboxes/damage/lifecycle and existing 5-second respawn. Enabled in production config; protocol integration and browser verification passed. |
 | 0.30.0 | ✅ Released/deployed | 9cdbe3f | main | FIX-013 FPS/frame pacing: 500 ms windowed FPS display, measured-delta cosmetic projectiles, and server-tick snapshot interpolation with slow clock-offset tracking and bounded 75 ms late-snapshot extrapolation. Client 100/100 tests and canonical validation passed; two-client browser verification showed stable ~60 FPS and ~1% steady-speed variation. |
 | 0.29.0 | ✅ Released/deployed | 3b782fa | main | FIX-012 nailgun parity (eye/muzzle-origin projectiles, damage-driven HUD feedback, remote fire audio, remaining-health kill feedback, cadence rejection without disconnect) and VISUAL-003 polished 20-part humanoid with smooth ellipsoids, armor, visor, team shading, and movement-facing orientation. Browser verified; canonical validation passed. |
@@ -265,7 +266,7 @@
 
 ### VISUAL-004 — Model Detail, Grounding, Walk Cycle and In-Game Scoreboard
 
-- **Status:** ✅ Integrated into `main` at merge commit `5b55866` (branch commit `4cd618c`).
+- **Status:** ✅ Integrated into `main` at merge commit `5b55866` (branch commit `4cd618c`); released and deployed as **0.32.0** at release commit `c259c3c`.
 - **Task spec:** `docs/tasks/VISUAL-004.md`
 - **Worktree:** `/home/aiagent/slugger-polish` (branch `work/visual-004-game-polish`, base `0342abc`)
 - **Goal:** Improve humanoid presentation and render the scoreboard inside the game frame.
@@ -274,7 +275,7 @@
 
 ### FIX-014 — Three-Player Join Reliability
 
-- **Status:** ✅ Integrated into `main` at merge commit `7ee344b` (branch commit `fb57437`).
+- **Status:** ✅ Integrated into `main` at merge commit `7ee344b` (branch commit `fb57437`); released and deployed as **0.32.0** at release commit `c259c3c`.
 - **Task spec:** `docs/tasks/FIX-014.md`
 - **Worktree:** `/home/aiagent/slugger-joinfix` (branch `work/fix-014-join-reliability`, base `5b55866`)
 - **Goal:** Ensure three or more players can join reliably, including stale clients after a release.

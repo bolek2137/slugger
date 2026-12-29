@@ -28,7 +28,7 @@ Lead / integration.
 
 ## Base commit
 
-`0342abc`.
+`0342abc`. Branch commit `4cd618c`; integrated at merge commit `5b55866`; released as 0.32.0 at `c259c3c`.
 
 ## Worktree / branch
 
