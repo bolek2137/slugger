@@ -31,7 +31,7 @@
 | BOT-003 | ✅ Integrated | da0adc2 | work/bot-003-practice-target |
 | VISUAL-004 | ✅ Integrated | 5b55866 | work/visual-004-game-polish |
 | FIX-014 | ✅ Integrated | 7ee344b | work/fix-014-join-reliability |
-| VISUAL-005 | ✅ Implemented | (pending integration) | work/visual-005-eye-contact |
+| VISUAL-005 | ✅ Integrated | 1aa90f2 | work/visual-005-eye-contact |
 
 ## Release
 
@@ -285,7 +285,7 @@
 
 ### VISUAL-005 — Eye Contact, Clean Head and Larger Scoreboard
 
-- **Status:** ✅ Implemented on `work/visual-005-eye-contact`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `1aa90f2` (branch commit `5107f65`).
 - **Task spec:** `docs/tasks/VISUAL-005.md`
 - **Worktree:** `/home/aiagent/slugger-eyes` (branch `work/visual-005-eye-contact`, base `5b497e6`)
 - **Goal:** Remove the visor block, place eyes correctly, synchronize facing for eye contact, and enlarge the in-game scoreboard.
