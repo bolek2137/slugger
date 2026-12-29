@@ -14,7 +14,24 @@ function mockAudioContext(): { context: AudioContextLike } {
     },
     connect: vi.fn(),
   };
-  const oscillator = {
+  const filter = {
+    type: 'lowpass',
+    frequency: {
+      setValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+    },
+    Q: { value: 0 },
+    connect: vi.fn(),
+  };
+  const compressor = {
+    threshold: { value: 0 },
+    knee: { value: 0 },
+    ratio: { value: 0 },
+    attack: { value: 0 },
+    release: { value: 0 },
+    connect: vi.fn(),
+  };
+  const makeOscillator = () => ({
     type: 'sine',
     frequency: {
       setValueAtTime: vi.fn(),
@@ -23,7 +40,7 @@ function mockAudioContext(): { context: AudioContextLike } {
     connect: vi.fn(),
     start: vi.fn(),
     stop: vi.fn(),
-  };
+  });
   const bufferSource = {
     buffer: null as unknown,
     connect: vi.fn(),
@@ -31,8 +48,10 @@ function mockAudioContext(): { context: AudioContextLike } {
     stop: vi.fn(),
   };
   const context = {
-    createOscillator: vi.fn(() => oscillator),
+    createOscillator: vi.fn(() => makeOscillator()),
     createGain: vi.fn(() => gain),
+    createBiquadFilter: vi.fn(() => filter),
+    createDynamicsCompressor: vi.fn(() => compressor),
     createBuffer: vi.fn(() => ({
       getChannelData: vi.fn(() => new Float32Array(0)),
     })),
@@ -87,40 +106,49 @@ describe('combat audio', () => {
     expect(context.close).toHaveBeenCalled();
   });
 
-  it('synthesises a bone-crunch sound using oscillators and noise (no external assets)', async () => {
+  it('synthesises a layered headshot impact and reward chime', async () => {
     const { context } = mockAudioContext();
     const { createCombatAudio } = await import('./audio');
     const audio = createCombatAudio();
 
     audio.playHeadshotSound();
 
-    // Bone-crunch layers an oscillator sweep with a noise burst.
     expect(context.createOscillator).toHaveBeenCalled();
     expect(context.createBufferSource).toHaveBeenCalled();
+    expect(context.createBiquadFilter).toHaveBeenCalled();
+    const frequencies = context.createOscillator.mock.results.map(
+      (result) =>
+        result.value.frequency.setValueAtTime.mock.calls[0][0] as number,
+    );
+    expect(frequencies).toContain(1046.5);
+    expect(frequencies).toContain(1318.5);
+    expect(frequencies).toContain(1568);
+    expect(frequencies).toContain(2093);
   });
 
-  it('uses reasonable pitch and volume for the headshot sound', async () => {
+  it('keeps headshot levels moderate and includes a low impact sweep', async () => {
     const { context } = mockAudioContext();
     const { createCombatAudio } = await import('./audio');
     const audio = createCombatAudio();
 
     audio.playHeadshotSound();
 
-    // Low downward sweep: 220 Hz -> 55 Hz (bone-crunchy, not painful).
-    const oscillator = context.createOscillator.mock.results[0].value;
-    expect(oscillator.frequency.setValueAtTime).toHaveBeenCalledWith(
+    const firstOscillator = context.createOscillator.mock.results[0].value;
+    expect(firstOscillator.frequency.setValueAtTime).toHaveBeenCalledWith(
       220,
       expect.any(Number),
     );
     expect(
-      oscillator.frequency.exponentialRampToValueAtTime,
+      firstOscillator.frequency.exponentialRampToValueAtTime,
     ).toHaveBeenCalledWith(55, expect.any(Number));
-    // Moderate volume (0.18 for the sweep, 0.12 for the noise burst).
-    const gain = context.createGain.mock.results[0].value;
-    expect(gain.gain.setValueAtTime).toHaveBeenCalledWith(
-      0.18,
-      expect.any(Number),
+
+    const peaks = context.createGain.mock.results.flatMap((result) =>
+      result.value.gain.exponentialRampToValueAtTime.mock.calls.map(
+        (call: unknown[]) => call[0] as number,
+      ),
     );
+    expect(Math.max(...peaks)).toBeLessThanOrEqual(0.28);
+    expect(peaks.some((peak) => peak > 0.05)).toBe(true);
   });
 
   it('does not play the headshot sound when the audio is destroyed', async () => {
@@ -167,7 +195,7 @@ describe('combat audio', () => {
       audio.playHeadshotSound();
     }
 
-    expect(context.createOscillator).toHaveBeenCalledTimes(5);
+    expect(context.createOscillator).toHaveBeenCalledTimes(30);
     expect(context.createBufferSource).toHaveBeenCalledTimes(5);
   });
 });
@@ -178,6 +206,8 @@ interface AudioContextLike {
   resume: ReturnType<typeof vi.fn>;
   createOscillator: ReturnType<typeof vi.fn>;
   createGain: ReturnType<typeof vi.fn>;
+  createBiquadFilter: ReturnType<typeof vi.fn>;
+  createDynamicsCompressor: ReturnType<typeof vi.fn>;
   createBufferSource: ReturnType<typeof vi.fn>;
 }
 
@@ -194,6 +224,12 @@ function stubDom(): void {
       hidden: false,
     })),
   });
+}
+
+function frequencyRamps(context: AudioContextLike): unknown[][] {
+  return context.createOscillator.mock.results.flatMap(
+    (result) => result.value.frequency.exponentialRampToValueAtTime.mock.calls,
+  );
 }
 
 describe('headshot audio integration (DamageEvent -> playback)', () => {
@@ -232,13 +268,8 @@ describe('headshot audio integration (DamageEvent -> playback)', () => {
     } as unknown as HTMLElement);
     hud.onDamageEvent(makeHeadshotEvent());
 
-    // playHeadshotSound uses a low 220 Hz -> 55 Hz exponential sweep; no other
-    // damage-event sound ramps frequency, so this uniquely identifies the
-    // bone-crunch synthesis being triggered by a headshot.
-    expect(
-      context.createOscillator.mock.results[0].value.frequency
-        .exponentialRampToValueAtTime,
-    ).toHaveBeenCalledWith(55, expect.any(Number));
+    // The headshot reward cue includes a low 220 Hz -> 55 Hz impact sweep.
+    expect(frequencyRamps(context).some((call) => call[0] === 55)).toBe(true);
     hud.destroy();
   });
 
@@ -252,11 +283,8 @@ describe('headshot audio integration (DamageEvent -> playback)', () => {
     } as unknown as HTMLElement);
     hud.onDamageEvent(makeBodyEvent());
 
-    // Body hits play impact/damage sounds but never the headshot sweep.
-    expect(
-      context.createOscillator.mock.results[0].value.frequency
-        .exponentialRampToValueAtTime,
-    ).not.toHaveBeenCalled();
+    // Body hits play impact sounds but never the headshot reward chime.
+    expect(frequencyRamps(context).some((call) => call[0] === 55)).toBe(false);
     hud.destroy();
   });
 
@@ -272,10 +300,7 @@ describe('headshot audio integration (DamageEvent -> playback)', () => {
     // DamageEvent carries hitLocation = 'body', so no bone-crunch plays.
     hud.onDamageEvent(makeBodyEvent({ damage: 30 }));
 
-    expect(
-      context.createOscillator.mock.results[0].value.frequency
-        .exponentialRampToValueAtTime,
-    ).not.toHaveBeenCalled();
+    expect(frequencyRamps(context).some((call) => call[0] === 55)).toBe(false);
     hud.destroy();
   });
 });
