@@ -238,8 +238,6 @@ function start(): void {
   let stopped = false;
 
   // FPS smoothing state.
-  let fpsLastTime = 0;
-  let fpsFrames = 0;
   let fpsSmoothed = 0;
 
   // Combat state.
@@ -579,20 +577,11 @@ function start(): void {
     const deltaSeconds = Math.min(Math.max((now - lastFrameAt) / 1000, 0), 0.1);
     lastFrameAt = now;
 
-    // FPS smoothing (exponential moving average).
-    if (fpsLastTime === 0) {
-      fpsLastTime = now;
-      fpsFrames = 0;
-      fpsSmoothed = 0;
-    } else {
-      fpsFrames++;
-      const elapsed = now - fpsLastTime;
-      if (elapsed >= 1000) {
-        fpsSmoothed = fpsFrames / (elapsed / 1000);
-        fpsFrames = 0;
-        fpsLastTime = now;
-      }
-    }
+    // FPS: instantaneous per-frame rate with light exponential smoothing,
+    // updated every frame so the HUD number responds to frame-time changes.
+    const instantaneousFps = deltaSeconds > 0 ? 1.0 / deltaSeconds : 0;
+    fpsSmoothed = fpsSmoothed * 0.9 + instantaneousFps * 0.1;
+    hud.setFps(fpsSmoothed);
 
     const sampled = client.sample(now);
     for (const player of sampled) {
@@ -649,9 +638,6 @@ function start(): void {
     updateDiagnostics(now, sampled);
     const network = client.diagnostics;
     hud.setConnectionState(debug.connected, network.connectionState);
-    if (fpsSmoothed > 0) {
-      hud.setFps(fpsSmoothed);
-    }
     requestAnimationFrame(frame);
   };
 
