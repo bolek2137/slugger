@@ -71,6 +71,8 @@ Replace continuous bouncing physics with walking and jumping physics:
 
 *FIX-011 (2026-12-29): steering acceleration and ground friction were raised from 12/10 to 40/40 m/s² to reduce the time to reach walking speed and stop to about 0.15 s at 120 Hz. Max walking speed remains 6 m/s.*
 
+*FIX-018 (2026-12-30): jump tuning was revised for responsive FPS movement. The 36 m apex, gravity of 18 m/s² and 36 m/s jump velocity above are historical; current values are a 2.8 m apex, gravity 55 m/s² and jump velocity 17.549929 m/s (about 0.319 s to apex and 0.64 s total airtime). The 45 m arena height and all other decisions in this ADR remain unchanged.*
+
 ## Consequences
 
 - SIMULATION-001 movement tests must be rewritten for the walk/jump model;

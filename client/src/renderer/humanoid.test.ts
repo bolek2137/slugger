@@ -5,6 +5,8 @@ import {
   modelYawForAim,
   rotateOffset,
   shadeColor,
+  WALK_BLEND_RESPONSE_PER_S,
+  WALK_PHASE_RATE_RAD_S,
   walkOffsetForPart,
 } from './humanoid';
 
@@ -75,6 +77,11 @@ describe('humanoid model', () => {
     expect(left[2]).toBeGreaterThan(0.2);
     expect(right[2]).toBeLessThan(-0.2);
     expect(left[1]).toBeGreaterThan(0);
+  });
+
+  it('uses a responsive walk cadence and blend rate', () => {
+    expect(WALK_PHASE_RATE_RAD_S).toBe(12);
+    expect(WALK_BLEND_RESPONSE_PER_S).toBe(16);
   });
 
   it('keeps the unit cube geometry contract', () => {

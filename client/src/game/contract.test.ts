@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeAnimationState } from './contract';
+import { computeAnimationState, inputForCameraYaw } from './contract';
 
 describe('computeAnimationState', () => {
   const basePlayer = (
@@ -76,5 +76,31 @@ describe('computeAnimationState', () => {
   it('treats very small horizontal speed as idle', () => {
     const player = basePlayer({ velocity: { x: 0.01, y: 0, z: 0 } });
     expect(computeAnimationState(player, null)).toBe('idle');
+  });
+});
+
+describe('inputForCameraYaw strafing', () => {
+  const keys = {
+    forward: false,
+    backward: false,
+    left: false,
+    right: false,
+  };
+
+  it('maps D to +X strafe at yaw 0', () => {
+    const input = inputForCameraYaw({ ...keys, right: true }, 0);
+    expect(input.moveX).toBeCloseTo(1, 6);
+    expect(input.moveZ).toBeCloseTo(0, 6);
+  });
+
+  it('maps A to -X strafe at yaw 0', () => {
+    const input = inputForCameraYaw({ ...keys, left: true }, 0);
+    expect(input.moveX).toBeCloseTo(-1, 6);
+    expect(input.moveZ).toBeCloseTo(0, 6);
+  });
+
+  it('keeps diagonal strafe/forward input normalized', () => {
+    const input = inputForCameraYaw({ ...keys, forward: true, right: true }, 0);
+    expect(Math.hypot(input.moveX, input.moveZ)).toBeCloseTo(1, 6);
   });
 });

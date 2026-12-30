@@ -11,16 +11,16 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Mouse 2 (right button) triggers a single jump when the player is grounded.
   Holding Mouse 2 does not cause repeated jumps; the button must be released
   and pressed again.
-- Jump apex reaches 20 × the character's standing height (36 m for a 1.8 m
-  character). Gravity pulls the player back down naturally.
+- Jump apex is capped at 2.8 m with stronger gravity for a quick, controlled
+  arc.
 - Landing stops downward motion cleanly (no bounce). Ceiling collision stops
   upward movement. Wall collision reflects with configurable restitution.
 - Active players cannot overlap horizontally. The server separates overlapping
   players deterministically using the player radius; sleeping/dead players do
   not participate in player collision.
-- The live arena contains three 2.7 m tall rectangular copper-metal cover
-  blocks. They block movement, railgun beams and nailgun projectiles; players
-  cannot walk or shoot through them, but can jump/land on top.
+- The live arena contains three 3.9 m tall rectangular dark-green metal cover
+  blocks with outlined edges. They block movement, railgun beams and nailgun
+  projectiles; players cannot walk or shoot through them.
 - Movement speed, acceleration, air control, friction, and jump velocity are
   all configurable tuning values.
 - Exact arena dimensions, player radius, acceleration/control strength, and

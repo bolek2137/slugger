@@ -16,6 +16,10 @@ const SPHERE_SLICES = 16;
 const SPHERE_STACKS = 12;
 const SPHERE_VERTEX_COUNT = sphereVertexCount(SPHERE_SLICES, SPHERE_STACKS);
 
+/** Walk-cycle cadence and blend response for responsive presentation. */
+export const WALK_PHASE_RATE_RAD_S = 12;
+export const WALK_BLEND_RESPONSE_PER_S = 16;
+
 /** Unit cube vertices (position + normal), 6 faces × 2 triangles × 3 vertices. */
 function createCubeGeometry(): Float32Array {
   const vertices: number[] = [];
@@ -599,11 +603,13 @@ export class HumanoidRenderer {
       const yaw = this.facingYaw.get(player.playerId) ?? 0;
       const animState = animStateMap[player.animationState] ?? 0;
       const walkPhase =
-        (this.walkPhase.get(player.playerId) ?? 0) + deltaSeconds * 8;
+        (this.walkPhase.get(player.playerId) ?? 0) +
+        deltaSeconds * WALK_PHASE_RATE_RAD_S;
       this.walkPhase.set(player.playerId, walkPhase);
       const targetBlend = player.animationState === 'walking' ? 1 : 0;
       const previousBlend = this.walkBlend.get(player.playerId) ?? 0;
-      const blendWeight = 1 - Math.exp(-12 * deltaSeconds);
+      const blendWeight =
+        1 - Math.exp(-WALK_BLEND_RESPONSE_PER_S * deltaSeconds);
       const walkBlend =
         previousBlend + (targetBlend - previousBlend) * blendWeight;
       this.walkBlend.set(player.playerId, walkBlend);

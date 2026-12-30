@@ -3,7 +3,7 @@ import type { CameraController, CameraState, Vec3 } from '../game/contract';
 import { cameraForward } from './math';
 
 export const DEFAULT_FOV_Y_RADIANS = (70 * Math.PI) / 180;
-export const LOOK_SENSITIVITY = 0.0022;
+export const LOOK_SENSITIVITY = 0.0015;
 // Eye level height above the player's feet (first-person eye level).
 export const EYE_HEIGHT = 1.6;
 const MIN_PITCH = -1.35;
