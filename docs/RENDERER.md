@@ -44,6 +44,7 @@
 - Obstacle definitions match the server's authoritative `ARENA_OBSTACLES`: three 2.7 m tall axis-aligned boxes (1.5× gameplay character height, low enough to jump onto).
 - The boxes block movement, railgun beams and nailgun projectiles; they are not cosmetic.
 - Cosmetic nailgun projectiles are clipped at cover using the same padded box-segment intersection as the server, so visuals do not pass through visible boxes.
+- Cosmetic projectiles follow the same world-space fire-time ray as the server; shooter velocity is not added, so they do not track a moving player model.
 - `client/src/renderer/materials.ts` generates the dark-green metal texture deterministically.
 
 ## Arena materials and lighting

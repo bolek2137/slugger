@@ -267,7 +267,6 @@ function start(): void {
   let predictedRailgunBeam: number | null = null;
   let railgunRecoveryEndMs = 0;
   let localLifecycle: LifecycleState | null = null;
-  let localVelocity = { x: 0, y: 0, z: 0 };
   const FIRE_COOLDOWN_MS = 100; // client-side spam guard; server validates cadence.
 
   // Jump / wake input state.
@@ -381,7 +380,9 @@ function start(): void {
       }
     } else {
       // Nailgun projectile: cosmetic linear movement along the same
-      // eye-origin/aim path used by the authoritative server.
+      // fire-time eye/aim world ray used by the authoritative server. Do not
+      // add shooter velocity: a strafing player's shot must keep a fixed world
+      // trajectory instead of tracking the player model.
       const originArray: [number, number, number] = [
         cameraState.position.x,
         cameraState.position.y,
@@ -390,7 +391,6 @@ function start(): void {
       const velocity = projectileVelocity(
         forwardArray,
         NAILGUN_PROJECTILE_SPEED,
-        [localVelocity.x, localVelocity.y, localVelocity.z],
       );
       renderer.spawnProjectile(originArray, velocity, selectedWeapon, 2000);
       audio.playNailgunFire();
@@ -637,7 +637,6 @@ function start(): void {
     );
     localLifecycle = local?.lifecycle ?? null;
     if (local) {
-      localVelocity = { ...local.velocity };
       hud.setHealth(local.health);
     }
     const cameraState = camera.update(local?.position ?? null, deltaSeconds);

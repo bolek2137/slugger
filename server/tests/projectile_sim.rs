@@ -91,19 +91,19 @@ fn nailgun_shot_deals_exactly_five_damage_to_the_target() {
 }
 
 #[test]
-fn nailgun_projectile_inherits_shooter_strafe_velocity() {
+fn nailgun_projectile_does_not_inherit_shooter_strafe_velocity() {
     let mut simulation = Simulation::new(SimulationConfig::default());
     simulation.add_player(PlayerId(1)).unwrap();
     let player = simulation.player_mut(PlayerId(1)).unwrap();
     player.position = Vec3::new(0.0, 0.75, 0.0);
-    player.velocity = Vec3::new(7.2, 0.0, 0.0);
+    player.velocity = Vec3::new(7.2, -4.0, 3.0);
 
     simulation
         .fire_nailgun(PlayerId(1), Vec3::new(0.0, 0.0, -1.0), 1, 1)
         .unwrap();
     let spawns = simulation.take_projectile_spawns();
     assert_eq!(spawns.len(), 1);
-    assert!((spawns[0].velocity.x - 7.2).abs() < 1e-4);
+    assert!((spawns[0].velocity.x).abs() < 1e-4);
     assert!((spawns[0].velocity.y).abs() < 1e-4);
     assert!((spawns[0].velocity.z + 30.0).abs() < 1e-4);
 }

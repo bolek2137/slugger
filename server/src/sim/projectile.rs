@@ -110,19 +110,6 @@ impl ProjectileSystem {
         owner_id: PlayerId,
         spawn_tick: u64,
     ) -> u64 {
-        self.spawn_with_shooter_velocity(origin, direction, owner_id, spawn_tick, Vec3::ZERO)
-    }
-
-    /// Spawns a projectile that also inherits the shooter's horizontal
-    /// velocity, keeping it on the crosshair path while the shooter strafes.
-    pub fn spawn_with_shooter_velocity(
-        &mut self,
-        origin: Vec3,
-        direction: Vec3,
-        owner_id: PlayerId,
-        spawn_tick: u64,
-        shooter_velocity: Vec3,
-    ) -> u64 {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1);
         self.projectiles.push(Projectile {
@@ -130,9 +117,9 @@ impl ProjectileSystem {
             owner_id,
             position: origin,
             velocity: Vec3::new(
-                direction.x * self.config.speed + shooter_velocity.x,
+                direction.x * self.config.speed,
                 direction.y * self.config.speed,
-                direction.z * self.config.speed + shooter_velocity.z,
+                direction.z * self.config.speed,
             ),
             spawn_tick,
             alive: true,
@@ -531,25 +518,16 @@ mod tests {
     }
 
     #[test]
-    fn spawn_inherits_horizontal_shooter_velocity() {
+    fn spawn_uses_only_world_space_aim_velocity() {
         let mut system = ProjectileSystem::new(default_config());
         let origin = Vec3::new(0.0, 1.0, 0.0);
         let direction = Vec3::new(0.0, 0.0, -1.0);
-        system.spawn_with_shooter_velocity(
-            origin,
-            direction,
-            PlayerId(1),
-            0,
-            Vec3::new(7.2, -5.0, 3.0),
-        );
+        system.spawn(origin, direction, PlayerId(1), 0);
 
         let velocity = system.projectiles()[0].velocity;
-        assert!((velocity.x - 7.2).abs() < 1e-4);
-        assert!(
-            (velocity.y - 0.0).abs() < 1e-4,
-            "vertical velocity is not inherited"
-        );
-        assert!((velocity.z - (-30.0 + 3.0)).abs() < 1e-4);
+        assert!(velocity.x.abs() < 1e-4);
+        assert!(velocity.y.abs() < 1e-4);
+        assert!((velocity.z + 30.0).abs() < 1e-4);
     }
 
     #[test]

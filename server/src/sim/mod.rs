@@ -509,13 +509,7 @@ impl Simulation {
         nailgun.record_fire(current_tick);
         let origin = ray.origin;
         let aim = ray.direction;
-        let projectile_id = self.projectiles.spawn_with_shooter_velocity(
-            origin,
-            aim,
-            player_id,
-            current_tick,
-            player.state.velocity,
-        );
+        let projectile_id = self.projectiles.spawn(origin, aim, player_id, current_tick);
         let velocity = self
             .projectiles
             .projectiles()

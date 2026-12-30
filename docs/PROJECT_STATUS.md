@@ -39,12 +39,14 @@
 | FIX-018 | ✅ Integrated | d1c998c | work/fix-018-feel-and-cover |
 | FIX-019 | ✅ Integrated | b08a9d7 | work/fix-019-gameplay-bugs |
 | FIX-020 | ✅ Integrated | d453849 | work/fix-020-gravity-projectile-path |
+| FIX-021 | 🚧 Validation passed | 106e5dd (base) | work/fix-021-nailgun-world-trajectory |
 
 ## Release
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
-| 0.37.2 | ✅ Released/deployed | ace05a5 | main | FIX-020 gravity and projectile trajectory fixes: gravity 44 m/s² with unchanged 3.2 m apex; server/client nailgun projectiles inherit horizontal shooter velocity; cosmetic projectiles stop at server-matching padded cover collision. Client 133/133 tests, server 164 unit + integration suites, playtest helpers 20/20 and canonical/release validation passed; Chromium verified local gameplay and production 0.37.2 connects via secure WebSocket with protocol 4, two players and no console errors. |
+| 0.37.2 | ✅ Released/deployed | ace05a5 | main | FIX-020 gravity and projectile trajectory fixes: gravity 44 m/s² with unchanged 3.2 m apex; server/client projectile shooter-velocity inheritance (superseded by FIX-021); cosmetic projectiles stop at server-matching padded cover collision. Client 133/133 tests, server 164 unit + integration suites, playtest helpers 20/20 and canonical/release validation passed; Chromium verified local gameplay and production 0.37.2 connects via secure WebSocket with protocol 4, two players and no console errors. |
+| 0.37.1 | ✅ Released/deployed | 1124442 | main | FIX-019 gameplay bug fixes: 3.2 m jump with 2.7 m mountable cover; 20% faster movement; shared eye-origin/aim path for every weapon (no muzzle offset); queued jump presses so quick clicks while walking register; immediate local railgun feedback reconciled to authoritative results. Client 127/127 tests, server 163 unit + integration suites, playtest helpers 20/20 and canonical validation passed; Chromium verified speed, jump-on-box, weapon path parity and immediate feedback; production smoke confirms 0.37.1, protocol 4 and no console errors. |
 | 0.37.0 | ✅ Released/deployed | 228036c | main | FIX-018 movement feel and cover presentation: slower mouse look, responsive walk cadence and verified camera-relative strafing; 2.8 m jump apex with gravity 55 m/s²; three 3.9 m dark-green outlined metal cover blocks. Client 124/124 tests, server 160 unit + integration suites, playtest helpers 20/20 and canonical validation passed. Chromium Playwright verified look/strafe/jump/walk and cover at all three locations with no console errors; production smoke test confirms version 0.37.0, protocol 4, connected play and no console errors. |
 | 0.36.0 | ✅ Released/deployed | d381e30 | main | FIX-017 copper cover blocks: three 2.7 m server-authoritative obstacles with procedural copper texture; block player movement, railgun beams and nailgun projectiles; players can land on top. Client 118/118 tests and canonical validation passed; live screenshot confirms copper cover renders with no console errors. |
 | 0.35.0 | ✅ Released/deployed | 10ff411 | main | AUDIO-002 rewarding synth sound palette: filtered/layered envelopes, gentle compression, redesigned weapon/damage/death/respawn/pickup cues, and a distinct headshot low-impact plus C-major reward chime. Client 114/114 tests and canonical validation passed; browser smoke test played all cues with no console errors. |
@@ -367,3 +369,12 @@
 - **Goal:** Reduce gravity 20%, keep the 3.2 m jump apex, stop cosmetic nailgun projectiles at cover, and keep strafing shots on the crosshair.
 - **Key changes:** Gravity 55 → 44 m/s² with jump velocity retuned to 16.780942 m/s; server and client projectiles inherit horizontal shooter velocity; cosmetic projectiles use server-matching padded box collision.
 - **Checks:** `./scripts/check.sh` 11/11 PASS on the task branch, `main`, and during the 0.37.2 release; client 133/133 tests, server 164 unit tests plus all integration suites, playtest helpers 20/20 PASS. Headless Chromium verified 3.1007 m sampled jump apex, authoritative horizontal shooter-velocity inheritance `(7.181083, 0, -30.52158)`, cosmetic projectile removal at cover, and no console errors. Production smoke at 0.37.2 confirms secure WebSocket connectivity, protocol 4, two players, and no console errors.
+
+### FIX-021 — Nailgun World-Space Trajectory
+
+- **Status:** 🚧 Implementation and targeted validation complete on the task branch; awaiting integration.
+- **Task spec:** `docs/tasks/FIX-021.md`
+- **Worktree:** `/home/aiagent/slugger-bugs3` (branch `work/fix-021-nailgun-world-trajectory`, base `106e5dd`)
+- **Goal:** Launch nailgun projectiles on the fire-time world-space eye/aim ray without adding shooter velocity, so they do not track a moving player.
+- **Key changes:** Removed server and client projectile shooter-velocity inheritance. Gravity 44 m/s², 3.2 m apex, and cosmetic cover collision are unchanged.
+- **Checks:** `./scripts/check.sh` 11/11 PASS; client 132/132, server 164 unit plus all integration suites, playtest helpers 20/20. Chromium verified a 7.2 m/s strafing player produces authoritative projectile velocity `(0, 0, -30)` with no lateral tracking and no console errors.
