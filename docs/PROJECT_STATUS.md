@@ -41,6 +41,7 @@
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
+| 0.36.0 | ✅ Released/deployed | d381e30 | main | FIX-017 copper cover blocks: three 2.7 m server-authoritative obstacles with procedural copper texture; block player movement, railgun beams and nailgun projectiles; players can land on top. Client 118/118 tests and canonical validation passed; live screenshot confirms copper cover renders with no console errors. |
 | 0.35.0 | ✅ Released/deployed | 10ff411 | main | AUDIO-002 rewarding synth sound palette: filtered/layered envelopes, gentle compression, redesigned weapon/damage/death/respawn/pickup cues, and a distinct headshot low-impact plus C-major reward chime. Client 114/114 tests and canonical validation passed; browser smoke test played all cues with no console errors. |
 | 0.34.0 | ✅ Released/deployed | 423e6de | main | FIX-016 combat fixes: dead/sleeping players cannot fire, deterministic horizontal player-player collision, and immediate railgun fire with the 3-second recovery preserved. |
 | 0.33.0 | ✅ Released/deployed | 2e2ef7b | main | VISUAL-005 eye contact and presentation: visor removed, eyes on face, protocol v4 cosmetic `aimYaw` synchronization for eye contact, bot faces nearest human, scoreboard enlarged to 440 px. Client 112/112 tests and canonical validation passed; live two-client verification confirms eye contact (dot ≈ 1.0), larger scoreboard and no console errors. |
@@ -328,7 +329,7 @@
 
 ### FIX-017 — Copper Cover Blocks
 
-- **Status:** ✅ Integrated into `main` at merge commit `5e73a16` (branch commit `3e8e98e`).
+- **Status:** ✅ Integrated into `main` at merge commit `5e73a16` (branch commit `3e8e98e`); released and deployed as **0.36.0** at release commit `d381e30`.
 - **Task spec:** `docs/tasks/FIX-017.md`
 - **Worktree:** `/home/aiagent/slugger-cover` (branch `work/fix-017-arena-cover`, base `7f8c93c`)
 - **Goal:** Add three copper-metal cover boxes that block movement and both weapons.
