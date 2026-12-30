@@ -36,7 +36,7 @@
 | FIX-016 | ✅ Integrated | 0f7280b | work/fix-016-combat-movement |
 | FIX-017 | ✅ Integrated | 5e73a16 | work/fix-017-arena-cover |
 | AUDIO-002 | ✅ Integrated | 2ca8f47 | work/audio-002-rewarding-sound |
-| FIX-018 | 🟡 Implemented, pending integration | b7ce80b (base) | work/fix-018-feel-and-cover |
+| FIX-018 | ✅ Integrated | 3433249 | work/fix-018-feel-and-cover |
 
 ## Release
 
@@ -339,7 +339,7 @@
 
 ### FIX-018 — Movement Feel and Cover Presentation
 
-- **Status:** 🟡 Implemented on task branch, pending integration.
+- **Status:** ✅ Integrated into `main` at merge commit `8dcdca3` (branch commit `3433249`).
 - **Task spec:** `docs/tasks/FIX-018.md`
 - **Worktree:** `/home/aiagent/slugger-polish2` (branch `work/fix-018-feel-and-cover`, base `b7ce80b`)
 - **Goal:** Slow mouse look, improve walk cadence and confirm strafing, tune the jump to a 2.8 m apex with faster gravity, and make cover taller dark-green outlined metal.
