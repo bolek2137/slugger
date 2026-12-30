@@ -38,7 +38,7 @@
 | AUDIO-002 | ✅ Integrated | 2ca8f47 | work/audio-002-rewarding-sound |
 | FIX-018 | ✅ Integrated | d1c998c | work/fix-018-feel-and-cover |
 | FIX-019 | ✅ Integrated | b08a9d7 | work/fix-019-gameplay-bugs |
-| FIX-020 | 🚧 In progress | f4e6d15 (base) | work/fix-020-gravity-projectile-path |
+| FIX-020 | ✅ Integrated | d453849 | work/fix-020-gravity-projectile-path |
 
 ## Release
 
@@ -361,7 +361,7 @@
 
 ### FIX-020 — Gravity and Projectile Trajectory Fixes
 
-- **Status:** 🚧 Implementation complete on the task branch; final branch validation passed, awaiting integration.
+- **Status:** ✅ Integrated into `main` at merge commit `f2115da` (branch commit `d453849`). Not deployed; production remains **0.37.1**.
 - **Task spec:** `docs/tasks/FIX-020.md`
 - **Worktree:** `/home/aiagent/slugger-bugs2` (branch `work/fix-020-gravity-projectile-path`, base `f4e6d15`)
 - **Goal:** Reduce gravity 20%, keep the 3.2 m jump apex, stop cosmetic nailgun projectiles at cover, and keep strafing shots on the crosshair.
