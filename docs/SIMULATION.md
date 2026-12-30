@@ -52,6 +52,11 @@
 - Ground friction decelerates horizontal velocity toward zero when grounded
   with no input, allowing players to stop completely. Air control scales
   steering acceleration while airborne.
+- Gravity is 44 m/s²; jump velocity is derived from the 3.2 m apex so the
+  lower gravity does not change the apex height.
+- Nailgun projectiles inherit the shooter's horizontal velocity, keeping the
+  shot on the crosshair path while strafing. Vertical velocity is not
+  inherited.
 
 ## Boundaries
 

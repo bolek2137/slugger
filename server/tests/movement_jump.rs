@@ -54,9 +54,9 @@ fn jump_velocity_equals_sqrt_2gh_for_3_2m_apex() {
     let h_jump = 3.2;
     let expected_v = (2.0 * movement.gravity * h_jump).sqrt();
     assert!((movement.jump_velocity - expected_v).abs() < 1.0e-4);
-    // Time to apex: v / g ≈ 0.341 s ≈ 41 ticks at 120 Hz.
+    // Time to apex: v / g ≈ 0.381 s ≈ 46 ticks at 120 Hz.
     let ticks_to_apex = (movement.jump_velocity / movement.gravity * 120.0) as u32;
-    assert_eq!(ticks_to_apex, 40);
+    assert_eq!(ticks_to_apex, 45);
 }
 
 #[test]
@@ -223,10 +223,10 @@ fn jump_apex_is_3_2m() {
         }
     }
 
-    // Apex around 41 ticks; landing around 82 ticks.
+    // Apex around 46 ticks; landing around 92 ticks.
     assert!(
-        ticks > 70 && ticks < 100,
-        "jump should take about 82 ticks to land, got {ticks}"
+        ticks > 80 && ticks < 110,
+        "jump should take about 92 ticks to land, got {ticks}"
     );
     assert!(
         (max_y - expected_apex_y).abs() < 0.2,

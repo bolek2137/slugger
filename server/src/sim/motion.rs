@@ -229,6 +229,6 @@ mod tests {
         let expected_v = (2.0 * movement.gravity * h_jump).sqrt();
         assert!((movement.jump_velocity - expected_v).abs() < 1.0e-4);
         let ticks_to_apex = (movement.jump_velocity / movement.gravity * 120.0) as u32;
-        assert_eq!(ticks_to_apex, 40);
+        assert_eq!(ticks_to_apex, 45);
     }
 }

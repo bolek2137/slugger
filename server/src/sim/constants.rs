@@ -13,8 +13,8 @@
 //! in `game_contract.rs` references these constants so values are not scattered.
 //!
 //! Jump height formula: H_jump = 3.2 m.
-//! Jump velocity: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 3.2) ≈ 18.76 m/s.
-//! Time to apex: v0 / g ≈ 0.341 seconds ≈ 41 ticks at 120 Hz.
+//! Jump velocity: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 44 × 3.2) ≈ 16.78 m/s.
+//! Time to apex: v0 / g ≈ 0.381 seconds ≈ 46 ticks at 120 Hz.
 
 /// Nailgun projectile speed in metres per second.
 pub const NAILGUN_PROJECTILE_SPEED: f32 = 30.0;
@@ -69,13 +69,13 @@ pub const PLAYER_EYE_HEIGHT_M: f32 = 1.6;
 /// the same eye-origin path, so this remains zero for compatibility.
 pub const NAILGUN_MUZZLE_OFFSET_M: f32 = 0.0;
 
-/// Gravity in metres per second squared. Increased so the jump rises and
-/// lands quickly rather than floating.
-pub const GRAVITY_M_S2: f32 = 55.0;
+/// Gravity in metres per second squared. Reduced by 20% from 55 for a
+/// floatier arc while jump velocity is retuned to keep the same apex.
+pub const GRAVITY_M_S2: f32 = 44.0;
 
 /// Jump initial vertical velocity in metres per second.
-/// Derived: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 3.2) ≈ 18.76 m/s.
-pub const JUMP_VELOCITY_M_S: f32 = 18.761_663;
+/// Derived: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 44 × 3.2) ≈ 16.78 m/s.
+pub const JUMP_VELOCITY_M_S: f32 = 16.780_942;
 
 /// Horizontal walking acceleration in metres per second squared.
 ///
@@ -135,12 +135,12 @@ mod tests {
 
     #[test]
     fn time_to_apex_is_consistent_with_120hz() {
-        // t = v0 / g ≈ 0.341 s ≈ 41 ticks at 120 Hz
+        // t = v0 / g ≈ 0.381 s ≈ 46 ticks at 120 Hz
         let time_to_apex = JUMP_VELOCITY_M_S / GRAVITY_M_S2;
         let expected = (2.0 * JUMP_APEX_M / GRAVITY_M_S2).sqrt();
         assert!((time_to_apex - expected).abs() < 1.0e-4);
         let ticks_to_apex = (time_to_apex * 120.0) as u32;
-        assert_eq!(ticks_to_apex, 40);
+        assert_eq!(ticks_to_apex, 45);
     }
 
     #[test]

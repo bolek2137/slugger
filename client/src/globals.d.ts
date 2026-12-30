@@ -22,6 +22,8 @@ interface SluggerDebugState {
   playerInstances: number;
   /** Number of live railgun traces currently being rendered. */
   activeBeams: number;
+  /** Number of live cosmetic nailgun projectiles. */
+  activeProjectiles: number;
   /** CPU time spent in the renderer for the most recent frame. */
   frameCpuMs: number;
   /** Latest windowed frames-per-second measurement. */

@@ -38,6 +38,7 @@
 | AUDIO-002 | ✅ Integrated | 2ca8f47 | work/audio-002-rewarding-sound |
 | FIX-018 | ✅ Integrated | d1c998c | work/fix-018-feel-and-cover |
 | FIX-019 | ✅ Integrated | b08a9d7 | work/fix-019-gameplay-bugs |
+| FIX-020 | 🚧 In progress | f4e6d15 (base) | work/fix-020-gravity-projectile-path |
 
 ## Release
 
@@ -357,3 +358,12 @@
 - **Goal:** Make cover mountable, increase movement speed 20%, unify weapon paths, preserve quick jump presses, and remove perceived railgun fire delay.
 - **Key changes:** Jump apex 3.2 m; cover 2.7 m so a 2.8 m jump would clear it; walk speed 7.2 m/s with 48 m/s² steering/friction; shared eye-origin/aim weapon ray with no muzzle offset; queued jump presses; immediate local railgun feedback reconciled to authoritative results.
 - **Checks:** `./scripts/check.sh` 11/11 PASS on branch, `main`, and the 0.37.1 release; client 127/127 tests, server 163 unit + integration suites, playtest helpers 20/20 PASS. Chromium verified 7.2 m/s walking, quick-jump while walking, jumping onto cover, matching nailgun spawn/shot origins, immediate railgun beam under delayed confirmation, and no console errors. Production smoke test at 0.37.1 connects with protocol 4 and no console errors.
+
+### FIX-020 — Gravity and Projectile Trajectory Fixes
+
+- **Status:** 🚧 Implementation complete on the task branch; final branch validation passed, awaiting integration.
+- **Task spec:** `docs/tasks/FIX-020.md`
+- **Worktree:** `/home/aiagent/slugger-bugs2` (branch `work/fix-020-gravity-projectile-path`, base `f4e6d15`)
+- **Goal:** Reduce gravity 20%, keep the 3.2 m jump apex, stop cosmetic nailgun projectiles at cover, and keep strafing shots on the crosshair.
+- **Key changes:** Gravity 55 → 44 m/s² with jump velocity retuned to 16.780942 m/s; server and client projectiles inherit horizontal shooter velocity; cosmetic projectiles use server-matching padded box collision.
+- **Checks:** `./scripts/check.sh` 11/11 PASS on the task branch; client 133/133 tests, server 164 unit tests plus all integration suites, playtest helpers 20/20 PASS. Headless Chromium verified 3.1007 m sampled jump apex, authoritative horizontal shooter-velocity inheritance `(7.181083, 0, -30.52158)`, cosmetic projectile removal at cover, and no console errors.

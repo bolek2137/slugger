@@ -75,6 +75,8 @@ Replace continuous bouncing physics with walking and jumping physics:
 
 *FIX-019 (2026-12-30): movement and cover were retuned after playtesting. The current jump apex is 3.2 m with gravity 55 m/s² and jump velocity 18.761663 m/s. Cover is 2.7 m tall so a 2.8 m jump clears it; the extra jump margin makes mounting reliable. Maximum walk speed is 7.2 m/s with 48 m/s² steering and ground friction (20% faster than 6 m/s / 40 m/s²). All weapons share the eye-origin/aim ray with no muzzle offset.*
 
+*FIX-020 (2026-12-30): gravity is reduced 20% from 55 to 44 m/s²; jump velocity is retuned to 16.780942 m/s to preserve the 3.2 m apex. Nailgun projectiles inherit the shooter's horizontal velocity so strafing does not pull shots off the crosshair. Cosmetic nailgun projectiles now stop at cover using the server's padded box-segment semantics.*
+
 ## Consequences
 
 - SIMULATION-001 movement tests must be rewritten for the walk/jump model;

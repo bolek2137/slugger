@@ -85,6 +85,8 @@ Use a circular history buffer of collision-relevant state. An initial rewind-win
 
 - Server validates firing cadence (4 shots/second); cadence rejection is a gameplay outcome and must not close the WebSocket.
 - Server creates and simulates authoritative projectiles from the same eye-origin/aim ray used by the railgun, with no muzzle offset. The shared weapon ray keeps both guns on the same path, including against cover.
+- Projectiles inherit the shooter's horizontal velocity so strafing does not pull the shot away from the crosshair; vertical velocity is not inherited.
+- Client cosmetic projectiles stop at cover using the same padded box semantics as the server.
 - Server detects projectile collisions and applies configured damage.
 - Client may render predicted cosmetic projectiles, but server projectile state determines hits.
 - Nailgun hits do not change target trajectory.
