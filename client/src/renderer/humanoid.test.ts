@@ -80,7 +80,7 @@ describe('humanoid model', () => {
   });
 
   it('uses a responsive walk cadence and blend rate', () => {
-    expect(WALK_PHASE_RATE_RAD_S).toBe(12);
+    expect(WALK_PHASE_RATE_RAD_S).toBe(14.4);
     expect(WALK_BLEND_RESPONSE_PER_S).toBe(16);
   });
 

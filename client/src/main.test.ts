@@ -88,25 +88,33 @@ describe('computeJump', () => {
     const computeJump = await importComputeJump();
     const result = computeJump(true);
     expect(result.jump).toBe(true);
-    expect(result.mouse2Pressed).toBe(false);
+    expect(result.jumpQueued).toBe(false);
   });
 
   it('Mouse 2 not pressed creates no jump', async () => {
     const computeJump = await importComputeJump();
     const result = computeJump(false);
     expect(result.jump).toBe(false);
-    expect(result.mouse2Pressed).toBe(false);
+    expect(result.jumpQueued).toBe(false);
   });
 
-  it('Holding Mouse 2 does not repeat jumps (consumed after one frame)', async () => {
+  it('consumes a queued press once and does not repeat while held', async () => {
     const computeJump = await importComputeJump();
     const first = computeJump(true);
     expect(first.jump).toBe(true);
-    expect(first.mouse2Pressed).toBe(false);
+    expect(first.jumpQueued).toBe(false);
 
-    // Still holding: mouse2Pressed is false, so no repeat jump.
+    // Still held: the queue is empty, so no repeat jump.
     const second = computeJump(false);
     expect(second.jump).toBe(false);
+  });
+
+  it('consumes a press that was queued before the frame', async () => {
+    const computeJump = await importComputeJump();
+    const queued = true;
+    const result = computeJump(queued);
+    expect(result.jump).toBe(true);
+    expect(result.jumpQueued).toBe(false);
   });
 });
 

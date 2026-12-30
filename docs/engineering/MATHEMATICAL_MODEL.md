@@ -43,11 +43,11 @@ velocity_z += input.move_z × acceleration × dt
 ```
 
 **Constants:**
-- `steering_acceleration = 40.0 m/s²`
+- `steering_acceleration = 48.0 m/s²`
 - `air_control = 0.4` (airborne acceleration is 40% of grounded)
-- `max_walk_speed = 6.0 m/s`
+- `max_walk_speed = 7.2 m/s`
 - Input axes are in `[-1, 1]`; diagonal input is normalized so magnitude ≤ 1.
-- At 120 Hz, reaching 6 m/s from rest takes about 18 ticks (0.15 s).
+- At 120 Hz, reaching 7.2 m/s from rest takes about 18 ticks (0.15 s).
 
 ### 2. Ground Friction
 
@@ -55,7 +55,7 @@ Applied only when grounded and input magnitude < `0.01` (neutral):
 
 ```
 speed = sqrt(vx² + vz²)
-delta = ground_friction × dt   // = 40.0 × (1/120) ≈ 0.3333 m/s per tick
+delta = ground_friction × dt   // = 48.0 × (1/120) = 0.4 m/s per tick
 
 if speed <= delta:
     velocity = (0, 0)
@@ -96,7 +96,7 @@ if speed > max_walk_speed:
 A jump is triggered only when `grounded == true && jump_ready == true`.
 
 ```
-velocity_y = jump_velocity    // = 17.549929 m/s
+velocity_y = jump_velocity    // = 18.761663 m/s
 grounded = false
 jump_ready = false
 ```
@@ -107,9 +107,9 @@ jump_ready = false
 **Jump apex calculation:**
 
 ```
-H_jump = 2.8 m (tuned apex cap)
-v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 2.8) ≈ 17.549929 m/s
-time_to_apex = v0 / g ≈ 0.319 s ≈ 38 ticks at 120 Hz
+H_jump = 3.2 m (tuned apex)
+v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 3.2) ≈ 18.761663 m/s
+time_to_apex = v0 / g ≈ 0.341 s ≈ 41 ticks at 120 Hz
 ```
 
 ## Collision Resolution (Arena Contacts)

@@ -44,16 +44,16 @@ TICK_DT = 1.0 / TICK_RATE_HZ
 SNAPSHOT_RATE_HZ = 30
 SNAPSHOT_DT = 1.0 / SNAPSHOT_RATE_HZ
 PLAYER_RADIUS_M = 0.75
-JUMP_APEX_M = 2.8
+JUMP_APEX_M = 3.2
 # `jump_apex()` reports absolute feet Y; standing feet Y equals the radius.
-EXPECTED_JUMP_APEX_M = PLAYER_RADIUS_M + JUMP_APEX_M  # 3.55 m
+EXPECTED_JUMP_APEX_M = PLAYER_RADIUS_M + JUMP_APEX_M  # 3.95 m
 JUMP_APEX_TOLERANCE_M = 0.4  # 30 Hz sampling and interpolation can miss the peak
-MAX_WALK_SPEED_M_S = 6.0
+MAX_WALK_SPEED_M_S = 7.2
 GAME_SAMPLE_INTERVAL_MS = 100  # 10 Hz debug-state sampling from each browser
 
 # --- Expected ranges for pass/fail evaluation -----------------------------------
 EXPECTED_WALK_SPEED_MIN_M_S = 2.0
-EXPECTED_WALK_SPEED_MAX_M_S = 8.0
+EXPECTED_WALK_SPEED_MAX_M_S = 10.0
 
 
 # --- Port / HTTP helpers --------------------------------------------------------

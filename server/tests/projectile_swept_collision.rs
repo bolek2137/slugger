@@ -124,6 +124,36 @@ fn projectile_stopped_by_arena_wall_deals_no_damage() {
 // ---- Edge case tests ----
 
 #[test]
+fn nailgun_cannot_clip_over_cover_when_muzzle_would_cross_it() {
+    let mut config = open_arena_config();
+    config.obstacles = vec![slugger_server::game_contract::Obstacle {
+        min: Vec3::new(2.0, 0.0, -1.0),
+        max: Vec3::new(3.0, 2.7, 1.0),
+    }];
+    let mut sim = Simulation::new(config);
+    sim.add_player(PlayerId(1)).unwrap();
+    sim.add_player(PlayerId(2)).unwrap();
+    sim.player_mut(PlayerId(1)).unwrap().position = Vec3::new(1.8, 0.75, 0.0);
+    sim.player_mut(PlayerId(2)).unwrap().position = Vec3::new(5.0, 6.24, 0.0);
+
+    // The ray from the eye crosses the near face below the box top. A muzzle
+    // offset would start the projectile above the box and let it fly over.
+    let aim = Vec3::new(1.0, 1.5, 0.0);
+    let length = (aim.x * aim.x + aim.y * aim.y).sqrt();
+    let aim = Vec3::new(aim.x / length, aim.y / length, 0.0);
+    assert!(sim.fire_nailgun(PlayerId(1), aim, 1, 1).is_ok());
+
+    for _ in 0..120 {
+        sim.step();
+    }
+    assert!(
+        sim.take_damage_events().is_empty(),
+        "cover must block the nailgun before the target"
+    );
+    assert_eq!(sim.player(PlayerId(2)).unwrap().health, 100);
+}
+
+#[test]
 fn projectile_headshot_via_aim_at_head_center() {
     // Aim directly at head hitbox center from shooter position. Because
     // shooter is at spawn height (y=0.75) and head is at y=1.45, the ray goes

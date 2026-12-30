@@ -70,7 +70,7 @@ fn landing_does_not_bounce_player_back_up() {
 
 #[test]
 fn ceiling_collision_stops_upward_movement() {
-    // Low arena so the 2.8 m jump reaches the ceiling.
+    // Low arena so the 3.2 m jump reaches the ceiling.
     let mut config = movement_config();
     config.arena.height = 4.0;
     config.arena.player_radius = 0.75;
@@ -82,7 +82,7 @@ fn ceiling_collision_stops_upward_movement() {
 
     let ceiling = simulation.config().arena.height - simulation.config().arena.player_radius;
 
-    // Jump upward; with the 2.8 m apex the player lands quickly.
+    // Jump upward; with the 3.2 m apex the player lands quickly.
     simulation
         .set_input(command(1, 1, InputState::NEUTRAL, true))
         .unwrap();

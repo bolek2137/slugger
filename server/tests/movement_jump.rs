@@ -1,6 +1,6 @@
 //! Integration tests for jumping through [`Simulation::step`].
 //!
-//! Covers: jump velocity (sqrt(2*g*h) for a 2.8 m apex), grounded-only
+//! Covers: jump velocity (sqrt(2*g*h) for a 3.2 m apex), grounded-only
 //! jumping, jump readiness (no repeat while holding), jump-while-airborne
 //! rejection, jump apex height, gravity pull-down, and multiple simultaneous
 //! jumpers.
@@ -48,15 +48,15 @@ fn post_jump_velocity(simulation: &Simulation) -> f32 {
 }
 
 #[test]
-fn jump_velocity_equals_sqrt_2gh_for_2_8m_apex() {
+fn jump_velocity_equals_sqrt_2gh_for_3_2m_apex() {
     let config = movement_config();
     let movement = config.movement;
-    let h_jump = 2.8;
+    let h_jump = 3.2;
     let expected_v = (2.0 * movement.gravity * h_jump).sqrt();
     assert!((movement.jump_velocity - expected_v).abs() < 1.0e-4);
-    // Time to apex: v / g ≈ 0.319 s ≈ 38 ticks at 120 Hz.
+    // Time to apex: v / g ≈ 0.341 s ≈ 41 ticks at 120 Hz.
     let ticks_to_apex = (movement.jump_velocity / movement.gravity * 120.0) as u32;
-    assert_eq!(ticks_to_apex, 38);
+    assert_eq!(ticks_to_apex, 40);
 }
 
 #[test]
@@ -195,7 +195,7 @@ fn jump_ready_rearmed_on_release_then_can_jump_again_after_landing() {
 }
 
 #[test]
-fn jump_apex_is_capped_at_2_8m() {
+fn jump_apex_is_3_2m() {
     let mut simulation = Simulation::new(movement_config());
     simulation.add_player(PlayerId(1)).unwrap();
     wait_until_grounded(&mut simulation, PlayerId(1));
@@ -203,7 +203,7 @@ fn jump_apex_is_capped_at_2_8m() {
     let radius = simulation.config().arena.player_radius;
     let jump_vel = simulation.config().movement.jump_velocity;
     let gravity = simulation.config().movement.gravity;
-    // Expected apex above floor: v^2 / (2g) = 2.8 m. Position.y includes radius.
+    // Expected apex above floor: v^2 / (2g) = 3.2 m. Position.y includes radius.
     let expected_apex_y = radius + (jump_vel * jump_vel) / (2.0 * gravity);
 
     simulation
@@ -223,14 +223,14 @@ fn jump_apex_is_capped_at_2_8m() {
         }
     }
 
-    // Apex around 38 ticks; landing around 77 ticks.
+    // Apex around 41 ticks; landing around 82 ticks.
     assert!(
-        ticks > 65 && ticks < 90,
-        "jump should take about 77 ticks to land, got {ticks}"
+        ticks > 70 && ticks < 100,
+        "jump should take about 82 ticks to land, got {ticks}"
     );
     assert!(
         (max_y - expected_apex_y).abs() < 0.2,
-        "apex {max_y} should be near expected {expected_apex_y} (2.8 m above floor)"
+        "apex {max_y} should be near expected {expected_apex_y} (3.2 m above floor)"
     );
 }
 

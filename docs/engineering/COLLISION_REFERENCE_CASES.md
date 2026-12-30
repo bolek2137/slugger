@@ -20,7 +20,7 @@ All tests use the fixed 120 Hz timestep (`dt = 1/120 s`).
 | `ARENA_HALF_EXTENT` | 24.0 m | `constants.rs` |
 | `ARENA_HEIGHT` | 45.0 m | `constants.rs` |
 | `GRAVITY_M_S2` | 55.0 m/s² | `constants.rs` |
-| `JUMP_VELOCITY_M_S` | 17.549929 m/s | `constants.rs` |
+| `JUMP_VELOCITY_M_S` | 18.761663 m/s | `constants.rs` |
 | `DEFAULT_TICK_RATE_HZ` | 120 Hz | `game_contract.rs` |
 | `DT` | 1/120 s ≈ 0.008333 s | `ADR-0006` |
 

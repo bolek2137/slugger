@@ -81,7 +81,7 @@ There must be exactly one authoritative game server. A Node.js/TypeScript game s
 ### Camera policy
 
 - The third-person camera follows the player smoothly using exponential blending, independent of the simulation tick rate.
-- The camera follows the player vertically during the 2.8 m jump and descent, without clipping into arena geometry.
+- The camera follows the player vertically during the 3.2 m jump and descent, without clipping into arena geometry.
 - Camera position is clamped to the arena bounds (half-extent minus player radius margin on X/Z, floor to ceiling minus margin on Y).
 - Camera smoothing is tuned for fast vertical movement so landing does not produce excessive oscillation.
 - Camera yaw/pitch is driven by mouse look (pointer lock) and matches the aim direction used for firing.

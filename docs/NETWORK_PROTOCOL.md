@@ -70,7 +70,7 @@ The client does not send authoritative damage, target health, knockback, ray ori
 Server procedure:
 1. Deduplicate `sequence_id`; reject replayed/duplicate commands.
 2. Validate player connection, active lifecycle (dead/sleeping cannot fire), selected weapon and fire eligibility.
-3. Validate the server-authoritative 3-second recovery state; the railgun fires immediately when recovery has elapsed.
+3. Validate the server-authoritative 3-second recovery state; the railgun fires immediately when recovery has elapsed. The local shooter may render immediate predicted beam/audio feedback, but this is cosmetic and is reconciled to the authoritative `ShotResult`; it never decides hits or damage.
 4. Validate aim vector (finite, normalized or safely normalized, bounded).
 5. Validate `view_tick` against server-issued snapshot history, acknowledged/known view state and a bounded rewind window. Never trust arbitrary client timestamps.
 6. Reconstruct historical shooter origin and target collision spheres at the validated view tick.
@@ -84,7 +84,7 @@ Use a circular history buffer of collision-relevant state. An initial rewind-win
 ## Nailgun
 
 - Server validates firing cadence (4 shots/second); cadence rejection is a gameplay outcome and must not close the WebSocket.
-- Server creates and simulates authoritative projectiles from the eye/aim line with a 0.5 m muzzle offset.
+- Server creates and simulates authoritative projectiles from the same eye-origin/aim ray used by the railgun, with no muzzle offset. The shared weapon ray keeps both guns on the same path, including against cover.
 - Server detects projectile collisions and applies configured damage.
 - Client may render predicted cosmetic projectiles, but server projectile state determines hits.
 - Nailgun hits do not change target trajectory.

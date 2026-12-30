@@ -11,16 +11,19 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Mouse 2 (right button) triggers a single jump when the player is grounded.
   Holding Mouse 2 does not cause repeated jumps; the button must be released
   and pressed again.
-- Jump apex is capped at 2.8 m with stronger gravity for a quick, controlled
-  arc.
+- Jump apex is 3.2 m with stronger gravity for a quick, controlled arc.
+  The 2.7 m cover blocks are low enough that a 2.8 m jump would clear them.
 - Landing stops downward motion cleanly (no bounce). Ceiling collision stops
   upward movement. Wall collision reflects with configurable restitution.
 - Active players cannot overlap horizontally. The server separates overlapping
   players deterministically using the player radius; sleeping/dead players do
   not participate in player collision.
-- The live arena contains three 3.9 m tall rectangular dark-green metal cover
+- The live arena contains three 2.7 m tall rectangular dark-green metal cover
   blocks with outlined edges. They block movement, railgun beams and nailgun
-  projectiles; players cannot walk or shoot through them.
+  projectiles; players cannot walk or shoot through them, and can jump onto
+  their tops.
+- Maximum walking speed is 7.2 m/s, with matching 48 m/s² steering and ground
+  friction (20% faster than the previous 6 m/s / 40 m/s² tuning).
 - Movement speed, acceleration, air control, friction, and jump velocity are
   all configurable tuning values.
 - Exact arena dimensions, player radius, acceleration/control strength, and
@@ -69,7 +72,7 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Confirmed hit causes a small trajectory-changing knockback/disruption.
 - Arena walls block the beam.
 - First valid collision along the beam wins. Head takes priority over body when both overlap.
-- Client renders the authoritative railgun beam trace from server shot events (1.0 s fade, cosmetic only); confirmed hit feedback comes from the server. The trace starts on the server-authoritative eye/aim line, not at the player's feet.
+- Client renders the authoritative railgun beam trace from server shot events (1.0 s fade, cosmetic only); confirmed hit feedback comes from the server. The trace starts on the server-authoritative eye/aim line, not at the player's feet. The local shooter also gets immediate predicted beam/audio feedback, which is reconciled to the authoritative trace; this never decides hits or damage.
 
 ## Nailgun
 
@@ -80,7 +83,7 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Hit location is determined by which hitbox (head or body) the projectile's swept segment intersects first.
 - Nailgun hits do not change target trajectory.
 - Projectile speed: 30 m/s, lifetime: 2 s, max range: 60 m, collision radius: 0.15 m.
-- Projectiles spawn on the authoritative eye/aim line with a 0.5 m muzzle offset so close-range shots do not start inside a nearby target's inflated hitbox.
+- Projectiles spawn on the same authoritative eye/aim line as the railgun, with no muzzle offset; all weapons share the same path.
 - Firing faster than the cadence is rejected without disconnecting the client.
 
 ## Controls

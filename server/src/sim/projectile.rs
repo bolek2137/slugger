@@ -22,6 +22,7 @@ use crate::game_contract::{
 use crate::sim::constants;
 use crate::sim::hitbox::{compute_player_hitboxes, PlayerHitboxes};
 use crate::sim::hitscan::ray_box_interval;
+use crate::sim::weapon_path::first_obstacle_hit;
 use crate::sim::PlayerRecord;
 
 /// The outcome of a projectile colliding with a player during one tick.
@@ -263,35 +264,15 @@ impl ProjectileSystem {
             }
 
             // Solid cover blocks the swept segment before it can reach a
-            // player on the far side. Expand the box by the projectile radius.
+            // player on the far side. Use the shared obstacle intersection
+            // with the projectile radius as padding.
             let travel = Vec3::new(
                 effective_end.x - prev_position.x,
                 effective_end.y - prev_position.y,
                 effective_end.z - prev_position.z,
             );
-            let mut obstacle_t: Option<f32> = None;
-            for obstacle in &self.obstacles {
-                let expanded_min = Vec3::new(
-                    obstacle.min.x - radius,
-                    obstacle.min.y - radius,
-                    obstacle.min.z - radius,
-                );
-                let expanded_max = Vec3::new(
-                    obstacle.max.x + radius,
-                    obstacle.max.y + radius,
-                    obstacle.max.z + radius,
-                );
-                if let Some((enter, exit)) =
-                    ray_box_interval(prev_position, travel, expanded_min, expanded_max)
-                {
-                    if exit >= 0.0 && enter <= 1.0 {
-                        let t = enter.max(0.0);
-                        if obstacle_t.is_none_or(|best| t < best) {
-                            obstacle_t = Some(t);
-                        }
-                    }
-                }
-            }
+            let obstacle_t = first_obstacle_hit(prev_position, travel, &self.obstacles, radius)
+                .filter(|t| *t <= 1.0);
             if let Some(t) = obstacle_t {
                 projectile.position = Vec3::new(
                     prev_position.x + travel.x * t,

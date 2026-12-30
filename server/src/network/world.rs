@@ -10,9 +10,9 @@ use crate::protocol::{
     PlayerSnapshotMessage, ProjectileSpawnMessage, RespawnEventMessage, ServerMessage,
     ShotResultMessage, WorldSnapshotMessage,
 };
-use crate::sim::constants::PLAYER_EYE_HEIGHT_M;
 use crate::sim::hitbox::compute_player_hitboxes;
 use crate::sim::railgun::{Railgun, RailgunError};
+use crate::sim::weapon_path::eye_origin;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -384,11 +384,7 @@ impl<S: SimulationApi> World<S> {
                             let _ = response.send(Err(SimulationError::PlayerNotFound(player_id)));
                             return;
                         };
-                        let shooter_position = Vec3 {
-                            x: shooter.position.x,
-                            y: shooter.position.y + PLAYER_EYE_HEIGHT_M,
-                            z: shooter.position.z,
-                        };
+                        let shooter_position = eye_origin(shooter.position);
 
                         // Build targets from active players.
                         let snapshot = self.simulation.snapshot();

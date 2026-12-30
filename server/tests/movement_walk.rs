@@ -189,7 +189,7 @@ fn ground_walk_reaches_max_speed_quickly() {
     let ticks = ticks_to_max.expect("player should reach max walking speed");
     assert!(
         ticks <= 24,
-        "walking should reach 6 m/s within 0.2 s, took {ticks} ticks"
+        "walking should reach 7.2 m/s within 0.2 s, took {ticks} ticks"
     );
 }
 

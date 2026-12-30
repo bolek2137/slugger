@@ -85,19 +85,7 @@ pub fn fire_interval_ticks(timestep_seconds: f32) -> u64 {
 /// Client-reported aim is never trusted raw: it must be finite and
 /// non-zero, and is normalized server-side before the projectile is spawned.
 pub fn validate_aim(aim: Vec3) -> Result<Vec3, NailgunError> {
-    if !aim.x.is_finite() || !aim.y.is_finite() || !aim.z.is_finite() {
-        return Err(NailgunError::InvalidAim);
-    }
-    let squared = aim.x * aim.x + aim.y * aim.y + aim.z * aim.z;
-    if squared <= 0.0 || !squared.is_finite() {
-        return Err(NailgunError::InvalidAim);
-    }
-    let inv_length = 1.0 / squared.sqrt();
-    Ok(Vec3::new(
-        aim.x * inv_length,
-        aim.y * inv_length,
-        aim.z * inv_length,
-    ))
+    crate::sim::weapon_path::normalize_aim(aim).ok_or(NailgunError::InvalidAim)
 }
 
 #[cfg(test)]

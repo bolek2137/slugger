@@ -12,9 +12,9 @@
 //! Movement, arena, and jump values are centralized here. `MovementConfig::default()`
 //! in `game_contract.rs` references these constants so values are not scattered.
 //!
-//! Jump height formula: H_jump = 2.8 m.
-//! Jump velocity: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 2.8) ≈ 17.55 m/s.
-//! Time to apex: v0 / g ≈ 0.319 seconds ≈ 38 ticks at 120 Hz.
+//! Jump height formula: H_jump = 3.2 m.
+//! Jump velocity: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 3.2) ≈ 18.76 m/s.
+//! Time to apex: v0 / g ≈ 0.341 seconds ≈ 41 ticks at 120 Hz.
 
 /// Nailgun projectile speed in metres per second.
 pub const NAILGUN_PROJECTILE_SPEED: f32 = 30.0;
@@ -31,8 +31,9 @@ pub const NAILGUN_PROJECTILE_COLLISION_RADIUS: f32 = 0.15;
 /// Character standing height in metres (gameplay collision dimension).
 pub const CHARACTER_HEIGHT_M: f32 = 1.8;
 
-/// Target jump apex in metres (capped for responsive movement).
-pub const JUMP_APEX_M: f32 = 2.8;
+/// Target jump apex in metres. A 2.8 m jump clears the 2.7 m cover;
+/// the extra margin keeps the jump responsive and forgiving.
+pub const JUMP_APEX_M: f32 = 3.2;
 
 /// Ratio of jump apex to character height.
 pub const JUMP_HEIGHT_MULTIPLIER: f32 = JUMP_APEX_M / CHARACTER_HEIGHT_M;
@@ -40,7 +41,7 @@ pub const JUMP_HEIGHT_MULTIPLIER: f32 = JUMP_APEX_M / CHARACTER_HEIGHT_M;
 /// Arena half-extent in metres (square arena, -halfExtent..+halfExtent).
 pub const ARENA_HALF_EXTENT_M: f32 = 24.0;
 
-/// Arena height in metres. Provides ample clearance above the 2.8 m jump.
+/// Arena height in metres. Provides ample clearance above the 3.2 m jump.
 pub const ARENA_HEIGHT_M: f32 = 45.0;
 
 /// Player collision radius in metres (sphere/hitbox radius).
@@ -64,34 +65,32 @@ pub const HITBOX_BODY_OFFSET_Y_M: f32 = 0.90;
 /// origins line up with the player's crosshair.
 pub const PLAYER_EYE_HEIGHT_M: f32 = 1.6;
 
-/// Nailgun muzzle offset forward from the eye along the aim direction.
-///
-/// Keeps the projectile from spawning inside a nearby target's inflated body
-/// hitbox when the shooter is face-to-face with them.
-pub const NAILGUN_MUZZLE_OFFSET_M: f32 = 0.5;
+/// Legacy nailgun muzzle offset. Authoritative and cosmetic shots now share
+/// the same eye-origin path, so this remains zero for compatibility.
+pub const NAILGUN_MUZZLE_OFFSET_M: f32 = 0.0;
 
-/// Gravity in metres per second squared. Increased so the 2.8 m jump
-/// rises and lands quickly rather than floating.
+/// Gravity in metres per second squared. Increased so the jump rises and
+/// lands quickly rather than floating.
 pub const GRAVITY_M_S2: f32 = 55.0;
 
 /// Jump initial vertical velocity in metres per second.
-/// Derived: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 2.8) ≈ 17.55 m/s.
-pub const JUMP_VELOCITY_M_S: f32 = 17.549_929;
+/// Derived: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 3.2) ≈ 18.76 m/s.
+pub const JUMP_VELOCITY_M_S: f32 = 18.761_663;
 
 /// Horizontal walking acceleration in metres per second squared.
 ///
 /// Tuned for responsive first-person control: at 120 Hz the player reaches the
-/// 6 m/s walking cap in about 0.15 s from rest.
-pub const STEERING_ACCELERATION_M_S2: f32 = 40.0;
+/// 7.2 m/s walking cap in about 0.15 s from rest.
+pub const STEERING_ACCELERATION_M_S2: f32 = 48.0;
 
 /// Maximum horizontal walking speed in metres per second.
-pub const MAX_WALK_SPEED_M_S: f32 = 6.0;
+pub const MAX_WALK_SPEED_M_S: f32 = 7.2;
 
 /// Ground friction deceleration in metres per second squared (applied when grounded with no input).
 ///
 /// Matches the responsive acceleration tuning so releasing input stops the
 /// player from full walking speed in about 0.15 s.
-pub const GROUND_FRICTION_M_S2: f32 = 40.0;
+pub const GROUND_FRICTION_M_S2: f32 = 48.0;
 
 /// Airborne horizontal control factor (0 = no air control, 1 = full ground control).
 pub const AIR_CONTROL_FACTOR: f32 = 0.4;
@@ -121,8 +120,8 @@ mod tests {
     }
 
     #[test]
-    fn jump_apex_is_capped_at_2_8_meters() {
-        assert!((JUMP_APEX_M - 2.8).abs() < f32::EPSILON);
+    fn jump_apex_is_3_2_meters() {
+        assert!((JUMP_APEX_M - 3.2).abs() < f32::EPSILON);
         let expected = CHARACTER_HEIGHT_M * JUMP_HEIGHT_MULTIPLIER;
         assert!((JUMP_APEX_M - expected).abs() < 1.0e-5);
     }
@@ -136,12 +135,12 @@ mod tests {
 
     #[test]
     fn time_to_apex_is_consistent_with_120hz() {
-        // t = v0 / g ≈ 0.319 s ≈ 38 ticks at 120 Hz
+        // t = v0 / g ≈ 0.341 s ≈ 41 ticks at 120 Hz
         let time_to_apex = JUMP_VELOCITY_M_S / GRAVITY_M_S2;
         let expected = (2.0 * JUMP_APEX_M / GRAVITY_M_S2).sqrt();
         assert!((time_to_apex - expected).abs() < 1.0e-4);
         let ticks_to_apex = (time_to_apex * 120.0) as u32;
-        assert_eq!(ticks_to_apex, 38);
+        assert_eq!(ticks_to_apex, 40);
     }
 
     #[test]

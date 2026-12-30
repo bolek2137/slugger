@@ -327,17 +327,7 @@ impl Railgun {
 /// Normalizes a direction vector, returning an error if it is not finite and
 /// non-zero.
 fn normalize_direction(direction: Vec3) -> Result<Vec3, RailgunError> {
-    let length_squared =
-        direction.x * direction.x + direction.y * direction.y + direction.z * direction.z;
-    if !length_squared.is_finite() || length_squared <= 0.0 {
-        return Err(RailgunError::InvalidAimDirection);
-    }
-    let length = length_squared.sqrt();
-    Ok(Vec3 {
-        x: direction.x / length,
-        y: direction.y / length,
-        z: direction.z / length,
-    })
+    crate::sim::weapon_path::normalize_aim(direction).ok_or(RailgunError::InvalidAimDirection)
 }
 
 /// Computes the knockback vector: direction from shooter to target, scaled by

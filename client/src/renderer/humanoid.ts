@@ -17,7 +17,7 @@ const SPHERE_STACKS = 12;
 const SPHERE_VERTEX_COUNT = sphereVertexCount(SPHERE_SLICES, SPHERE_STACKS);
 
 /** Walk-cycle cadence and blend response for responsive presentation. */
-export const WALK_PHASE_RATE_RAD_S = 12;
+export const WALK_PHASE_RATE_RAD_S = 14.4;
 export const WALK_BLEND_RESPONSE_PER_S = 16;
 
 /** Unit cube vertices (position + normal), 6 faces × 2 triangles × 3 vertices. */

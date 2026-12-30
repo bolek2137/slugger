@@ -1,8 +1,8 @@
 import {
   computeAnimationState,
   inputForCameraYaw,
-  NAILGUN_MUZZLE_OFFSET_M,
   playerColor,
+  RAILGUN_RECOVERY_MS,
 } from './game/contract';
 import { DEFAULT_SERVER_URL } from './network/protocol';
 import type {
@@ -22,7 +22,11 @@ import {
 import { formatInitError } from './renderer/scene';
 import { createCombatHUD } from './combat/hud';
 import { createCombatAudio } from './combat/audio';
-import { applyConfirmedShotFeedback } from './combat/feedback';
+import {
+  applyConfirmedShotFeedback,
+  applyPredictedRailgunFeedback,
+  RAILGUN_TRACE_DURATION_MS,
+} from './combat/feedback';
 import { productVersion } from './version';
 import { createFpsMeter, measuredDeltaSeconds } from './framePacing';
 import { attemptVersionReload, isVersionMismatch } from './versionReload';
@@ -133,24 +137,21 @@ function createDebugState(serverUrl: string): SluggerDebugState {
 }
 
 /**
- * Computes jump intent from a Mouse 2 press.
+ * Consumes a queued Mouse 2 press into a single frame's jump intent.
  *
- * Mouse 2 is edge-detected: `true` only on the frame it transitions from
- * released to pressed, so holding Mouse 2 does not repeat jumps. The server
- * validates that the player is active, grounded and jump-ready before applying
- * the jump.
- *
- * Returns `jump` (true for exactly one frame on press) and the consumed
- * `mouse2Pressed` state.
+ * Press events are latched by the caller until the next animation frame, so a
+ * quick press/release between frames is not lost. The queue is cleared when
+ * consumed; holding Mouse 2 does not repeat because `mousedown` only queues
+ * one press.
  */
-export function computeJump(mouse2Pressed: boolean): {
+export function computeJump(jumpQueued: boolean): {
   jump: boolean;
-  mouse2Pressed: boolean;
+  jumpQueued: boolean;
 } {
-  if (mouse2Pressed) {
-    return { jump: true, mouse2Pressed: false };
+  if (jumpQueued) {
+    return { jump: true, jumpQueued: false };
   }
-  return { jump: false, mouse2Pressed: false };
+  return { jump: false, jumpQueued: false };
 }
 
 /**
@@ -260,13 +261,15 @@ function start(): void {
   const audio = createCombatAudio();
   let selectedWeapon: WeaponId = 'railgun';
   let lastFireTime = 0;
+  let predictedRailgunBeam: number | null = null;
+  let railgunRecoveryEndMs = 0;
   let localLifecycle: LifecycleState | null = null;
   const FIRE_COOLDOWN_MS = 100; // client-side spam guard; server validates cadence.
 
   // Jump / wake input state.
-  // mouse2Pressed is edge-detected: true only on the frame Mouse 2 transitions
-  // from released to pressed, so holding Mouse 2 does not repeat jumps.
-  let mouse2Pressed = false;
+  // jumpQueued latches a Mouse 2 press until the next animation frame, so a
+  // quick press/release between frames is not lost while walking or standing.
+  let jumpQueued = false;
   // spacePressed is edge-detected: true only on the frame Space transitions
   // from released to pressed, so holding Space does not repeat wake requests.
   let spacePressed = false;
@@ -355,16 +358,30 @@ function start(): void {
     const forwardArray: [number, number, number] = [aim[0], aim[1], aim[2]];
 
     if (selectedWeapon === 'railgun') {
-      // Unlock audio on the user gesture. The actual discharge sound is
-      // triggered by the server-confirmed shot result alongside the beam.
+      // Unlock audio on the user gesture and show immediate cosmetic
+      // feedback. The server remains authoritative for the hit; the
+      // confirmed result reconciles the beam endpoint and skips duplicate
+      // sound for the local shooter.
       audio.unlock();
+      if (now >= railgunRecoveryEndMs) {
+        predictedRailgunBeam = applyPredictedRailgunFeedback(
+          renderer,
+          audio,
+          [
+            cameraState.position.x,
+            cameraState.position.y,
+            cameraState.position.z,
+          ],
+          forwardArray,
+        );
+      }
     } else {
-      // Nailgun projectile: cosmetic linear movement from the same muzzle
-      // offset used by the authoritative server.
+      // Nailgun projectile: cosmetic linear movement along the same
+      // eye-origin/aim path used by the authoritative server.
       const originArray: [number, number, number] = [
-        cameraState.position.x + forwardArray[0] * NAILGUN_MUZZLE_OFFSET_M,
-        cameraState.position.y + forwardArray[1] * NAILGUN_MUZZLE_OFFSET_M,
-        cameraState.position.z + forwardArray[2] * NAILGUN_MUZZLE_OFFSET_M,
+        cameraState.position.x,
+        cameraState.position.y,
+        cameraState.position.z,
       ];
       const velocity: [number, number, number] = [
         forwardArray[0] * 30,
@@ -399,25 +416,20 @@ function start(): void {
     keys.backward = false;
     keys.left = false;
     keys.right = false;
-    mouse2Pressed = false;
+    jumpQueued = false;
     spacePressed = false;
   });
 
   // Left mouse button fires the selected weapon (replaces SPACE as fire).
-  // Right mouse button (button 2) jumps; its press is edge-detected in the
-  // frame loop so holding does not repeat jumps.
+  // Right mouse button (button 2) queues a jump. Mouse-up intentionally does
+  // not clear the queue: a quick click between frames must still jump.
   canvas.addEventListener('mousedown', (event) => {
     if (event.button === 0) {
       event.preventDefault();
       handleFire();
     } else if (event.button === 2) {
       event.preventDefault(); // suppress context menu on right-click
-      mouse2Pressed = true;
-    }
-  });
-  canvas.addEventListener('mouseup', (event) => {
-    if (event.button === 2) {
-      mouse2Pressed = false;
+      jumpQueued = true;
     }
   });
   canvas.addEventListener('contextmenu', (event) => {
@@ -458,8 +470,29 @@ function start(): void {
       return;
     }
     hud.onShotResult(event);
-    // Beam and discharge sound are emitted together from the authoritative
-    // shot event, so charging/rejected clicks remain silent and unsynced.
+    if (event.shooterId === client.localPlayerId) {
+      railgunRecoveryEndMs = performance.now() + RAILGUN_RECOVERY_MS;
+      if (predictedRailgunBeam !== null) {
+        const updated = renderer.updateBeam(
+          predictedRailgunBeam,
+          [event.origin.x, event.origin.y, event.origin.z],
+          [event.end.x, event.end.y, event.end.z],
+          RAILGUN_TRACE_DURATION_MS,
+        );
+        predictedRailgunBeam = null;
+        if (updated) {
+          // The local shooter already heard the predicted discharge; avoid
+          // doubling the sound when the authoritative result arrives.
+          return;
+        }
+        // The predicted beam expired before confirmation; render the
+        // authoritative trace but keep the sound single.
+        applyConfirmedShotFeedback(event, renderer, audio, false);
+        return;
+      }
+    }
+    // Remote shooters and any unpredicted local shot use the authoritative
+    // trace and sound together.
     applyConfirmedShotFeedback(event, renderer, audio);
   });
 
@@ -603,13 +636,11 @@ function start(): void {
     }
     const cameraState = camera.update(local?.position ?? null, deltaSeconds);
 
-    // Jump from Mouse 2 (edge-detected press, consumed after one frame).
-    // The server validates grounded + jump_ready; holding Mouse 2 does not
-    // repeat jumps.
-    const jump = mouse2Pressed;
-    if (jump) {
-      mouse2Pressed = false;
-    }
+    // Jump from the queued Mouse 2 press. The queue is consumed even if the
+    // button was already released, so quick clicks while walking are not lost.
+    const jumpResult = computeJump(jumpQueued);
+    jumpQueued = jumpResult.jumpQueued;
+    const jump = jumpResult.jump;
 
     // Wake / respawn from Space (only when sleeping or dead).
     // Active players pressing Space do nothing.

@@ -7,8 +7,8 @@ import {
 } from './obstacles';
 
 describe('arena cover obstacles', () => {
-  it('defines three 3.9 m tall rectangular boxes', () => {
-    expect(OBSTACLE_HEIGHT_M).toBeCloseTo(3.9, 6);
+  it('defines three 2.7 m tall rectangular boxes', () => {
+    expect(OBSTACLE_HEIGHT_M).toBeCloseTo(2.7, 6);
     expect(ARENA_OBSTACLES).toHaveLength(3);
     for (const obstacle of ARENA_OBSTACLES) {
       expect(obstacle.min.y).toBe(0);
@@ -22,15 +22,15 @@ describe('arena cover obstacles', () => {
     expect(ARENA_OBSTACLES).toEqual([
       {
         min: { x: -11, y: 0, z: -2 },
-        max: { x: -8, y: 3.9, z: 2 },
+        max: { x: -8, y: 2.7, z: 2 },
       },
       {
         min: { x: 8, y: 0, z: -2 },
-        max: { x: 11, y: 3.9, z: 2 },
+        max: { x: 11, y: 2.7, z: 2 },
       },
       {
         min: { x: -2, y: 0, z: 9 },
-        max: { x: 2, y: 3.9, z: 12 },
+        max: { x: 2, y: 2.7, z: 12 },
       },
     ]);
   });

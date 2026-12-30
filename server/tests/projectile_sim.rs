@@ -91,6 +91,25 @@ fn nailgun_shot_deals_exactly_five_damage_to_the_target() {
 }
 
 #[test]
+fn nailgun_and_railgun_share_the_same_eye_origin_path() {
+    let mut simulation = Simulation::new(SimulationConfig::default());
+    simulation.add_player(PlayerId(1)).unwrap();
+    let position = Vec3::new(2.0, 0.75, -3.0);
+    simulation.player_mut(PlayerId(1)).unwrap().position = position;
+    let aim = Vec3::new(1.0, 0.25, -0.5);
+
+    let rail = simulation.fire_railgun(PlayerId(1), aim, 1, 1).unwrap();
+    let nail = simulation.fire_nailgun(PlayerId(1), aim, 2, 1).unwrap();
+
+    assert_eq!(rail.origin, nail.origin);
+    assert_eq!(
+        nail.origin,
+        Vec3::new(2.0, 0.75 + PLAYER_EYE_HEIGHT_M, -3.0)
+    );
+    assert_eq!(rail.end, nail.end);
+}
+
+#[test]
 fn nailgun_shot_that_misses_everyone_deals_no_damage() {
     let mut sim = Simulation::new(open_arena_config());
     sim.add_player(PlayerId(1)).unwrap();

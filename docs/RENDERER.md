@@ -41,7 +41,7 @@
 ## Cover obstacles
 
 - `client/src/renderer/obstacles.ts` renders three dark-green metal boxes with a refined procedural brushed texture and dark edge outlines.
-- Obstacle definitions match the server's authoritative `ARENA_OBSTACLES`: three 3.9 m tall axis-aligned boxes (1.5× rendered player height).
+- Obstacle definitions match the server's authoritative `ARENA_OBSTACLES`: three 2.7 m tall axis-aligned boxes (1.5× gameplay character height, low enough to jump onto).
 - The boxes block movement, railgun beams and nailgun projectiles; they are not cosmetic.
 - `client/src/renderer/materials.ts` generates the dark-green metal texture deterministically.
 
@@ -60,7 +60,7 @@ The client uses a third-person follow camera (`client/src/renderer/camera.ts`):
 
 - Fixed camera distance behind/above the player (`CAMERA_DISTANCE = 8`).
 - Exponential smoothing (`blend = 1 - exp(-12 * dt)`) for smooth following; independent of render frame rate.
-- Camera position clamped to arena bounds: X/Z within `[-(halfExtent - 0.5), halfExtent - 0.5]`, Y within `[1, height - 0.5]`. The camera follows the player through the 2.8 m jump apex and descent.
+- Camera position clamped to arena bounds: X/Z within `[-(halfExtent - 0.5), halfExtent - 0.5]`, Y within `[1, height - 0.5]`. The camera follows the player through the 3.2 m jump apex and descent.
 - Mouse look (pointer lock) drives yaw/pitch; pitch is clamped to `[-1.35, 1.35]` radians.
 - Camera yaw/pitch matches the aim direction used for firing.
 
