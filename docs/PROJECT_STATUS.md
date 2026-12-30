@@ -36,12 +36,13 @@
 | FIX-016 | ✅ Integrated | 0f7280b | work/fix-016-combat-movement |
 | FIX-017 | ✅ Integrated | 5e73a16 | work/fix-017-arena-cover |
 | AUDIO-002 | ✅ Integrated | 2ca8f47 | work/audio-002-rewarding-sound |
-| FIX-018 | ✅ Integrated | 3433249 | work/fix-018-feel-and-cover |
+| FIX-018 | ✅ Integrated | d1c998c | work/fix-018-feel-and-cover |
 
 ## Release
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
+| 0.37.0 | ✅ Released/deployed | 228036c | main | FIX-018 movement feel and cover presentation: slower mouse look, responsive walk cadence and verified camera-relative strafing; 2.8 m jump apex with gravity 55 m/s²; three 3.9 m dark-green outlined metal cover blocks. Client 124/124 tests, server 160 unit + integration suites, playtest helpers 20/20 and canonical validation passed. Chromium Playwright verified look/strafe/jump/walk and cover at all three locations with no console errors; production smoke test confirms version 0.37.0, protocol 4, connected play and no console errors. |
 | 0.36.0 | ✅ Released/deployed | d381e30 | main | FIX-017 copper cover blocks: three 2.7 m server-authoritative obstacles with procedural copper texture; block player movement, railgun beams and nailgun projectiles; players can land on top. Client 118/118 tests and canonical validation passed; live screenshot confirms copper cover renders with no console errors. |
 | 0.35.0 | ✅ Released/deployed | 10ff411 | main | AUDIO-002 rewarding synth sound palette: filtered/layered envelopes, gentle compression, redesigned weapon/damage/death/respawn/pickup cues, and a distinct headshot low-impact plus C-major reward chime. Client 114/114 tests and canonical validation passed; browser smoke test played all cues with no console errors. |
 | 0.34.0 | ✅ Released/deployed | 423e6de | main | FIX-016 combat fixes: dead/sleeping players cannot fire, deterministic horizontal player-player collision, and immediate railgun fire with the 3-second recovery preserved. |
@@ -339,7 +340,7 @@
 
 ### FIX-018 — Movement Feel and Cover Presentation
 
-- **Status:** ✅ Integrated into `main` at merge commit `8dcdca3` (branch commit `3433249`).
+- **Status:** ✅ Integrated into `main` at merge commit `8dcdca3` (final branch commit `d1c998c`); released and deployed as **0.37.0** at release commit `228036c`.
 - **Task spec:** `docs/tasks/FIX-018.md`
 - **Worktree:** `/home/aiagent/slugger-polish2` (branch `work/fix-018-feel-and-cover`, base `b7ce80b`)
 - **Goal:** Slow mouse look, improve walk cadence and confirm strafing, tune the jump to a 2.8 m apex with faster gravity, and make cover taller dark-green outlined metal.
