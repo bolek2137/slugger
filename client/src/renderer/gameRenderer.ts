@@ -1,5 +1,5 @@
 import createREGL, { type DrawCommand, type Regl } from 'regl';
-import { DEFAULT_ARENA } from '../game/contract';
+import { ARENA_OBSTACLES, DEFAULT_ARENA } from '../game/contract';
 import type {
   ArenaConfig,
   RenderFrame,
@@ -599,9 +599,12 @@ export function createGameRenderer(
           continue;
         }
         // Cosmetic linear movement using measured frame time; the server remains
-        // authoritative for the real projectile and its collisions.
-        advanceProjectile(projectile, deltaSeconds);
-        liveProjectiles.push(projectile);
+        // authoritative for the real projectile and its collisions. Stop the
+        // visual at cover using the same padded box semantics so it does not
+        // appear to clip through.
+        if (advanceProjectile(projectile, deltaSeconds, ARENA_OBSTACLES)) {
+          liveProjectiles.push(projectile);
+        }
       }
       activeProjectiles.length = 0;
       activeProjectiles.push(...liveProjectiles);
@@ -649,6 +652,7 @@ export function createGameRenderer(
       drawCalls: 0,
       playerInstances: 0,
       activeBeams: 0,
+      activeProjectiles: 0,
       frameCpuMs: 0,
     };
     let destroyed = false;
@@ -734,6 +738,7 @@ export function createGameRenderer(
         diagnostics.drawCalls = drawCalls;
         diagnostics.playerInstances = frame.players.length;
         diagnostics.activeBeams = activeBeams.length;
+        diagnostics.activeProjectiles = activeProjectiles.length;
         diagnostics.frameCpuMs = performance.now() - startedAt;
       },
       /** Spawn a railgun beam trace (cosmetic only). Returns its handle. */

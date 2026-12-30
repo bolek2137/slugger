@@ -275,10 +275,11 @@ Unit coverage lives in `client/src/framePacing.test.ts`, `client/src/renderer/pr
 - Unit tests: `cd client && npx vitest run src/renderer/camera.test.ts src/game/contract.test.ts src/renderer/humanoid.test.ts src/renderer/materials.test.ts src/renderer/obstacles.test.ts`.
 - Server tests: `cargo test --manifest-path server/Cargo.toml --test movement_jump --test movement_landing --test balance_constants --test simulation_collision`.
 - Browser: start the local Rust server and Vite preview, connect two Chromium clients with Playwright, acquire pointer lock, and sample `window.__SLUGGER_GAME__` while looking, strafing, jumping and walking.
-- Verify a 100-count horizontal mouse event produces about `0.15 rad` of yaw, D/A move along the camera-right axis at about 7.2 m/s, and a right-click jump reaches the tuned 3.2 m apex (about 3.12 m when sampled from interpolated 30 Hz snapshots) with a roughly 0.7 s arc.
+- Verify a 100-count horizontal mouse event produces about `0.15 rad` of yaw, D/A move along the camera-right axis at about 7.2 m/s, and a right-click jump reaches the tuned 3.2 m apex (about 3.12 m when sampled from interpolated 30 Hz snapshots) with a roughly 0.76 s arc.
 - Verify a quick Mouse 2 press/release between frames still jumps, including while walking.
 - Inspect screenshots of all three cover blocks from more than one angle: they must be 2.7 m tall, dark green, visibly outlined, and free of console errors. Jump onto each box and confirm the server-authoritative landing position on top.
 - Fire both weapons along the same eye/aim line at cover edges; neither weapon may use a different muzzle-offset path or clip through/over cover. Railgun feedback must appear immediately for the local shooter while hits remain server-confirmed.
+- Strafe while firing the nailgun: the cosmetic and authoritative projectiles must inherit horizontal shooter velocity and stay on the crosshair path. Cosmetic projectiles must stop at cover rather than pass through it.
 
 ### Audio verification (AUDIO-002)
 
@@ -352,7 +353,7 @@ python3 scripts/playtest.py --scenario combat --duration 120
 | Acceleration time | Time to reach ~5 m/s | ≈ 0.15 s to 7.2 m/s with 48 m/s² steering |
 | Stopping time | Time to near-stop after release | ≈ 0.15 s from 7.2 m/s with 48 m/s² ground friction |
 | Jump apex | Max Y position during jump | ≈ 3.95 m (3.2 m above floor + 0.75 m radius) |
-| Jump duration | Airborne-to-landing time | ≈ 0.68 s (about 0.34 s up + 0.34 s down) |
+| Jump duration | Airborne-to-landing time | ≈ 0.76 s (about 0.38 s up + 0.38 s down) |
 | Grounded/airborne ratio | Snapshot `grounded` flag | Varies by scenario |
 | Railgun hit rate | `shotResult` events with hit=true | Scenario-dependent |
 | Railgun headshot % | `damageEvent` with hitLocation=head, damage=100 | Scenario-dependent |

@@ -1,6 +1,7 @@
 import {
   computeAnimationState,
   inputForCameraYaw,
+  NAILGUN_PROJECTILE_SPEED,
   playerColor,
   RAILGUN_RECOVERY_MS,
 } from './game/contract';
@@ -27,6 +28,7 @@ import {
   applyPredictedRailgunFeedback,
   RAILGUN_TRACE_DURATION_MS,
 } from './combat/feedback';
+import { projectileVelocity } from './renderer/projectileMotion';
 import { productVersion } from './version';
 import { createFpsMeter, measuredDeltaSeconds } from './framePacing';
 import { attemptVersionReload, isVersionMismatch } from './versionReload';
@@ -130,6 +132,7 @@ function createDebugState(serverUrl: string): SluggerDebugState {
     drawCalls: 0,
     playerInstances: 0,
     activeBeams: 0,
+    activeProjectiles: 0,
     frameCpuMs: 0,
     fps: 0,
     lastError: null,
@@ -264,6 +267,7 @@ function start(): void {
   let predictedRailgunBeam: number | null = null;
   let railgunRecoveryEndMs = 0;
   let localLifecycle: LifecycleState | null = null;
+  let localVelocity = { x: 0, y: 0, z: 0 };
   const FIRE_COOLDOWN_MS = 100; // client-side spam guard; server validates cadence.
 
   // Jump / wake input state.
@@ -383,11 +387,11 @@ function start(): void {
         cameraState.position.y,
         cameraState.position.z,
       ];
-      const velocity: [number, number, number] = [
-        forwardArray[0] * 30,
-        forwardArray[1] * 30,
-        forwardArray[2] * 30,
-      ];
+      const velocity = projectileVelocity(
+        forwardArray,
+        NAILGUN_PROJECTILE_SPEED,
+        [localVelocity.x, localVelocity.y, localVelocity.z],
+      );
       renderer.spawnProjectile(originArray, velocity, selectedWeapon, 2000);
       audio.playNailgunFire();
     }
@@ -564,6 +568,7 @@ function start(): void {
     debug.drawCalls = rendererStats.drawCalls;
     debug.playerInstances = rendererStats.playerInstances;
     debug.activeBeams = rendererStats.activeBeams;
+    debug.activeProjectiles = rendererStats.activeProjectiles;
     debug.frameCpuMs = rendererStats.frameCpuMs;
     debug.lastError = network.lastError ?? debug.lastError;
 
@@ -632,6 +637,7 @@ function start(): void {
     );
     localLifecycle = local?.lifecycle ?? null;
     if (local) {
+      localVelocity = { ...local.velocity };
       hud.setHealth(local.health);
     }
     const cameraState = camera.update(local?.position ?? null, deltaSeconds);

@@ -11,7 +11,7 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Mouse 2 (right button) triggers a single jump when the player is grounded.
   Holding Mouse 2 does not cause repeated jumps; the button must be released
   and pressed again.
-- Jump apex is 3.2 m with stronger gravity for a quick, controlled arc.
+- Jump apex is 3.2 m with gravity 44 m/s² (20% lower than the previous 55).
   The 2.7 m cover blocks are low enough that a 2.8 m jump would clear them.
 - Landing stops downward motion cleanly (no bounce). Ceiling collision stops
   upward movement. Wall collision reflects with configurable restitution.
@@ -84,6 +84,8 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Nailgun hits do not change target trajectory.
 - Projectile speed: 30 m/s, lifetime: 2 s, max range: 60 m, collision radius: 0.15 m.
 - Projectiles spawn on the same authoritative eye/aim line as the railgun, with no muzzle offset; all weapons share the same path.
+- Projectiles inherit the shooter's horizontal velocity, so firing while strafing does not make the shot drift off the crosshair. Vertical velocity is not inherited.
+- Client cosmetic projectiles stop at cover using the same padded box semantics as the server; they never pass through visible cover.
 - Firing faster than the cadence is rejected without disconnecting the client.
 
 ## Controls

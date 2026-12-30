@@ -206,6 +206,8 @@ export interface RendererDiagnostics {
   playerInstances: number;
   /** Number of live railgun traces currently being rendered. */
   activeBeams: number;
+  /** Number of live cosmetic nailgun projectiles. */
+  activeProjectiles: number;
   frameCpuMs: number;
 }
 
@@ -467,6 +469,9 @@ export const NAILGUN_DAMAGE = 5;
 
 /** Nailgun headshot damage in HP (a body hit is `NAILGUN_DAMAGE` = 5 HP). */
 export const NAILGUN_HEADSHOT_DAMAGE = 30;
+
+/** Nailgun projectile speed in metres per second. */
+export const NAILGUN_PROJECTILE_SPEED = 30;
 
 /** Maximum sleeping duration in milliseconds (5 seconds). */
 export const SLEEPING_MAX_MS = 5000;
