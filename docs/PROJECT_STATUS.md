@@ -37,7 +37,7 @@
 | FIX-017 | ✅ Integrated | 5e73a16 | work/fix-017-arena-cover |
 | AUDIO-002 | ✅ Integrated | 2ca8f47 | work/audio-002-rewarding-sound |
 | FIX-018 | ✅ Integrated | d1c998c | work/fix-018-feel-and-cover |
-| FIX-019 | 🚧 In progress | 73b9e65 (base) | work/fix-019-gameplay-bugs |
+| FIX-019 | ✅ Integrated | b08a9d7 | work/fix-019-gameplay-bugs |
 
 ## Release
 
@@ -350,9 +350,9 @@
 
 ### FIX-019 — Jump, Movement, Weapon Path and Fire Input Fixes
 
-- **Status:** 🚧 In progress.
+- **Status:** ✅ Integrated into `main` at merge commit `6724ea8` (branch commit `b08a9d7`).
 - **Task spec:** `docs/tasks/FIX-019.md`
 - **Worktree:** `/home/aiagent/slugger-bugs` (branch `work/fix-019-gameplay-bugs`, base `73b9e65`)
 - **Goal:** Make cover mountable, increase movement speed 20%, unify weapon paths, preserve quick jump presses, and remove perceived railgun fire delay.
-- **Key changes:** Jump apex 3.2 m; cover 2.7 m; walk speed 7.2 m/s with 48 m/s² steering/friction; shared eye-origin/aim weapon ray with no muzzle offset; queued jump presses; immediate local railgun feedback reconciled to authoritative results.
-- **Checks:** Pending final validation.
+- **Key changes:** Jump apex 3.2 m; cover 2.7 m so a 2.8 m jump would clear it; walk speed 7.2 m/s with 48 m/s² steering/friction; shared eye-origin/aim weapon ray with no muzzle offset; queued jump presses; immediate local railgun feedback reconciled to authoritative results.
+- **Checks:** `./scripts/check.sh` 11/11 PASS on branch and `main`; client 127/127 tests, server 163 unit + integration suites, playtest helpers 20/20 PASS. Chromium verified 7.2 m/s walking, quick-jump while walking, jumping onto cover, matching nailgun spawn/shot origins, immediate railgun beam under delayed confirmation, and no console errors. Production remains 0.37.0 pending a release decision.
