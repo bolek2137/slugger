@@ -43,6 +43,7 @@
 
 | Version | Status | Commit | Branch | Notes |
 |---------|--------|--------|--------|-------|
+| 0.37.1 | ✅ Released/deployed | 1124442 | main | FIX-019 gameplay bug fixes: 3.2 m jump with 2.7 m mountable cover; 20% faster movement; shared eye-origin/aim path for every weapon (no muzzle offset); queued jump presses so quick clicks while walking register; immediate local railgun feedback reconciled to authoritative results. Client 127/127 tests, server 163 unit + integration suites, playtest helpers 20/20 and canonical validation passed; Chromium verified speed, jump-on-box, weapon path parity and immediate feedback; production smoke confirms 0.37.1, protocol 4 and no console errors. |
 | 0.37.0 | ✅ Released/deployed | 228036c | main | FIX-018 movement feel and cover presentation: slower mouse look, responsive walk cadence and verified camera-relative strafing; 2.8 m jump apex with gravity 55 m/s²; three 3.9 m dark-green outlined metal cover blocks. Client 124/124 tests, server 160 unit + integration suites, playtest helpers 20/20 and canonical validation passed. Chromium Playwright verified look/strafe/jump/walk and cover at all three locations with no console errors; production smoke test confirms version 0.37.0, protocol 4, connected play and no console errors. |
 | 0.36.0 | ✅ Released/deployed | d381e30 | main | FIX-017 copper cover blocks: three 2.7 m server-authoritative obstacles with procedural copper texture; block player movement, railgun beams and nailgun projectiles; players can land on top. Client 118/118 tests and canonical validation passed; live screenshot confirms copper cover renders with no console errors. |
 | 0.35.0 | ✅ Released/deployed | 10ff411 | main | AUDIO-002 rewarding synth sound palette: filtered/layered envelopes, gentle compression, redesigned weapon/damage/death/respawn/pickup cues, and a distinct headshot low-impact plus C-major reward chime. Client 114/114 tests and canonical validation passed; browser smoke test played all cues with no console errors. |
@@ -350,9 +351,9 @@
 
 ### FIX-019 — Jump, Movement, Weapon Path and Fire Input Fixes
 
-- **Status:** ✅ Integrated into `main` at merge commit `6724ea8` (branch commit `b08a9d7`).
+- **Status:** ✅ Integrated into `main` at merge commit `6724ea8` (branch commit `b08a9d7`); released and deployed as **0.37.1** at release commit `1124442`.
 - **Task spec:** `docs/tasks/FIX-019.md`
 - **Worktree:** `/home/aiagent/slugger-bugs` (branch `work/fix-019-gameplay-bugs`, base `73b9e65`)
 - **Goal:** Make cover mountable, increase movement speed 20%, unify weapon paths, preserve quick jump presses, and remove perceived railgun fire delay.
 - **Key changes:** Jump apex 3.2 m; cover 2.7 m so a 2.8 m jump would clear it; walk speed 7.2 m/s with 48 m/s² steering/friction; shared eye-origin/aim weapon ray with no muzzle offset; queued jump presses; immediate local railgun feedback reconciled to authoritative results.
-- **Checks:** `./scripts/check.sh` 11/11 PASS on branch and `main`; client 127/127 tests, server 163 unit + integration suites, playtest helpers 20/20 PASS. Chromium verified 7.2 m/s walking, quick-jump while walking, jumping onto cover, matching nailgun spawn/shot origins, immediate railgun beam under delayed confirmation, and no console errors. Production remains 0.37.0 pending a release decision.
+- **Checks:** `./scripts/check.sh` 11/11 PASS on branch, `main`, and the 0.37.1 release; client 127/127 tests, server 163 unit + integration suites, playtest helpers 20/20 PASS. Chromium verified 7.2 m/s walking, quick-jump while walking, jumping onto cover, matching nailgun spawn/shot origins, immediate railgun beam under delayed confirmation, and no console errors. Production smoke test at 0.37.1 connects with protocol 4 and no console errors.
