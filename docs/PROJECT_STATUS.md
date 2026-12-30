@@ -34,7 +34,7 @@
 | VISUAL-005 | ✅ Integrated | 1aa90f2 | work/visual-005-eye-contact |
 | FIX-015 | ✅ Integrated | 73755ff | work/fix-015-bot-lifecycle-scoreboard |
 | FIX-016 | ✅ Integrated | 0f7280b | work/fix-016-combat-movement |
-| FIX-017 | ✅ Implemented | (pending integration) | work/fix-017-arena-cover |
+| FIX-017 | ✅ Integrated | 5e73a16 | work/fix-017-arena-cover |
 | AUDIO-002 | ✅ Integrated | 2ca8f47 | work/audio-002-rewarding-sound |
 
 ## Release
@@ -328,7 +328,7 @@
 
 ### FIX-017 — Copper Cover Blocks
 
-- **Status:** ✅ Implemented on `work/fix-017-arena-cover`; pending integration into `main`.
+- **Status:** ✅ Integrated into `main` at merge commit `5e73a16` (branch commit `3e8e98e`).
 - **Task spec:** `docs/tasks/FIX-017.md`
 - **Worktree:** `/home/aiagent/slugger-cover` (branch `work/fix-017-arena-cover`, base `7f8c93c`)
 - **Goal:** Add three copper-metal cover boxes that block movement and both weapons.
