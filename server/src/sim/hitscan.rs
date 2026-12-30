@@ -8,7 +8,7 @@
 //! When a ray intersects both head and body hitboxes of the same player, the
 //! head takes priority ("head before body when overlapping").
 
-use crate::game_contract::{ArenaConfig, HitLocation, PlayerId, Vec3};
+use crate::game_contract::{ArenaConfig, HitLocation, Obstacle, PlayerId, Vec3};
 use crate::sim::hitbox::Hitbox;
 
 /// Small epsilon used to ignore intersections at or behind the ray origin,
@@ -142,6 +142,19 @@ pub fn trace_beam(
     arena: &ArenaConfig,
     shooter_id: PlayerId,
 ) -> HitScanResult {
+    trace_beam_with_obstacles(origin, direction, targets, arena, shooter_id, &[])
+}
+
+/// Traces a beam with additional solid obstacle volumes. Obstacles block both
+/// player hits and the visible beam endpoint.
+pub fn trace_beam_with_obstacles(
+    origin: Vec3,
+    direction: Vec3,
+    targets: &[PlayerHitboxTarget],
+    arena: &ArenaConfig,
+    shooter_id: PlayerId,
+    obstacles: &[Obstacle],
+) -> HitScanResult {
     let half_extent = arena.half_extent.max(0.0);
     let height = arena.height.max(0.0);
     let min = Vec3 {
@@ -161,6 +174,20 @@ pub fn trace_beam(
         .map(|(_, t_exit)| t_exit)
         .unwrap_or(0.0)
         .max(0.0);
+
+    // Obstacles can block the beam before it reaches the arena wall.
+    let mut blocked_t = t_exit;
+    for obstacle in obstacles {
+        if let Some((enter, exit)) = ray_box_interval(origin, direction, obstacle.min, obstacle.max)
+        {
+            if exit >= 0.0 {
+                let t = enter.max(0.0);
+                if t < blocked_t {
+                    blocked_t = t;
+                }
+            }
+        }
+    }
 
     let mut best: Option<(f32, PlayerId, HitLocation, Vec3)> = None;
 
@@ -183,7 +210,7 @@ pub fn trace_beam(
         };
 
         // The hit must be in front of the shooter and inside the arena.
-        if t > HIT_EPSILON && t <= t_exit + f32::EPSILON {
+        if t > HIT_EPSILON && t <= blocked_t + f32::EPSILON {
             let hit_point = Vec3 {
                 x: origin.x + direction.x * t,
                 y: origin.y + direction.y * t,
@@ -212,11 +239,11 @@ pub fn trace_beam(
             hit: false,
             target_id: None,
             hit_location: None,
-            distance: t_exit,
+            distance: blocked_t,
             hit_point: Vec3 {
-                x: origin.x + direction.x * t_exit,
-                y: origin.y + direction.y * t_exit,
-                z: origin.z + direction.z * t_exit,
+                x: origin.x + direction.x * blocked_t,
+                y: origin.y + direction.y * blocked_t,
+                z: origin.z + direction.z * blocked_t,
             },
             wall_blocked: true,
         },
@@ -355,5 +382,52 @@ mod tests {
 
         // Distance to wall is 24 m; player at 24 m is at the boundary.
         assert!(result.hit || result.wall_blocked);
+    }
+
+    #[test]
+    fn obstacle_blocks_beam_and_player_behind_it() {
+        let obstacle = Obstacle {
+            min: Vec3::new(4.0, 0.0, -1.0),
+            max: Vec3::new(5.0, 2.7, 1.0),
+        };
+        let origin = Vec3::new(0.0, 0.90, 0.0);
+        let direction = Vec3::new(1.0, 0.0, 0.0);
+        let targets = vec![target(2, 10.0, 0.0, 0.0)];
+        let result = trace_beam_with_obstacles(
+            origin,
+            direction,
+            &targets,
+            &default_arena(),
+            PlayerId(1),
+            &[obstacle],
+        );
+
+        assert!(!result.hit);
+        assert_eq!(result.target_id, None);
+        assert!(result.wall_blocked);
+        assert!((result.distance - 4.0).abs() < 1e-3);
+        assert!((result.hit_point.x - 4.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn obstacle_behind_player_does_not_block_hit() {
+        let obstacle = Obstacle {
+            min: Vec3::new(12.0, 0.0, -1.0),
+            max: Vec3::new(13.0, 2.7, 1.0),
+        };
+        let origin = Vec3::new(0.0, 0.90, 0.0);
+        let direction = Vec3::new(1.0, 0.0, 0.0);
+        let targets = vec![target(2, 10.0, 0.0, 0.0)];
+        let result = trace_beam_with_obstacles(
+            origin,
+            direction,
+            &targets,
+            &default_arena(),
+            PlayerId(1),
+            &[obstacle],
+        );
+
+        assert!(result.hit);
+        assert_eq!(result.target_id, Some(PlayerId(2)));
     }
 }

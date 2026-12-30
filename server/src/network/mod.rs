@@ -16,8 +16,9 @@ pub use session::SessionConfig;
 use world::WorldConfig;
 
 use crate::game_contract::{
-    ArenaConfig, HitboxConfig, SimulationApi, SimulationConfig, DEFAULT_LISTEN_ADDR,
-    DEFAULT_MAX_CATCH_UP_STEPS, DEFAULT_SNAPSHOT_RATE_HZ, DEFAULT_TICK_RATE_HZ,
+    ArenaConfig, HitboxConfig, SimulationApi, SimulationConfig, ARENA_OBSTACLES,
+    DEFAULT_LISTEN_ADDR, DEFAULT_MAX_CATCH_UP_STEPS, DEFAULT_SNAPSHOT_RATE_HZ,
+    DEFAULT_TICK_RATE_HZ,
 };
 use crate::version;
 use std::future::Future;
@@ -326,6 +327,7 @@ impl ServerConfig {
             arena: ArenaConfig::default(),
             movement: Default::default(),
             hitbox: HitboxConfig::default(),
+            obstacles: ARENA_OBSTACLES.to_vec(),
         }
     }
 
@@ -588,6 +590,9 @@ mod tests {
         assert_eq!(config.ticks_per_snapshot(), 4);
         assert_eq!(config.handshake_timeout, Duration::from_secs(5));
         assert!(!config.practice_bot);
+        let simulation = config.simulation_config();
+        assert_eq!(simulation.obstacles.len(), 3);
+        assert_eq!(simulation.obstacles[0], ARENA_OBSTACLES[0]);
     }
 
     #[test]

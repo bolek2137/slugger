@@ -94,6 +94,8 @@ impl Simulation {
     pub fn new(config: SimulationConfig) -> Self {
         let timestep = config.timestep_seconds;
         let nailgun_fire_interval_ticks = crate::sim::nailgun::fire_interval_ticks(timestep);
+        let mut projectiles = ProjectileSystem::new(ProjectileConfig::default());
+        projectiles.set_obstacles(config.obstacles.clone());
         Self {
             config,
             tick: 0,
@@ -103,7 +105,7 @@ impl Simulation {
             next_pickup_id: 0,
             pickup_timer: 0,
             nailguns: BTreeMap::new(),
-            projectiles: ProjectileSystem::new(ProjectileConfig::default()),
+            projectiles,
             nailgun_fire_interval_ticks,
             pending_damage_events: Vec::new(),
             pending_death_events: Vec::new(),
@@ -230,15 +232,28 @@ impl Simulation {
             //    walls reflect with restitution.
             collision::resolve_arena_contacts(&mut player.state, &arena, &movement);
 
-            // 7. Clamp horizontal speed to max_walk_speed (no minimum; can stop).
+            // 7. Obstacle contact resolution: solid cover blocks.
+            collision::resolve_player_obstacles(
+                &mut player.state,
+                &self.config.obstacles,
+                arena.player_radius,
+            );
+
+            // 8. Clamp horizontal speed to max_walk_speed (no minimum; can stop).
             motion::clamp_horizontal_speed(&mut player.state, &movement);
         }
 
-        // 8. Resolve player-player overlap so models cannot occupy the same
-        // horizontal space. A final arena pass keeps everyone in bounds.
+        // 9. Resolve player-player overlap so models cannot occupy the same
+        // horizontal space. A final obstacle/arena pass keeps everyone in
+        // bounds and out of cover.
         self.resolve_player_collisions(&arena);
         for player in self.players.values_mut() {
             if player.state.lifecycle == LifecycleState::Active {
+                collision::resolve_player_obstacles(
+                    &mut player.state,
+                    &self.config.obstacles,
+                    arena.player_radius,
+                );
                 collision::resolve_arena_contacts(&mut player.state, &arena, &movement);
             }
         }

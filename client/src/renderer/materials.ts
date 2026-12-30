@@ -14,6 +14,7 @@ export type ReglTexture = ReturnType<Regl['texture']>;
 export interface ArenaMaterials {
   wood: ReglTexture;
   metal: ReglTexture;
+  copper: ReglTexture;
   destroy(): void;
 }
 
@@ -101,7 +102,30 @@ export function createMetalPixels(
   return pixels;
 }
 
-/** Creates the wood and sheet-metal regl textures. */
+/** Warm brushed copper with subtle patina and directional streaks. */
+export function createCopperPixels(
+  size: number = MATERIAL_TEXTURE_SIZE,
+): Uint8Array {
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const brushed = Math.sin(y * 1.35 + hash(x, 0) * 5.0) * 0.018;
+      const noise = (hash(x, y) - 0.5) * 0.05;
+      const patina = hash(x >> 3, y >> 3) > 0.94 ? 0.08 : 0;
+      const red = 0.72 + brushed + noise;
+      const green = 0.36 + brushed * 0.6 + noise * 0.6 + patina;
+      const blue = 0.16 + brushed * 0.35 + noise * 0.35 + patina * 0.7;
+      const index = (y * size + x) * 4;
+      pixels[index] = clampByte(red * 255);
+      pixels[index + 1] = clampByte(green * 255);
+      pixels[index + 2] = clampByte(blue * 255);
+      pixels[index + 3] = 255;
+    }
+  }
+  return pixels;
+}
+
+/** Creates the wood, sheet-metal and copper regl textures. */
 export function createArenaMaterials(regl: Regl): ArenaMaterials {
   const makeTexture = (data: Uint8Array): ReglTexture =>
     regl.texture({
@@ -115,12 +139,15 @@ export function createArenaMaterials(regl: Regl): ArenaMaterials {
     });
   const wood = makeTexture(createWoodPixels());
   const metal = makeTexture(createMetalPixels());
+  const copper = makeTexture(createCopperPixels());
   return {
     wood,
     metal,
+    copper,
     destroy(): void {
       wood.destroy();
       metal.destroy();
+      copper.destroy();
     },
   };
 }

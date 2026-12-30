@@ -24,6 +24,7 @@ import { createArenaMaterials } from './materials';
 import { HumanoidRenderer } from './humanoid';
 import { advanceProjectile } from './projectileMotion';
 import { createScoreboardRenderer } from './scoreboard';
+import { createObstacleRenderer } from './obstacles';
 
 const STATIC_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
@@ -278,6 +279,7 @@ export function createGameRenderer(
     });
     const humanoidRenderer = new HumanoidRenderer(regl);
     const scoreboardRenderer = createScoreboardRenderer(regl);
+    const obstacleRenderer = createObstacleRenderer(regl);
 
     /** Dev-only: toggle hitbox visualization via toggleHitboxes(). */
     let showHitboxes = false;
@@ -711,6 +713,8 @@ export function createGameRenderer(
         drawArena({ viewProjection, cameraPosition });
         drawEmissive(viewProjectionProps);
         drawCalls = 2;
+        obstacleRenderer.render(viewProjection, frame.camera.position);
+        drawCalls += obstacleRenderer.getDrawCalls();
         const animTimeSeconds = now() / 1000; // seconds for animation cycle
         humanoidRenderer.render(viewProjection, frame.players, animTimeSeconds);
         drawCalls += humanoidRenderer.getDrawCalls();
@@ -789,6 +793,7 @@ export function createGameRenderer(
         materials.destroy();
         humanoidRenderer.destroy();
         scoreboardRenderer.destroy();
+        obstacleRenderer.destroy();
         beamBuffer.destroy();
         regl.destroy();
       },

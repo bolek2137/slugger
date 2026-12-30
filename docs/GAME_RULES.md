@@ -18,6 +18,9 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Active players cannot overlap horizontally. The server separates overlapping
   players deterministically using the player radius; sleeping/dead players do
   not participate in player collision.
+- The live arena contains three 2.7 m tall rectangular copper-metal cover
+  blocks. They block movement, railgun beams and nailgun projectiles; players
+  cannot walk or shoot through them, but can jump/land on top.
 - Movement speed, acceleration, air control, friction, and jump velocity are
   all configurable tuning values.
 - Exact arena dimensions, player radius, acceleration/control strength, and

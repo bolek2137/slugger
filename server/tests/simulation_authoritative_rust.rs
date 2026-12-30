@@ -18,7 +18,7 @@ fn rust_simulation_owns_authoritative_movement() {
     assert!((config.timestep_seconds - 1.0 / 120.0).abs() < 1.0e-6);
 
     let player_id = PlayerId(7);
-    let mut simulation = Simulation::new(config);
+    let mut simulation = Simulation::new(config.clone());
     simulation.add_player(player_id).unwrap();
     let initial = simulation.player(player_id).unwrap().clone();
 

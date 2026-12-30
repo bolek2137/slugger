@@ -201,6 +201,56 @@ impl Default for ArenaConfig {
     }
 }
 
+/// Axis-aligned obstacle volume in world space.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Obstacle {
+    pub min: Vec3,
+    pub max: Vec3,
+}
+
+/// Cover height = 1.5 × the 1.8 m character height.
+pub const OBSTACLE_HEIGHT_M: f32 = 2.7;
+
+/// Three rectangular copper-metal cover blocks used by the live arena.
+pub const ARENA_OBSTACLES: [Obstacle; 3] = [
+    Obstacle {
+        min: Vec3 {
+            x: -11.0,
+            y: 0.0,
+            z: -2.0,
+        },
+        max: Vec3 {
+            x: -8.0,
+            y: OBSTACLE_HEIGHT_M,
+            z: 2.0,
+        },
+    },
+    Obstacle {
+        min: Vec3 {
+            x: 8.0,
+            y: 0.0,
+            z: -2.0,
+        },
+        max: Vec3 {
+            x: 11.0,
+            y: OBSTACLE_HEIGHT_M,
+            z: 2.0,
+        },
+    },
+    Obstacle {
+        min: Vec3 {
+            x: -2.0,
+            y: 0.0,
+            z: 9.0,
+        },
+        max: Vec3 {
+            x: 2.0,
+            y: OBSTACLE_HEIGHT_M,
+            z: 12.0,
+        },
+    },
+];
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MovementConfig {
     pub gravity: f32,
@@ -234,12 +284,15 @@ impl Default for MovementConfig {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SimulationConfig {
     pub timestep_seconds: f32,
     pub arena: ArenaConfig,
     pub movement: MovementConfig,
     pub hitbox: HitboxConfig,
+    /// Obstacles used by movement, hitscan and projectiles. Empty by default
+    /// for deterministic tests; production populates `ARENA_OBSTACLES`.
+    pub obstacles: Vec<Obstacle>,
 }
 
 impl Default for SimulationConfig {
@@ -249,6 +302,7 @@ impl Default for SimulationConfig {
             arena: ArenaConfig::default(),
             movement: MovementConfig::default(),
             hitbox: HitboxConfig::default(),
+            obstacles: Vec::new(),
         }
     }
 }
