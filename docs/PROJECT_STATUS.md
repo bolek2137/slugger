@@ -39,7 +39,7 @@
 | FIX-018 | ✅ Integrated | d1c998c | work/fix-018-feel-and-cover |
 | FIX-019 | ✅ Integrated | b08a9d7 | work/fix-019-gameplay-bugs |
 | FIX-020 | ✅ Integrated | d453849 | work/fix-020-gravity-projectile-path |
-| FIX-021 | 🚧 Validation passed | 106e5dd (base) | work/fix-021-nailgun-world-trajectory |
+| FIX-021 | ✅ Integrated | 97e2810 | work/fix-021-nailgun-world-trajectory |
 
 ## Release
 
@@ -372,7 +372,7 @@
 
 ### FIX-021 — Nailgun World-Space Trajectory
 
-- **Status:** 🚧 Implementation and targeted validation complete on the task branch; awaiting integration.
+- **Status:** ✅ Integrated into `main` at merge commit `26f75c2` (branch commit `97e2810`). Not deployed; production remains **0.37.2**.
 - **Task spec:** `docs/tasks/FIX-021.md`
 - **Worktree:** `/home/aiagent/slugger-bugs3` (branch `work/fix-021-nailgun-world-trajectory`, base `106e5dd`)
 - **Goal:** Launch nailgun projectiles on the fire-time world-space eye/aim ray without adding shooter velocity, so they do not track a moving player.
