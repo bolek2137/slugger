@@ -34,6 +34,7 @@
 | VISUAL-005 | ✅ Integrated | 1aa90f2 | work/visual-005-eye-contact |
 | FIX-015 | ✅ Integrated | 73755ff | work/fix-015-bot-lifecycle-scoreboard |
 | FIX-016 | ✅ Integrated | 0f7280b | work/fix-016-combat-movement |
+| FIX-017 | ✅ Implemented | (pending integration) | work/fix-017-arena-cover |
 | AUDIO-002 | ✅ Integrated | 2ca8f47 | work/audio-002-rewarding-sound |
 
 ## Release
@@ -324,3 +325,12 @@
 - **Goal:** Make synthesized combat audio more pleasant and impactful, with a distinct headshot reward cue.
 - **Key changes:** Filtered/layered envelopes and gentle compression; redesigned weapon, damage, death, respawn and pickup sounds; headshot combines a low impact with a C-major chime.
 - **Checks:** Client tests 114/114, typecheck/lint/format pass, `./scripts/check.sh` 11/11 PASS. Browser smoke test played every cue with no console errors.
+
+### FIX-017 — Copper Cover Blocks
+
+- **Status:** ✅ Implemented on `work/fix-017-arena-cover`; pending integration into `main`.
+- **Task spec:** `docs/tasks/FIX-017.md`
+- **Worktree:** `/home/aiagent/slugger-cover` (branch `work/fix-017-arena-cover`, base `7f8c93c`)
+- **Goal:** Add three copper-metal cover boxes that block movement and both weapons.
+- **Key changes:** Shared obstacle definitions; server-authoritative sphere/AABB player collision and swept projectile/ray blocking; production config populates obstacles; procedural copper-textured box renderer.
+- **Checks:** Client tests 118/118, server 156 unit + integration suites pass; `./scripts/check.sh` 11/11 PASS. Browser screenshot shows copper cover with no console errors; movement/hitscan/projectile blocking covered by tests.

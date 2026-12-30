@@ -1,7 +1,7 @@
 //! Public-API tests for wall, floor, ceiling and corner contacts.
 
 use slugger_server::game_contract::{
-    InputCommand, InputState, LifecycleState, PlayerId, SimulationConfig, Vec3,
+    InputCommand, InputState, LifecycleState, Obstacle, PlayerId, SimulationConfig, Vec3,
 };
 use slugger_server::sim::Simulation;
 
@@ -390,4 +390,55 @@ fn sleeping_players_do_not_collide() {
     let second = simulation.player(PlayerId(2)).unwrap().position;
     let distance = ((second.x - first.x).powi(2) + (second.z - first.z).powi(2)).sqrt();
     assert!(distance < EPSILON);
+}
+
+#[test]
+fn player_cannot_walk_through_cover() {
+    let mut config = contact_config();
+    config.obstacles = vec![Obstacle {
+        min: Vec3::new(-1.0, 0.0, -1.0),
+        max: Vec3::new(1.0, 2.7, 1.0),
+    }];
+    let mut simulation = Simulation::new(config);
+    simulation.add_player(PlayerId(1)).unwrap();
+    simulation.player_mut(PlayerId(1)).unwrap().position = Vec3::new(-2.0, 0.5, 0.0);
+    simulation
+        .set_input(command(1, InputState::try_new(1.0, 0.0).unwrap()))
+        .unwrap();
+
+    for _ in 0..120 {
+        simulation.step();
+    }
+
+    let player = simulation.player(PlayerId(1)).unwrap();
+    assert!(
+        player.position.x <= -1.5 + EPSILON,
+        "player clipped through cover: x={}",
+        player.position.x
+    );
+    assert_inside_arena(&simulation, PlayerId(1));
+}
+
+#[test]
+fn player_can_land_on_cover_without_falling_through() {
+    let mut config = contact_config();
+    config.movement.gravity = 18.0;
+    config.obstacles = vec![Obstacle {
+        min: Vec3::new(-1.0, 0.0, -1.0),
+        max: Vec3::new(1.0, 2.7, 1.0),
+    }];
+    let mut simulation = Simulation::new(config);
+    simulation.add_player(PlayerId(1)).unwrap();
+    simulation.player_mut(PlayerId(1)).unwrap().position = Vec3::new(0.0, 4.0, 0.0);
+    simulation.player_mut(PlayerId(1)).unwrap().velocity = Vec3::new(0.0, -1.0, 0.0);
+
+    for _ in 0..120 {
+        simulation.step();
+    }
+
+    let player = simulation.player(PlayerId(1)).unwrap();
+    assert!(player.grounded);
+    assert!((player.position.y - 3.2).abs() < EPSILON);
+    assert!(player.position.x.abs() <= 1.0);
+    assert!(player.position.z.abs() <= 1.0);
 }

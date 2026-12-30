@@ -16,8 +16,8 @@
 use std::collections::BTreeMap;
 
 use crate::game_contract::{
-    ArenaConfig, HitLocation, HitboxConfig, LifecycleState, PlayerId, Vec3, NAILGUN_DAMAGE,
-    NAILGUN_HEADSHOT_DAMAGE,
+    ArenaConfig, HitLocation, HitboxConfig, LifecycleState, Obstacle, PlayerId, Vec3,
+    NAILGUN_DAMAGE, NAILGUN_HEADSHOT_DAMAGE,
 };
 use crate::sim::constants;
 use crate::sim::hitbox::{compute_player_hitboxes, PlayerHitboxes};
@@ -80,6 +80,7 @@ pub struct ProjectileSystem {
     projectiles: Vec<Projectile>,
     next_id: u64,
     config: ProjectileConfig,
+    obstacles: Vec<Obstacle>,
 }
 
 impl ProjectileSystem {
@@ -89,7 +90,13 @@ impl ProjectileSystem {
             projectiles: Vec::new(),
             next_id: 0,
             config,
+            obstacles: Vec::new(),
         }
+    }
+
+    /// Sets solid obstacle volumes that block projectiles.
+    pub(crate) fn set_obstacles(&mut self, obstacles: Vec<Obstacle>) {
+        self.obstacles = obstacles;
     }
 
     /// Spawns a projectile at `origin` traveling along `direction` at the
@@ -250,6 +257,46 @@ impl ProjectileSystem {
                     prev_position.x + (effective_end.x - prev_position.x) * t_wall,
                     prev_position.y + (effective_end.y - prev_position.y) * t_wall,
                     prev_position.z + (effective_end.z - prev_position.z) * t_wall,
+                );
+                projectile.alive = false;
+                continue;
+            }
+
+            // Solid cover blocks the swept segment before it can reach a
+            // player on the far side. Expand the box by the projectile radius.
+            let travel = Vec3::new(
+                effective_end.x - prev_position.x,
+                effective_end.y - prev_position.y,
+                effective_end.z - prev_position.z,
+            );
+            let mut obstacle_t: Option<f32> = None;
+            for obstacle in &self.obstacles {
+                let expanded_min = Vec3::new(
+                    obstacle.min.x - radius,
+                    obstacle.min.y - radius,
+                    obstacle.min.z - radius,
+                );
+                let expanded_max = Vec3::new(
+                    obstacle.max.x + radius,
+                    obstacle.max.y + radius,
+                    obstacle.max.z + radius,
+                );
+                if let Some((enter, exit)) =
+                    ray_box_interval(prev_position, travel, expanded_min, expanded_max)
+                {
+                    if exit >= 0.0 && enter <= 1.0 {
+                        let t = enter.max(0.0);
+                        if obstacle_t.is_none_or(|best| t < best) {
+                            obstacle_t = Some(t);
+                        }
+                    }
+                }
+            }
+            if let Some(t) = obstacle_t {
+                projectile.position = Vec3::new(
+                    prev_position.x + travel.x * t,
+                    prev_position.y + travel.y * t,
+                    prev_position.z + travel.z * t,
                 );
                 projectile.alive = false;
                 continue;
@@ -965,5 +1012,38 @@ mod tests {
             segment_box_exit(start, dir, min, max).is_none(),
             "segment outside box parallel to wall should not exit within box"
         );
+    }
+
+    #[test]
+    fn obstacle_stops_projectile_before_player() {
+        let mut system = ProjectileSystem::new(default_config());
+        system.set_obstacles(vec![Obstacle {
+            min: Vec3::new(2.0, 0.0, -1.0),
+            max: Vec3::new(3.0, 2.7, 1.0),
+        }]);
+        let mut players = std::collections::BTreeMap::new();
+        players.insert(PlayerId(2), record_at(Vec3::new(5.0, 0.75, 0.0)));
+        system.spawn(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.0),
+            PlayerId(1),
+            0,
+        );
+
+        let mut hit_count = 0;
+        for tick in 1..=30 {
+            hit_count += system
+                .step(
+                    &players,
+                    &hitbox_config(),
+                    &default_arena(),
+                    tick,
+                    1.0 / 120.0,
+                )
+                .len();
+        }
+
+        assert_eq!(hit_count, 0, "player behind cover must not be hit");
+        assert!(system.is_empty(), "projectile must stop at cover");
     }
 }

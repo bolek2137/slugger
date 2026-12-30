@@ -7,11 +7,11 @@
 //! server; clients cannot claim a hit.
 
 use crate::game_contract::{
-    ArenaConfig, DamageEvent, FireCommand, PlayerId, ShotResult, Vec3, WeaponId, WeaponState,
-    RAILGUN_CHARGE_MS, RAILGUN_DAMAGE, RAILGUN_RECOVERY_MS,
+    ArenaConfig, DamageEvent, FireCommand, Obstacle, PlayerId, ShotResult, Vec3, WeaponId,
+    WeaponState, RAILGUN_CHARGE_MS, RAILGUN_DAMAGE, RAILGUN_RECOVERY_MS,
 };
 use crate::sim::hitbox::PlayerHitboxes;
-use crate::sim::hitscan::{trace_beam, PlayerHitboxTarget};
+use crate::sim::hitscan::{trace_beam_with_obstacles, PlayerHitboxTarget};
 
 /// Default knockback impulse magnitude applied to a hit target (m/s).
 const DEFAULT_KNOCKBACK_MAGNITUDE: f32 = 8.0;
@@ -194,6 +194,32 @@ impl Railgun {
         command: &FireCommand,
         server_tick: u64,
     ) -> Result<RailgunFireResult, RailgunError> {
+        self.fire_with_obstacles(
+            weapon_state,
+            shooter_position,
+            shooter_id,
+            other_players,
+            arena,
+            command,
+            server_tick,
+            &[],
+        )
+    }
+
+    /// Variant of [`Self::fire`] that also treats obstacle volumes as solid
+    /// beam blockers.
+    #[allow(clippy::too_many_arguments)]
+    pub fn fire_with_obstacles(
+        &mut self,
+        weapon_state: &mut WeaponState,
+        shooter_position: Vec3,
+        shooter_id: PlayerId,
+        other_players: &[(PlayerId, PlayerHitboxes, i32)],
+        arena: &ArenaConfig,
+        command: &FireCommand,
+        server_tick: u64,
+        obstacles: &[Obstacle],
+    ) -> Result<RailgunFireResult, RailgunError> {
         if weapon_state.selected != WeaponId::Railgun {
             return Err(RailgunError::WeaponNotRailgun);
         }
@@ -228,7 +254,14 @@ impl Railgun {
             })
             .collect();
 
-        let scan = trace_beam(shooter_position, aim_direction, &targets, arena, shooter_id);
+        let scan = trace_beam_with_obstacles(
+            shooter_position,
+            aim_direction,
+            &targets,
+            arena,
+            shooter_id,
+            obstacles,
+        );
 
         // Clear the charge and start post-shot recovery.
         self.clear_charge(weapon_state);

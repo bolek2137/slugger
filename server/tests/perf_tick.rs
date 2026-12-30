@@ -146,7 +146,7 @@ fn simulation_determinism_under_jump_load() {
     let config = SimulationConfig::default();
 
     // Run two identical simulations.
-    let mut sim_a = Simulation::new(config);
+    let mut sim_a = Simulation::new(config.clone());
     let mut sim_b = Simulation::new(config);
 
     for i in 0..4u64 {

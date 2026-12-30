@@ -104,6 +104,9 @@ cargo test --manifest-path server/Cargo.toml --test railgun_network_integration
 cargo test --manifest-path server/Cargo.toml --test simulation_collision --test nailgun_cadence
 # Immediate railgun fire (no charge delay):
 cargo test --manifest-path server/Cargo.toml --test railgun --test railgun_network_integration
+# Cover obstacles: movement, hitscan, and projectile blocking:
+cargo test --manifest-path server/Cargo.toml --test simulation_collision --test railgun --test projectile_sim
+npx --prefix client vitest run client/src/renderer/obstacles.test.ts client/src/renderer/materials.test.ts
 cargo build --manifest-path server/Cargo.toml
 cargo build --manifest-path server/Cargo.toml --release
 cargo run --manifest-path server/Cargo.toml -- --version

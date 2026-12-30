@@ -410,7 +410,7 @@ impl<S: SimulationApi> World<S> {
                             aim_direction,
                             view_tick,
                         };
-                        match self.railgun.fire(
+                        match self.railgun.fire_with_obstacles(
                             weapon_state,
                             shooter_position,
                             player_id,
@@ -418,6 +418,7 @@ impl<S: SimulationApi> World<S> {
                             &self.simulation.config().arena,
                             &command,
                             tick,
+                            &self.simulation.config().obstacles,
                         ) {
                             Ok(fire) => {
                                 let shot_msg = ServerMessage::ShotResult(ShotResultMessage {

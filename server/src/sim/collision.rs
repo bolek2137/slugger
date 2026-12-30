@@ -5,7 +5,74 @@
 //! ceiling contact stops upward motion. Walls reflect with the configured
 //! restitution (no perfect bounce).
 
-use crate::game_contract::{ArenaConfig, MovementConfig, PlayerState};
+use crate::game_contract::{ArenaConfig, MovementConfig, Obstacle, PlayerState, Vec3};
+
+/// Resolves a player sphere against solid obstacle boxes.
+///
+/// The player is treated as a sphere centred at `state.position`. Outside
+/// contact pushes along the closest-point normal; if the centre is already
+/// inside, the nearest face is used. Landing on top sets `grounded` and clears
+/// downward velocity.
+pub(crate) fn resolve_player_obstacles(
+    state: &mut PlayerState,
+    obstacles: &[Obstacle],
+    radius: f32,
+) {
+    for obstacle in obstacles {
+        let closest = Vec3::new(
+            state.position.x.clamp(obstacle.min.x, obstacle.max.x),
+            state.position.y.clamp(obstacle.min.y, obstacle.max.y),
+            state.position.z.clamp(obstacle.min.z, obstacle.max.z),
+        );
+        let delta = Vec3::new(
+            state.position.x - closest.x,
+            state.position.y - closest.y,
+            state.position.z - closest.z,
+        );
+        let distance_squared = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+        if distance_squared > radius * radius {
+            continue;
+        }
+
+        let normal = if distance_squared > 1.0e-8 {
+            let distance = distance_squared.sqrt();
+            let push = radius - distance;
+            let normal = Vec3::new(delta.x / distance, delta.y / distance, delta.z / distance);
+            state.position.x += normal.x * push;
+            state.position.y += normal.y * push;
+            state.position.z += normal.z * push;
+            normal
+        } else {
+            // Centre is inside the box: choose the nearest face.
+            let faces = [
+                (state.position.x - obstacle.min.x, Vec3::new(-1.0, 0.0, 0.0)),
+                (obstacle.max.x - state.position.x, Vec3::new(1.0, 0.0, 0.0)),
+                (state.position.y - obstacle.min.y, Vec3::new(0.0, -1.0, 0.0)),
+                (obstacle.max.y - state.position.y, Vec3::new(0.0, 1.0, 0.0)),
+                (state.position.z - obstacle.min.z, Vec3::new(0.0, 0.0, -1.0)),
+                (obstacle.max.z - state.position.z, Vec3::new(0.0, 0.0, 1.0)),
+            ];
+            let (distance, normal) = faces
+                .into_iter()
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .unwrap();
+            let push = distance.max(0.0) + radius;
+            state.position.x += normal.x * push;
+            state.position.y += normal.y * push;
+            state.position.z += normal.z * push;
+            normal
+        };
+
+        if normal.y > 0.5 {
+            state.grounded = true;
+            if state.velocity.y < 0.0 {
+                state.velocity.y = 0.0;
+            }
+        } else if normal.y < -0.5 && state.velocity.y > 0.0 {
+            state.velocity.y = 0.0;
+        }
+    }
+}
 
 /// Step order 5: resolve floor, ceiling and all four walls.
 ///

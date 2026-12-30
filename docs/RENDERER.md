@@ -35,8 +35,15 @@
 ## In-game scoreboard
 
 - `client/src/renderer/scoreboard.ts` rasterizes names/scores into an offscreen canvas and composites it as a WebGL quad in the top-right of the game frame.
-- The local player is highlighted; the texture is only redrawn when scoreboard content changes. The panel is 440 px wide (scaled down only on narrow viewports) with large text.
+- The local player is highlighted; the texture is only redrawn when scoreboard content changes. The panel is 300 px wide (scaled down only on narrow viewports) with large title/subtitle/row fonts.
 - There is no HTML scoreboard element. The scoreboard is part of the rendered game frame, not a DOM overlay.
+
+## Cover obstacles
+
+- `client/src/renderer/obstacles.ts` renders three copper-metal boxes using a procedural brushed-copper texture and lit textured geometry.
+- Obstacle definitions match the server's authoritative `ARENA_OBSTACLES`: three 2.7 m tall axis-aligned boxes.
+- The boxes block movement, railgun beams and nailgun projectiles; they are not cosmetic.
+- `client/src/renderer/materials.ts` generates the copper texture deterministically.
 
 ## Arena materials and lighting
 

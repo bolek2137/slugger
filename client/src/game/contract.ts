@@ -25,6 +25,30 @@ export const DEFAULT_ARENA: Readonly<ArenaConfig> = {
   playerRadius: 0.75,
 };
 
+/** Axis-aligned cover volume; matches server `ARENA_OBSTACLES`. */
+export interface ObstacleBox {
+  min: Vec3;
+  max: Vec3;
+}
+
+/** Cover height = 1.5 × the 1.8 m character height. */
+export const OBSTACLE_HEIGHT_M = 2.7;
+
+export const ARENA_OBSTACLES: readonly ObstacleBox[] = [
+  {
+    min: { x: -11, y: 0, z: -2 },
+    max: { x: -8, y: OBSTACLE_HEIGHT_M, z: 2 },
+  },
+  {
+    min: { x: 8, y: 0, z: -2 },
+    max: { x: 11, y: OBSTACLE_HEIGHT_M, z: 2 },
+  },
+  {
+    min: { x: -2, y: 0, z: 9 },
+    max: { x: 2, y: OBSTACLE_HEIGHT_M, z: 12 },
+  },
+];
+
 export type LifecycleState = 'active' | 'dead' | 'sleeping';
 
 export interface PlayerSnapshot {
