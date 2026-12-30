@@ -77,6 +77,8 @@ Replace continuous bouncing physics with walking and jumping physics:
 
 *FIX-020 (2026-12-30): gravity is reduced 20% from 55 to 44 m/s²; jump velocity is retuned to 16.780942 m/s to preserve the 3.2 m apex. Nailgun projectiles inherit the shooter's horizontal velocity so strafing does not pull shots off the crosshair. Cosmetic nailgun projectiles now stop at cover using the server's padded box-segment semantics.*
 
+*FIX-021 (2026-12-30): the FIX-020 projectile-velocity inheritance is superseded. Nailgun projectiles now use world-space velocity along the fire-time eye/aim ray; shooter velocity is not added, so a projectile fired while strafing does not follow the moving player model. The 44 m/s² gravity, 3.2 m apex, and cosmetic cover collision remain unchanged.*
+
 ## Consequences
 
 - SIMULATION-001 movement tests must be rewritten for the walk/jump model;

@@ -84,7 +84,7 @@ This document is the gameplay contract. Implementations and tests must follow it
 - Nailgun hits do not change target trajectory.
 - Projectile speed: 30 m/s, lifetime: 2 s, max range: 60 m, collision radius: 0.15 m.
 - Projectiles spawn on the same authoritative eye/aim line as the railgun, with no muzzle offset; all weapons share the same path.
-- Projectiles inherit the shooter's horizontal velocity, so firing while strafing does not make the shot drift off the crosshair. Vertical velocity is not inherited.
+- Projectiles use world-space velocity along the fire-time eye/aim ray. Shooter velocity is not added, so a strafing player's projectile does not track the player model.
 - Client cosmetic projectiles stop at cover using the same padded box semantics as the server; they never pass through visible cover.
 - Firing faster than the cadence is rejected without disconnecting the client.
 

@@ -46,18 +46,12 @@ describe('cosmetic projectile motion', () => {
     expect(shot.position).toEqual(before);
   });
 
-  it('inherits only the shooter horizontal velocity', () => {
-    expect(projectileVelocity([0, 0, -1], 30, [7.2, -4, 3])).toEqual([
-      7.2, 0, -27,
-    ]);
+  it('builds world-space velocity from the fire-time aim ray', () => {
+    expect(projectileVelocity([0, 0, -1], 30)).toEqual([0, 0, -30]);
   });
 
-  it('keeps the aim-only velocity for a stationary shooter', () => {
-    expect(projectileVelocity([0, 0, -1], 30, [0, 0, 0])).toEqual([0, 0, -30]);
-  });
-
-  it('inherits both horizontal axes during a diagonal strafe', () => {
-    expect(projectileVelocity([0, 0, -1], 30, [3, 9, 4])).toEqual([3, 0, -26]);
+  it('preserves diagonal aim without adding lateral shooter motion', () => {
+    expect(projectileVelocity([0.6, 0, -0.8], 30)).toEqual([18, 0, -24]);
   });
 
   it('stops at cover using the server-matching padded box', () => {

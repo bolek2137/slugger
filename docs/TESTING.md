@@ -279,7 +279,7 @@ Unit coverage lives in `client/src/framePacing.test.ts`, `client/src/renderer/pr
 - Verify a quick Mouse 2 press/release between frames still jumps, including while walking.
 - Inspect screenshots of all three cover blocks from more than one angle: they must be 2.7 m tall, dark green, visibly outlined, and free of console errors. Jump onto each box and confirm the server-authoritative landing position on top.
 - Fire both weapons along the same eye/aim line at cover edges; neither weapon may use a different muzzle-offset path or clip through/over cover. Railgun feedback must appear immediately for the local shooter while hits remain server-confirmed.
-- Strafe while firing the nailgun: the cosmetic and authoritative projectiles must inherit horizontal shooter velocity and stay on the crosshair path. Cosmetic projectiles must stop at cover rather than pass through it.
+- Strafe while firing the nailgun: authoritative and cosmetic projectile velocity must remain world-space along the fire-time eye/aim ray. A moving shooter must not impart lateral velocity that makes the projectile follow the player model. Cosmetic projectiles must stop at cover rather than pass through it.
 
 ### Audio verification (AUDIO-002)
 
