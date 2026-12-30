@@ -16,6 +16,7 @@
 //! - [`lifecycle`]: death state and automatic respawn at a valid spawn point.
 //! - [`pickup`]: server-authoritative health pickup spawning, collection and +1 HP healing.
 //! - [`weapon`]: per-player weapon state and selection.
+//! - [`weapon_path`]: shared eye-origin/aim ray used by every weapon.
 //! - [`hitscan`]: ray-vs-sphere hitscan collision with arena wall occlusion.
 //! - [`railgun`]: railgun charge timing, fire validation and knockback.
 //! - [`nailgun`]: per-player firing cadence (4 shots/second) and aim validation.
@@ -37,6 +38,7 @@ pub mod hitbox;
 pub mod hitscan;
 pub mod railgun;
 pub mod weapon;
+pub mod weapon_path;
 
 pub mod collision;
 pub mod constants;
@@ -54,6 +56,7 @@ pub use crate::game_contract::{FixedStepAccumulator, SimulationApi, StepAdvance}
 pub use crate::sim::nailgun::{fire_interval_ticks, validate_aim, Nailgun, NailgunError};
 use crate::sim::pickup::HealthPickup;
 use crate::sim::projectile::{ProjectileConfig, ProjectileSystem};
+use crate::sim::weapon_path::weapon_ray;
 
 /// Authoritative fixed-timestep simulation for any number of sphere players.
 ///
@@ -458,21 +461,17 @@ impl Simulation {
         if player.state.lifecycle != LifecycleState::Active {
             return Err(SimulationError::PlayerNotActive(player_id));
         }
-        let origin = Vec3 {
-            x: player.state.position.x,
-            y: player.state.position.y + crate::sim::constants::PLAYER_EYE_HEIGHT_M,
-            z: player.state.position.z,
-        };
-        let aim = validate_aim(aim_direction)?;
+        let ray = weapon_ray(player.state.position, aim_direction)
+            .ok_or(crate::sim::nailgun::NailgunError::InvalidAim)?;
         Ok(ShotResult {
             sequence,
             shooter_id: player_id,
             weapon_id: crate::game_contract::WeaponId::Railgun,
-            origin,
+            origin: ray.origin,
             end: Vec3 {
-                x: origin.x + aim.x * 100.0,
-                y: origin.y + aim.y * 100.0,
-                z: origin.z + aim.z * 100.0,
+                x: ray.origin.x + ray.direction.x * 100.0,
+                y: ray.origin.y + ray.direction.y * 100.0,
+                z: ray.origin.z + ray.direction.z * 100.0,
             },
             hit: false,
             target_id: None,
@@ -505,22 +504,11 @@ impl Simulation {
             .ok_or(SimulationError::PlayerNotFound(player_id))?;
         nailgun.can_fire(current_tick)?;
 
-        let aim = validate_aim(aim_direction)?;
+        let ray = weapon_ray(player.state.position, aim_direction)
+            .ok_or(crate::sim::nailgun::NailgunError::InvalidAim)?;
         nailgun.record_fire(current_tick);
-        let player = self
-            .players
-            .get(&player_id)
-            .ok_or(SimulationError::PlayerNotFound(player_id))?;
-        let eye_origin = Vec3 {
-            x: player.state.position.x,
-            y: player.state.position.y + crate::sim::constants::PLAYER_EYE_HEIGHT_M,
-            z: player.state.position.z,
-        };
-        let origin = Vec3 {
-            x: eye_origin.x + aim.x * crate::sim::constants::NAILGUN_MUZZLE_OFFSET_M,
-            y: eye_origin.y + aim.y * crate::sim::constants::NAILGUN_MUZZLE_OFFSET_M,
-            z: eye_origin.z + aim.z * crate::sim::constants::NAILGUN_MUZZLE_OFFSET_M,
-        };
+        let origin = ray.origin;
+        let aim = ray.direction;
         let projectile_id = self.projectiles.spawn(origin, aim, player_id, current_tick);
         let velocity = self
             .projectiles

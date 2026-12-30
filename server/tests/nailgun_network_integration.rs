@@ -6,7 +6,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use slugger_server::game_contract::PROTOCOL_VERSION;
 use slugger_server::network::{self, ServerConfig};
-use slugger_server::sim::constants::{NAILGUN_MUZZLE_OFFSET_M, PLAYER_EYE_HEIGHT_M};
+use slugger_server::sim::constants::PLAYER_EYE_HEIGHT_M;
 use slugger_server::sim::Simulation;
 use tokio::net::TcpListener;
 use tokio::time::timeout;
@@ -183,13 +183,8 @@ async fn nailgun_spawn_and_damage_reach_other_client() {
     assert_eq!(spawn["ownerId"].as_u64(), Some(first_id));
     assert_eq!(spawn["weaponId"], "nailgun");
     assert!(
-        (spawn["position"]["y"].as_f64().unwrap()
-            - f64::from(
-                shooter_y
-                    + PLAYER_EYE_HEIGHT_M
-                    + aim["y"].as_f64().unwrap() as f32 * NAILGUN_MUZZLE_OFFSET_M,
-            ))
-        .abs()
+        (spawn["position"]["y"].as_f64().unwrap() - f64::from(shooter_y + PLAYER_EYE_HEIGHT_M))
+            .abs()
             < 0.001
     );
 

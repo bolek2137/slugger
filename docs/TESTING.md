@@ -245,7 +245,7 @@ Verifies the canonical control scheme (Mouse 1 = fire, Mouse 2 = jump, Space = w
 
 1. Open two browser windows to the client URL.
 2. Confirm both players connect and appear in the arena.
-3. **Mouse 1 fire:** Left-click on the canvas while active → a fire command is sent; the server responds with `shotResult` (railgun charge preserved, nailgun cadence preserved).
+3. **Mouse 1 fire:** Left-click on the canvas while active → a fire command is sent; the server responds with `shotResult` (railgun fires immediately when recovery allows, nailgun cadence preserved).
    - **Railgun trace/recovery (FIX-009/FIX-010/FIX-016):** Fire once; both clients must show the same blue trace from the shooter's eye/crosshair line to the authoritative impact/wall endpoint, fading over 1 second. The shot fires immediately on click (no charge). Repeated clicks before 3 seconds must produce no shot/beam and no discharge sound. At or after the 3-second recovery boundary, the next click fires immediately.
 4. **Mouse 2 jump:** Right-click on the canvas while active and grounded → player jumps (vertical velocity becomes positive). Holding right-click does not repeat jumps.
 5. **Space while alive:** Press Space while active → nothing happens (no jump, no fire).
@@ -264,19 +264,21 @@ After building the client and server and connecting two local clients:
 
 1. Read `window.__SLUGGER_GAME__.fps` several times over at least 3 seconds. Values must track the actual animation-frame cadence (allowing for software-rendering limits) and update about twice per second, not jitter every frame.
 2. Move one player at full speed while sampling that player's `window.__SLUGGER_GAME__.players` position from both clients each animation frame.
-3. In the steady-speed portion, verify there are no repeated-position holds followed by catch-up jumps; per-frame speed should remain close to the server's authoritative 6 m/s cap.
+3. In the steady-speed portion, verify there are no repeated-position holds followed by catch-up jumps; per-frame speed should remain close to the server's authoritative 7.2 m/s cap.
 4. Fire the nailgun and confirm the cosmetic projectile crosses the arena at the same apparent speed at different display refresh rates. Hits and damage remain server-confirmed.
 5. Confirm no console errors. Record browser, GPU/software renderer, resolution and observed frame rate.
 
 Unit coverage lives in `client/src/framePacing.test.ts`, `client/src/renderer/projectileMotion.test.ts` and `client/src/network/snapshotInterpolator.test.ts`. The interpolation tests inject irregular arrival timestamps and verify stable tick-timeline sampling and bounded extrapolation.
 
-### Movement feel and cover verification (FIX-018)
+### Movement feel, weapon path and cover verification (FIX-019)
 
 - Unit tests: `cd client && npx vitest run src/renderer/camera.test.ts src/game/contract.test.ts src/renderer/humanoid.test.ts src/renderer/materials.test.ts src/renderer/obstacles.test.ts`.
 - Server tests: `cargo test --manifest-path server/Cargo.toml --test movement_jump --test movement_landing --test balance_constants --test simulation_collision`.
 - Browser: start the local Rust server and Vite preview, connect two Chromium clients with Playwright, acquire pointer lock, and sample `window.__SLUGGER_GAME__` while looking, strafing, jumping and walking.
-- Verify a 100-count horizontal mouse event produces about `0.15 rad` of yaw, D/A move along the camera-right axis at about 6 m/s, and a right-click jump reaches the tuned 2.8 m apex (about 2.72 m when sampled from interpolated 30 Hz snapshots) with a roughly 0.6 s arc.
-- Inspect screenshots of all three cover blocks from more than one angle: they must be 3.9 m tall, dark green, visibly outlined, and free of console errors.
+- Verify a 100-count horizontal mouse event produces about `0.15 rad` of yaw, D/A move along the camera-right axis at about 7.2 m/s, and a right-click jump reaches the tuned 3.2 m apex (about 3.12 m when sampled from interpolated 30 Hz snapshots) with a roughly 0.7 s arc.
+- Verify a quick Mouse 2 press/release between frames still jumps, including while walking.
+- Inspect screenshots of all three cover blocks from more than one angle: they must be 2.7 m tall, dark green, visibly outlined, and free of console errors. Jump onto each box and confirm the server-authoritative landing position on top.
+- Fire both weapons along the same eye/aim line at cover edges; neither weapon may use a different muzzle-offset path or clip through/over cover. Railgun feedback must appear immediately for the local shooter while hits remain server-confirmed.
 
 ### Audio verification (AUDIO-002)
 
@@ -346,11 +348,11 @@ python3 scripts/playtest.py --scenario combat --duration 120
 
 | Metric | Source | Expected |
 |--------|--------|----------|
-| Average walking speed | Snapshot position deltas | ≈ 6.0 m/s (max walk speed) |
-| Acceleration time | Time to reach ~5 m/s | ≈ 0.15 s to 6 m/s with 40 m/s² steering |
-| Stopping time | Time to near-stop after release | ≈ 0.15 s from 6 m/s with 40 m/s² ground friction |
-| Jump apex | Max Y position during jump | ≈ 3.55 m (2.8 m above floor + 0.75 m radius) |
-| Jump duration | Airborne-to-landing time | ≈ 0.64 s (about 0.32 s up + 0.32 s down) |
+| Average walking speed | Snapshot position deltas | ≈ 7.2 m/s (max walk speed) |
+| Acceleration time | Time to reach ~5 m/s | ≈ 0.15 s to 7.2 m/s with 48 m/s² steering |
+| Stopping time | Time to near-stop after release | ≈ 0.15 s from 7.2 m/s with 48 m/s² ground friction |
+| Jump apex | Max Y position during jump | ≈ 3.95 m (3.2 m above floor + 0.75 m radius) |
+| Jump duration | Airborne-to-landing time | ≈ 0.68 s (about 0.34 s up + 0.34 s down) |
 | Grounded/airborne ratio | Snapshot `grounded` flag | Varies by scenario |
 | Railgun hit rate | `shotResult` events with hit=true | Scenario-dependent |
 | Railgun headshot % | `damageEvent` with hitLocation=head, damage=100 | Scenario-dependent |

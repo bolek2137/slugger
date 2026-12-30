@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ShotResult } from '../game/contract';
 import {
   applyConfirmedShotFeedback,
+  applyPredictedRailgunFeedback,
   RAILGUN_TRACE_DURATION_MS,
 } from './feedback';
 
@@ -64,6 +65,38 @@ describe('applyConfirmedShotFeedback', () => {
     ).toBe(true);
 
     expect(renderer.spawnBeam).toHaveBeenCalledTimes(1);
+    expect(audio.playRailgunFire).toHaveBeenCalledTimes(1);
+  });
+
+  it('can reconcile a predicted beam without replaying local sound', () => {
+    const renderer = { spawnBeam: vi.fn() };
+    const audio = { playRailgunFire: vi.fn() };
+
+    expect(applyConfirmedShotFeedback(shot(), renderer, audio, false)).toBe(
+      true,
+    );
+
+    expect(renderer.spawnBeam).toHaveBeenCalledTimes(1);
+    expect(audio.playRailgunFire).not.toHaveBeenCalled();
+  });
+
+  it('plays immediate predicted local feedback and returns its beam id', () => {
+    const renderer = { spawnBeam: vi.fn(() => 7) };
+    const audio = { playRailgunFire: vi.fn() };
+
+    const id = applyPredictedRailgunFeedback(
+      renderer,
+      audio,
+      [1, 2, 3],
+      [0, 0, -1],
+    );
+
+    expect(id).toBe(7);
+    expect(renderer.spawnBeam).toHaveBeenCalledWith(
+      [1, 2, 3],
+      [1, 2, -97],
+      RAILGUN_TRACE_DURATION_MS,
+    );
     expect(audio.playRailgunFire).toHaveBeenCalledTimes(1);
   });
 });

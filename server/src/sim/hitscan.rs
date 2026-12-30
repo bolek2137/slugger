@@ -85,44 +85,8 @@ fn ray_sphere_intersection(
     }
 }
 
-/// Returns `[t_enter, t_exit]` for the ray's passage through the axis-aligned
-/// box `[min, max]`, or `None` if the ray never enters the box.
-///
-/// Uses the slab method. A ray parallel to a slab is only accepted if the
-/// origin already lies within that slab.
-pub fn ray_box_interval(origin: Vec3, direction: Vec3, min: Vec3, max: Vec3) -> Option<(f32, f32)> {
-    let mut t_enter = f32::NEG_INFINITY;
-    let mut t_exit = f32::INFINITY;
-
-    let axes = [
-        (origin.x, direction.x, min.x, max.x),
-        (origin.y, direction.y, min.y, max.y),
-        (origin.z, direction.z, min.z, max.z),
-    ];
-
-    for (o, d, lo, hi) in axes {
-        if d.abs() < f32::EPSILON {
-            // Parallel to this slab: must already be inside it.
-            if o < lo || o > hi {
-                return None;
-            }
-        } else {
-            let inv_d = 1.0 / d;
-            let mut t1 = (lo - o) * inv_d;
-            let mut t2 = (hi - o) * inv_d;
-            if t1 > t2 {
-                core::mem::swap(&mut t1, &mut t2);
-            }
-            t_enter = t_enter.max(t1);
-            t_exit = t_exit.min(t2);
-            if t_enter > t_exit {
-                return None;
-            }
-        }
-    }
-
-    Some((t_enter, t_exit))
-}
+use crate::sim::weapon_path::first_obstacle_hit;
+pub use crate::sim::weapon_path::ray_box_interval;
 
 /// Traces a hitscan beam from `origin` along `direction` through the given
 /// player targets, respecting arena wall occlusion.
@@ -176,18 +140,10 @@ pub fn trace_beam_with_obstacles(
         .max(0.0);
 
     // Obstacles can block the beam before it reaches the arena wall.
-    let mut blocked_t = t_exit;
-    for obstacle in obstacles {
-        if let Some((enter, exit)) = ray_box_interval(origin, direction, obstacle.min, obstacle.max)
-        {
-            if exit >= 0.0 {
-                let t = enter.max(0.0);
-                if t < blocked_t {
-                    blocked_t = t;
-                }
-            }
-        }
-    }
+    let blocked_t = first_obstacle_hit(origin, direction, obstacles, 0.0)
+        .filter(|t| *t < t_exit)
+        .unwrap_or(t_exit)
+        .max(0.0);
 
     let mut best: Option<(f32, PlayerId, HitLocation, Vec3)> = None;
 

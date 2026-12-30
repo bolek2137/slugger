@@ -38,6 +38,8 @@
 - Jump input is a discrete boolean in `InputCommand` (Mouse 2 press). A jump
   is performed when the player is `grounded && jump_ready`; `jump_ready` is
   cleared on jump and re-armed when the client sends `jump=false` (release).
+  The client latches a press until the next animation frame, so quick clicks
+  between frames are not lost while walking or standing.
 - Players who die transition to `Sleeping` and auto-respawn after
   `SLEEPING_MAX_MS` (5 seconds). Space can request an early wake/respawn while
   sleeping or dead.

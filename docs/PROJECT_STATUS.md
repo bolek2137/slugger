@@ -37,6 +37,7 @@
 | FIX-017 | ✅ Integrated | 5e73a16 | work/fix-017-arena-cover |
 | AUDIO-002 | ✅ Integrated | 2ca8f47 | work/audio-002-rewarding-sound |
 | FIX-018 | ✅ Integrated | d1c998c | work/fix-018-feel-and-cover |
+| FIX-019 | 🚧 In progress | 73b9e65 (base) | work/fix-019-gameplay-bugs |
 
 ## Release
 
@@ -346,3 +347,12 @@
 - **Goal:** Slow mouse look, improve walk cadence and confirm strafing, tune the jump to a 2.8 m apex with faster gravity, and make cover taller dark-green outlined metal.
 - **Key changes:** `LOOK_SENSITIVITY` 0.0022 → 0.0015; walk phase rate 12 rad/s and blend response 16; camera-relative strafe tests; jump apex 2.8 m with gravity 55 m/s² and jump velocity 17.549929 m/s; cover height 3.9 m with a refined dark-green metal texture and dark edge outlines; playtest jump expectations updated to the new tuning.
 - **Checks:** `./scripts/check.sh` 11/11 PASS; client 124/124 tests, server 160 unit tests plus all integration suites; `python3 scripts/playtest_test.py` 20/20 PASS. Chromium Playwright verification passed mouse-look (0.15 rad per 100 counts), D/A strafe (±6 m/s camera-right), 2.8 m jump tuning (2.72 m sampled from interpolated 30 Hz snapshots), walk/idle animation, and dark-green outlined cover at all three locations with no console errors. Firefox WebGL2 remains unavailable in the headless environment; Chromium and error-UI smoke checks pass.
+
+### FIX-019 — Jump, Movement, Weapon Path and Fire Input Fixes
+
+- **Status:** 🚧 In progress.
+- **Task spec:** `docs/tasks/FIX-019.md`
+- **Worktree:** `/home/aiagent/slugger-bugs` (branch `work/fix-019-gameplay-bugs`, base `73b9e65`)
+- **Goal:** Make cover mountable, increase movement speed 20%, unify weapon paths, preserve quick jump presses, and remove perceived railgun fire delay.
+- **Key changes:** Jump apex 3.2 m; cover 2.7 m; walk speed 7.2 m/s with 48 m/s² steering/friction; shared eye-origin/aim weapon ray with no muzzle offset; queued jump presses; immediate local railgun feedback reconciled to authoritative results.
+- **Checks:** Pending final validation.

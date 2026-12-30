@@ -223,12 +223,12 @@ mod tests {
     }
 
     #[test]
-    fn jump_velocity_matches_2_8m_apex() {
+    fn jump_velocity_matches_3_2m_apex() {
         let movement = default_movement();
-        let h_jump = 2.8;
+        let h_jump = 3.2;
         let expected_v = (2.0 * movement.gravity * h_jump).sqrt();
         assert!((movement.jump_velocity - expected_v).abs() < 1.0e-4);
         let ticks_to_apex = (movement.jump_velocity / movement.gravity * 120.0) as u32;
-        assert_eq!(ticks_to_apex, 38);
+        assert_eq!(ticks_to_apex, 40);
     }
 }

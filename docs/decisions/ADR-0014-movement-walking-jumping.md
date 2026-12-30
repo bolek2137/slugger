@@ -73,6 +73,8 @@ Replace continuous bouncing physics with walking and jumping physics:
 
 *FIX-018 (2026-12-30): jump tuning was revised for responsive FPS movement. The 36 m apex, gravity of 18 m/s² and 36 m/s jump velocity above are historical; current values are a 2.8 m apex, gravity 55 m/s² and jump velocity 17.549929 m/s (about 0.319 s to apex and 0.64 s total airtime). The 45 m arena height and all other decisions in this ADR remain unchanged.*
 
+*FIX-019 (2026-12-30): movement and cover were retuned after playtesting. The current jump apex is 3.2 m with gravity 55 m/s² and jump velocity 18.761663 m/s. Cover is 2.7 m tall so a 2.8 m jump clears it; the extra jump margin makes mounting reliable. Maximum walk speed is 7.2 m/s with 48 m/s² steering and ground friction (20% faster than 6 m/s / 40 m/s²). All weapons share the eye-origin/aim ray with no muzzle offset.*
+
 ## Consequences
 
 - SIMULATION-001 movement tests must be rewritten for the walk/jump model;

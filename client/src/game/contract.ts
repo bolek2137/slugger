@@ -31,8 +31,8 @@ export interface ObstacleBox {
   max: Vec3;
 }
 
-/** Cover height = 1.5 × the rendered player height (about 2.6 m). */
-export const OBSTACLE_HEIGHT_M = 3.9;
+/** Cover height = 1.5 × the 1.8 m gameplay character height. */
+export const OBSTACLE_HEIGHT_M = 2.7;
 
 export const ARENA_OBSTACLES: readonly ObstacleBox[] = [
   {
@@ -456,8 +456,8 @@ export const RAILGUN_CHARGE_MS = 2000;
 /** Railgun post-shot recovery duration in milliseconds (authoritative). */
 export const RAILGUN_RECOVERY_MS = 3000;
 
-/** Nailgun muzzle offset forward from the eye along the aim direction. */
-export const NAILGUN_MUZZLE_OFFSET_M = 0.5;
+/** Legacy nailgun muzzle offset; all weapons now share the eye-origin path. */
+export const NAILGUN_MUZZLE_OFFSET_M = 0.0;
 
 /** Railgun damage per hit. */
 export const RAILGUN_DAMAGE = 100;

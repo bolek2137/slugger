@@ -420,6 +420,73 @@ fn player_cannot_walk_through_cover() {
 }
 
 #[test]
+fn player_can_jump_onto_cover_at_tuned_height() {
+    let mut config = SimulationConfig::default();
+    config.movement.spawn_horizontal_speed = 0.0;
+    config.movement.spawn_vertical_speed = 0.0;
+    config.obstacles = vec![Obstacle {
+        min: Vec3::new(2.0, 0.0, -1.0),
+        max: Vec3::new(5.0, 2.7, 1.0),
+    }];
+    let mut simulation = Simulation::new(config);
+    simulation.add_player(PlayerId(1)).unwrap();
+    simulation.player_mut(PlayerId(1)).unwrap().position = Vec3::new(1.0, 0.75, 0.0);
+    simulation.player_mut(PlayerId(1)).unwrap().grounded = true;
+
+    // Jump straight up until the sphere centre clears the box top plus radius.
+    simulation
+        .set_input(InputCommand {
+            player_id: PlayerId(1),
+            sequence: 1,
+            state: InputState::NEUTRAL,
+            jump: true,
+        })
+        .unwrap();
+    simulation.step();
+    simulation
+        .set_input(InputCommand {
+            player_id: PlayerId(1),
+            sequence: 2,
+            state: InputState::NEUTRAL,
+            jump: false,
+        })
+        .unwrap();
+    for _ in 0..60 {
+        simulation.step();
+        if simulation.player(PlayerId(1)).unwrap().position.y > 3.45 {
+            break;
+        }
+    }
+    assert!(simulation.player(PlayerId(1)).unwrap().position.y > 3.45);
+
+    // Move over the box, then stop input and land on its top.
+    simulation
+        .set_input(command(3, InputState::try_new(1.0, 0.0).unwrap()))
+        .unwrap();
+    for _ in 0..120 {
+        simulation.step();
+        if simulation.player(PlayerId(1)).unwrap().position.x > 2.5 {
+            break;
+        }
+    }
+    simulation
+        .set_input(command(4, InputState::NEUTRAL))
+        .unwrap();
+    for _ in 0..120 {
+        simulation.step();
+        if simulation.player(PlayerId(1)).unwrap().grounded {
+            break;
+        }
+    }
+
+    let player = simulation.player(PlayerId(1)).unwrap();
+    assert!(player.grounded, "player should land on the box: {player:?}");
+    assert_close(player.position.y, 3.45);
+    assert!(player.position.x >= 2.0 && player.position.x <= 5.0);
+    assert!(player.position.z >= -1.0 && player.position.z <= 1.0);
+}
+
+#[test]
 fn player_can_land_on_cover_without_falling_through() {
     let mut config = contact_config();
     config.movement.gravity = 18.0;

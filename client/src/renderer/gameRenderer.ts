@@ -195,6 +195,7 @@ const BEAM_VERTEX_COUNT = BEAM_SIDES * 6;
 
 /** Transient railgun beam drawn from shooter to confirmed hit point. */
 interface ActiveBeam {
+  id: number;
   start: [number, number, number];
   end: [number, number, number];
   startTime: number;
@@ -443,6 +444,7 @@ export function createGameRenderer(
     });
 
     const activeBeams: ActiveBeam[] = [];
+    let nextBeamId = 1;
     const activeProjectiles: ActiveProjectile[] = [];
     const activeHitEffects: ActiveHitEffect[] = [];
 
@@ -734,19 +736,41 @@ export function createGameRenderer(
         diagnostics.activeBeams = activeBeams.length;
         diagnostics.frameCpuMs = performance.now() - startedAt;
       },
-      /** Spawn a railgun beam trace (cosmetic only). */
+      /** Spawn a railgun beam trace (cosmetic only). Returns its handle. */
       spawnBeam(
         start: [number, number, number],
         end: [number, number, number],
         durationMs: number,
-      ): void {
+      ): number {
         const startTime = now();
+        const id = nextBeamId;
+        nextBeamId += 1;
         activeBeams.push({
+          id,
           start,
           end,
           startTime,
           endTime: startTime + durationMs,
         });
+        return id;
+      },
+      /** Update a previously spawned beam (used to reconcile prediction). */
+      updateBeam(
+        id: number,
+        start: [number, number, number],
+        end: [number, number, number],
+        durationMs: number,
+      ): boolean {
+        const beam = activeBeams.find((candidate) => candidate.id === id);
+        if (!beam) {
+          return false;
+        }
+        const startTime = now();
+        beam.start = start;
+        beam.end = end;
+        beam.startTime = startTime;
+        beam.endTime = startTime + durationMs;
+        return true;
       },
       /** Spawn a client-predicted nailgun projectile (cosmetic only). */
       spawnProjectile(

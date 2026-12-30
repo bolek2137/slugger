@@ -24,8 +24,8 @@ fn spawn_health_remains_100_hp() {
 }
 
 #[test]
-fn jump_apex_is_capped_at_2_8m() {
-    assert!((JUMP_APEX_M - 2.8).abs() < f32::EPSILON);
+fn jump_apex_is_3_2m() {
+    assert!((JUMP_APEX_M - 3.2).abs() < f32::EPSILON);
     assert!((JUMP_APEX_M / CHARACTER_HEIGHT_M - JUMP_HEIGHT_MULTIPLIER).abs() < 1.0e-5);
 }
 

@@ -48,11 +48,11 @@ describe('camera controller', () => {
 
     const controller = createCameraController(canvas);
 
-    // Player at the 2.8 m jump apex. Camera is at eye level.
-    const state = controller.update({ x: 0, y: 2.8, z: 0 }, 1 / 60);
+    // Player at the 3.2 m jump apex. Camera is at eye level.
+    const state = controller.update({ x: 0, y: 3.2, z: 0 }, 1 / 60);
     const { position } = state;
     // Camera is at jump apex + eye height.
-    expect(position.y).toBeGreaterThan(2.8);
+    expect(position.y).toBeGreaterThan(3.2);
     expect(position.y).toBeLessThanOrEqual(DEFAULT_ARENA.height - 0.5);
     expect(Number.isFinite(position.x)).toBe(true);
     expect(Number.isFinite(position.z)).toBe(true);
@@ -104,7 +104,7 @@ describe('camera controller', () => {
 
     // Start at apex, then descend to the floor over several frames.
     // Copy position values since update() returns the same state object.
-    controller.update({ x: 0, y: 2.8, z: 0 }, 1 / 60);
+    controller.update({ x: 0, y: 3.2, z: 0 }, 1 / 60);
     const midState = controller.update({ x: 0, y: 1.4, z: 0 }, 1 / 60);
     const mid = { ...midState.position };
     const landedState = controller.update({ x: 0, y: 1, z: 0 }, 1 / 60);

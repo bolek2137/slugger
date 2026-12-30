@@ -208,8 +208,9 @@ pub struct Obstacle {
     pub max: Vec3,
 }
 
-/// Cover height = 1.5 × the rendered player height (about 2.6 m).
-pub const OBSTACLE_HEIGHT_M: f32 = 3.9;
+/// Cover height = 1.5 × the 1.8 m gameplay character height. Kept low
+/// enough that a 2.8 m jump can mount it.
+pub const OBSTACLE_HEIGHT_M: f32 = 2.7;
 
 /// Three rectangular dark-green metal cover blocks used by the live arena.
 pub const ARENA_OBSTACLES: [Obstacle; 3] = [
@@ -532,8 +533,8 @@ mod tests {
     }
 
     #[test]
-    fn cover_blocks_are_3_9m_tall() {
-        assert!((OBSTACLE_HEIGHT_M - 3.9).abs() < f32::EPSILON);
+    fn cover_blocks_are_2_7m_tall() {
+        assert!((OBSTACLE_HEIGHT_M - 2.7).abs() < f32::EPSILON);
         assert_eq!(ARENA_OBSTACLES.len(), 3);
         for obstacle in ARENA_OBSTACLES {
             assert_eq!(obstacle.min.y, 0.0);
