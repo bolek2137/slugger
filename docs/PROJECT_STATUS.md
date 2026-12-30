@@ -36,6 +36,7 @@
 | FIX-016 | ✅ Integrated | 0f7280b | work/fix-016-combat-movement |
 | FIX-017 | ✅ Integrated | 5e73a16 | work/fix-017-arena-cover |
 | AUDIO-002 | ✅ Integrated | 2ca8f47 | work/audio-002-rewarding-sound |
+| FIX-018 | 🟡 Implemented, pending integration | b7ce80b (base) | work/fix-018-feel-and-cover |
 
 ## Release
 
@@ -335,3 +336,12 @@
 - **Goal:** Add three copper-metal cover boxes that block movement and both weapons.
 - **Key changes:** Shared obstacle definitions; server-authoritative sphere/AABB player collision and swept projectile/ray blocking; production config populates obstacles; procedural copper-textured box renderer.
 - **Checks:** Client tests 118/118, server 156 unit + integration suites pass; `./scripts/check.sh` 11/11 PASS. Browser screenshot shows copper cover with no console errors; movement/hitscan/projectile blocking covered by tests.
+
+### FIX-018 — Movement Feel and Cover Presentation
+
+- **Status:** 🟡 Implemented on task branch, pending integration.
+- **Task spec:** `docs/tasks/FIX-018.md`
+- **Worktree:** `/home/aiagent/slugger-polish2` (branch `work/fix-018-feel-and-cover`, base `b7ce80b`)
+- **Goal:** Slow mouse look, improve walk cadence and confirm strafing, tune the jump to a 2.8 m apex with faster gravity, and make cover taller dark-green outlined metal.
+- **Key changes:** `LOOK_SENSITIVITY` 0.0022 → 0.0015; walk phase rate 12 rad/s and blend response 16; camera-relative strafe tests; jump apex 2.8 m with gravity 55 m/s² and jump velocity 17.549929 m/s; cover height 3.9 m with a refined dark-green metal texture and dark edge outlines; playtest jump expectations updated to the new tuning.
+- **Checks:** `./scripts/check.sh` 11/11 PASS; client 124/124 tests, server 160 unit tests plus all integration suites; `python3 scripts/playtest_test.py` 20/20 PASS. Chromium Playwright verification passed mouse-look (0.15 rad per 100 counts), D/A strafe (±6 m/s camera-right), 2.8 m jump tuning (2.72 m sampled from interpolated 30 Hz snapshots), walk/idle animation, and dark-green outlined cover at all three locations with no console errors. Firefox WebGL2 remains unavailable in the headless environment; Chromium and error-UI smoke checks pass.

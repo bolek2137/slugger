@@ -1,6 +1,6 @@
 //! Integration tests for jumping through [`Simulation::step`].
 //!
-//! Covers: jump velocity (sqrt(2*g*h) = 36 m/s for 36 m apex), grounded-only
+//! Covers: jump velocity (sqrt(2*g*h) for a 2.8 m apex), grounded-only
 //! jumping, jump readiness (no repeat while holding), jump-while-airborne
 //! rejection, jump apex height, gravity pull-down, and multiple simultaneous
 //! jumpers.
@@ -42,17 +42,21 @@ fn player_velocity_y(simulation: &Simulation, id: PlayerId) -> f32 {
     simulation.player(id).unwrap().velocity.y
 }
 
+fn post_jump_velocity(simulation: &Simulation) -> f32 {
+    let movement = simulation.config().movement;
+    movement.jump_velocity - movement.gravity * simulation.config().timestep_seconds
+}
+
 #[test]
-fn jump_velocity_equals_sqrt_2gh_for_36m_apex() {
+fn jump_velocity_equals_sqrt_2gh_for_2_8m_apex() {
     let config = movement_config();
     let movement = config.movement;
-    let h_character = 1.8;
-    let h_jump = 20.0 * h_character; // 36 m
+    let h_jump = 2.8;
     let expected_v = (2.0 * movement.gravity * h_jump).sqrt();
-    assert!((movement.jump_velocity - expected_v).abs() < 1.0e-6);
-    // Time to apex: v / g = 36 / 18 = 2 s = 240 ticks at 120 Hz.
+    assert!((movement.jump_velocity - expected_v).abs() < 1.0e-4);
+    // Time to apex: v / g ≈ 0.319 s ≈ 38 ticks at 120 Hz.
     let ticks_to_apex = (movement.jump_velocity / movement.gravity * 120.0) as u32;
-    assert_eq!(ticks_to_apex, 240);
+    assert_eq!(ticks_to_apex, 38);
 }
 
 #[test]
@@ -82,7 +86,6 @@ fn jump_sets_vertical_velocity_and_clears_readiness() {
     simulation.add_player(PlayerId(1)).unwrap();
     wait_until_grounded(&mut simulation, PlayerId(1));
 
-    let jump_vel = simulation.config().movement.jump_velocity;
     simulation
         .set_input(command(1, 1, InputState::NEUTRAL, true))
         .unwrap();
@@ -91,7 +94,7 @@ fn jump_sets_vertical_velocity_and_clears_readiness() {
     let player = simulation.player(PlayerId(1)).unwrap();
     assert!(!player.grounded, "jumping makes player airborne");
     assert!(!player.jump_ready, "jump_ready cleared after jump");
-    assert_close(player.velocity.y, jump_vel);
+    assert_close(player.velocity.y, post_jump_velocity(&simulation));
 }
 
 #[test]
@@ -107,7 +110,7 @@ fn holding_jump_does_not_repeat() {
         .unwrap();
     simulation.step();
     let player = simulation.player(PlayerId(1)).unwrap();
-    assert_close(player.velocity.y, jump_vel);
+    assert_close(player.velocity.y, post_jump_velocity(&simulation));
     assert!(!player.jump_ready);
 
     // Keep holding jump=true for many ticks while airborne: no repeat jump.
@@ -188,14 +191,11 @@ fn jump_ready_rearmed_on_release_then_can_jump_again_after_landing() {
     let player = simulation.player(PlayerId(1)).unwrap();
     assert!(!player.grounded);
     assert!(!player.jump_ready);
-    assert_close(
-        player.velocity.y,
-        simulation.config().movement.jump_velocity,
-    );
+    assert_close(player.velocity.y, post_jump_velocity(&simulation));
 }
 
 #[test]
-fn jump_apex_reaches_36m_20x_character_height() {
+fn jump_apex_is_capped_at_2_8m() {
     let mut simulation = Simulation::new(movement_config());
     simulation.add_player(PlayerId(1)).unwrap();
     wait_until_grounded(&mut simulation, PlayerId(1));
@@ -203,7 +203,7 @@ fn jump_apex_reaches_36m_20x_character_height() {
     let radius = simulation.config().arena.player_radius;
     let jump_vel = simulation.config().movement.jump_velocity;
     let gravity = simulation.config().movement.gravity;
-    // Expected apex above floor: v^2 / (2g) = 36 m. Position.y includes radius.
+    // Expected apex above floor: v^2 / (2g) = 2.8 m. Position.y includes radius.
     let expected_apex_y = radius + (jump_vel * jump_vel) / (2.0 * gravity);
 
     simulation
@@ -223,14 +223,14 @@ fn jump_apex_reaches_36m_20x_character_height() {
         }
     }
 
-    // Apex should occur around 240 ticks (2 seconds up); landing around 480.
+    // Apex around 38 ticks; landing around 77 ticks.
     assert!(
-        ticks > 400 && ticks < 550,
-        "jump should take ~480 ticks to land, got {ticks}"
+        ticks > 65 && ticks < 90,
+        "jump should take about 77 ticks to land, got {ticks}"
     );
     assert!(
-        (max_y - expected_apex_y).abs() < 1.0,
-        "apex {max_y} should be near expected {expected_apex_y} (36 m above floor)"
+        (max_y - expected_apex_y).abs() < 0.2,
+        "apex {max_y} should be near expected {expected_apex_y} (2.8 m above floor)"
     );
 }
 
@@ -274,7 +274,6 @@ fn multiple_players_jump_simultaneously() {
         wait_until_grounded(&mut simulation, PlayerId(id));
     }
 
-    let jump_vel = simulation.config().movement.jump_velocity;
     for id in 1..=4 {
         simulation
             .set_input(command(id, 1, InputState::NEUTRAL, true))
@@ -286,7 +285,7 @@ fn multiple_players_jump_simultaneously() {
         let player = simulation.player(PlayerId(id)).unwrap();
         assert!(!player.grounded, "P{id} should be airborne");
         assert!(!player.jump_ready, "P{id} jump_ready cleared");
-        assert_close(player.velocity.y, jump_vel);
+        assert_close(player.velocity.y, post_jump_velocity(&simulation));
     }
 }
 

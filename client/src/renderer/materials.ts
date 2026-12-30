@@ -14,7 +14,7 @@ export type ReglTexture = ReturnType<Regl['texture']>;
 export interface ArenaMaterials {
   wood: ReglTexture;
   metal: ReglTexture;
-  copper: ReglTexture;
+  cover: ReglTexture;
   destroy(): void;
 }
 
@@ -102,19 +102,40 @@ export function createMetalPixels(
   return pixels;
 }
 
-/** Warm brushed copper with subtle patina and directional streaks. */
-export function createCopperPixels(
+/** Dark-green brushed metal with panel seams, rivets and fine grain. */
+export function createDarkGreenPixels(
   size: number = MATERIAL_TEXTURE_SIZE,
 ): Uint8Array {
   const pixels = new Uint8Array(size * size * 4);
+  const panel = Math.max(32, Math.floor(size / 2));
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
-      const brushed = Math.sin(y * 1.35 + hash(x, 0) * 5.0) * 0.018;
-      const noise = (hash(x, y) - 0.5) * 0.05;
-      const patina = hash(x >> 3, y >> 3) > 0.94 ? 0.08 : 0;
-      const red = 0.72 + brushed + noise;
-      const green = 0.36 + brushed * 0.6 + noise * 0.6 + patina;
-      const blue = 0.16 + brushed * 0.35 + noise * 0.35 + patina * 0.7;
+      const localX = x % panel;
+      const localY = y % panel;
+      const brushed = Math.sin(y * 1.6 + hash(x, 0) * 5.0) * 0.012;
+      const noise = (hash(x, y) - 0.5) * 0.035;
+      const seam = localX < 2 || localY < 2;
+      const edgeHighlight = localX === 2 || localY === 2;
+      const rivet =
+        (localX === 8 || localX === panel - 9) &&
+        (localY === 8 || localY === panel - 9);
+      let red = 0.045 + brushed * 0.4 + noise * 0.4;
+      let green = 0.17 + brushed + noise;
+      let blue = 0.085 + brushed * 0.55 + noise * 0.55;
+      if (seam) {
+        red *= 0.42;
+        green *= 0.42;
+        blue *= 0.42;
+      } else if (edgeHighlight) {
+        red += 0.012;
+        green += 0.04;
+        blue += 0.018;
+      }
+      if (rivet) {
+        red += 0.05;
+        green += 0.085;
+        blue += 0.045;
+      }
       const index = (y * size + x) * 4;
       pixels[index] = clampByte(red * 255);
       pixels[index + 1] = clampByte(green * 255);
@@ -125,7 +146,7 @@ export function createCopperPixels(
   return pixels;
 }
 
-/** Creates the wood, sheet-metal and copper regl textures. */
+/** Creates the wood, sheet-metal and dark-green cover textures. */
 export function createArenaMaterials(regl: Regl): ArenaMaterials {
   const makeTexture = (data: Uint8Array): ReglTexture =>
     regl.texture({
@@ -139,15 +160,15 @@ export function createArenaMaterials(regl: Regl): ArenaMaterials {
     });
   const wood = makeTexture(createWoodPixels());
   const metal = makeTexture(createMetalPixels());
-  const copper = makeTexture(createCopperPixels());
+  const cover = makeTexture(createDarkGreenPixels());
   return {
     wood,
     metal,
-    copper,
+    cover,
     destroy(): void {
       wood.destroy();
       metal.destroy();
-      copper.destroy();
+      cover.destroy();
     },
   };
 }

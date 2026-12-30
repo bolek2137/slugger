@@ -24,15 +24,15 @@ fn spawn_health_remains_100_hp() {
 }
 
 #[test]
-fn jump_apex_is_twenty_times_character_height() {
-    assert!((JUMP_APEX_M - 36.0).abs() < f32::EPSILON);
-    assert!((JUMP_APEX_M / CHARACTER_HEIGHT_M - JUMP_HEIGHT_MULTIPLIER).abs() < f32::EPSILON);
+fn jump_apex_is_capped_at_2_8m() {
+    assert!((JUMP_APEX_M - 2.8).abs() < f32::EPSILON);
+    assert!((JUMP_APEX_M / CHARACTER_HEIGHT_M - JUMP_HEIGHT_MULTIPLIER).abs() < 1.0e-5);
 }
 
 #[test]
 fn jump_velocity_derives_from_ballistic_formula() {
     let expected = (2.0_f32 * GRAVITY_M_S2 * JUMP_APEX_M).sqrt();
-    assert!((JUMP_VELOCITY_M_S - expected).abs() < f32::EPSILON);
+    assert!((JUMP_VELOCITY_M_S - expected).abs() < 1.0e-4);
 }
 
 #[test]

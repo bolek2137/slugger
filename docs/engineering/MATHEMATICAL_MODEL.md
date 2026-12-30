@@ -68,10 +68,10 @@ else:
 ### 3. Gravity
 
 ```
-velocity_y -= gravity × dt   // = 18.0 × (1/120) = 0.15 m/s per tick
+velocity_y -= gravity × dt   // = 55.0 × (1/120) ≈ 0.4583 m/s per tick
 ```
 
-**Constant:** `gravity = 18.0 m/s²`
+**Constant:** `gravity = 55.0 m/s²`
 
 ### 4. Semi-Implicit Euler Integration
 
@@ -96,7 +96,7 @@ if speed > max_walk_speed:
 A jump is triggered only when `grounded == true && jump_ready == true`.
 
 ```
-velocity_y = jump_velocity    // = 36.0 m/s
+velocity_y = jump_velocity    // = 17.549929 m/s
 grounded = false
 jump_ready = false
 ```
@@ -107,9 +107,9 @@ jump_ready = false
 **Jump apex calculation:**
 
 ```
-H_jump = 20 × H_character = 20 × 1.8 m = 36 m
-v0 = sqrt(2 × g × H_jump) = sqrt(2 × 18 × 36) = 36 m/s
-time_to_apex = v0 / g = 36 / 18 = 2 s = 240 ticks at 120 Hz
+H_jump = 2.8 m (tuned apex cap)
+v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 2.8) ≈ 17.549929 m/s
+time_to_apex = v0 / g ≈ 0.319 s ≈ 38 ticks at 120 Hz
 ```
 
 ## Collision Resolution (Arena Contacts)

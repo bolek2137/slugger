@@ -223,15 +223,12 @@ mod tests {
     }
 
     #[test]
-    fn jump_velocity_reaches_20x_character_height() {
+    fn jump_velocity_matches_2_8m_apex() {
         let movement = default_movement();
-        let h_character = 1.8;
-        let h_jump = 20.0 * h_character; // 36 m
-                                         // v^2 = 2 * g * h  =>  v = sqrt(2 * 18 * 36) = 36
+        let h_jump = 2.8;
         let expected_v = (2.0 * movement.gravity * h_jump).sqrt();
-        assert!((movement.jump_velocity - expected_v).abs() < 1.0e-6);
-        // Time to apex = v / g = 36 / 18 = 2 seconds = 240 ticks at 120 Hz.
+        assert!((movement.jump_velocity - expected_v).abs() < 1.0e-4);
         let ticks_to_apex = (movement.jump_velocity / movement.gravity * 120.0) as u32;
-        assert_eq!(ticks_to_apex, 240);
+        assert_eq!(ticks_to_apex, 38);
     }
 }

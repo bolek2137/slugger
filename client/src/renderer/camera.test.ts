@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createCameraController } from './camera';
+import { createCameraController, LOOK_SENSITIVITY } from './camera';
 import { DEFAULT_ARENA } from '../game/contract';
 
 afterEach(() => {
@@ -33,7 +33,7 @@ describe('camera controller', () => {
     expect(document.removeEventListener).toHaveBeenCalled();
   });
 
-  it('follows target vertically during a 36m jump', () => {
+  it('follows target vertically during a jump', () => {
     const document = {
       pointerLockElement: null as unknown,
       addEventListener: vi.fn(),
@@ -48,11 +48,11 @@ describe('camera controller', () => {
 
     const controller = createCameraController(canvas);
 
-    // Player at jump apex (36m). Camera is at eye level (apex + EYE_HEIGHT).
-    const state = controller.update({ x: 0, y: 36, z: 0 }, 1 / 60);
+    // Player at the 2.8 m jump apex. Camera is at eye level.
+    const state = controller.update({ x: 0, y: 2.8, z: 0 }, 1 / 60);
     const { position } = state;
     // Camera is at jump apex + eye height.
-    expect(position.y).toBeGreaterThan(36);
+    expect(position.y).toBeGreaterThan(2.8);
     expect(position.y).toBeLessThanOrEqual(DEFAULT_ARENA.height - 0.5);
     expect(Number.isFinite(position.x)).toBe(true);
     expect(Number.isFinite(position.z)).toBe(true);
@@ -104,17 +104,41 @@ describe('camera controller', () => {
 
     // Start at apex, then descend to the floor over several frames.
     // Copy position values since update() returns the same state object.
-    controller.update({ x: 0, y: 36, z: 0 }, 1 / 60);
-    const midState = controller.update({ x: 0, y: 18, z: 0 }, 1 / 60);
+    controller.update({ x: 0, y: 2.8, z: 0 }, 1 / 60);
+    const midState = controller.update({ x: 0, y: 1.4, z: 0 }, 1 / 60);
     const mid = { ...midState.position };
     const landedState = controller.update({ x: 0, y: 1, z: 0 }, 1 / 60);
     const landed = { ...landedState.position };
 
     // Y should monotonically decrease (no overshoot/bounce).
     expect(landed.y).toBeLessThan(mid.y);
-    expect(mid.y).toBeLessThan(36);
+    expect(mid.y).toBeLessThan(4.4);
     expect(landed.y).toBeGreaterThanOrEqual(1);
 
+    controller.destroy();
+  });
+
+  it('uses the reduced look sensitivity for mouse movement', () => {
+    const document = {
+      pointerLockElement: null as unknown,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal('document', document);
+    const canvas = {
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      requestPointerLock: vi.fn(),
+    } as unknown as HTMLCanvasElement;
+    const controller = createCameraController(canvas);
+    document.pointerLockElement = canvas;
+    const mouseMove = document.addEventListener.mock.calls.find(
+      ([eventName]) => eventName === 'mousemove',
+    )?.[1] as (event: { movementX: number; movementY: number }) => void;
+
+    mouseMove({ movementX: 100, movementY: 0 });
+
+    expect(controller.state().yaw).toBeCloseTo(100 * LOOK_SENSITIVITY, 6);
     controller.destroy();
   });
 });

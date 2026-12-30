@@ -12,9 +12,9 @@
 //! Movement, arena, and jump values are centralized here. `MovementConfig::default()`
 //! in `game_contract.rs` references these constants so values are not scattered.
 //!
-//! Jump height formula: H_jump = 20 × H_character = 20 × 1.8 m = 36 m.
-//! Jump velocity: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 18 × 36) = 36 m/s.
-//! Time to apex: v0 / g = 36 / 18 = 2 seconds = 240 ticks at 120 Hz.
+//! Jump height formula: H_jump = 2.8 m.
+//! Jump velocity: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 2.8) ≈ 17.55 m/s.
+//! Time to apex: v0 / g ≈ 0.319 seconds ≈ 38 ticks at 120 Hz.
 
 /// Nailgun projectile speed in metres per second.
 pub const NAILGUN_PROJECTILE_SPEED: f32 = 30.0;
@@ -29,20 +29,18 @@ pub const NAILGUN_PROJECTILE_MAX_RANGE: f32 = 60.0;
 pub const NAILGUN_PROJECTILE_COLLISION_RADIUS: f32 = 0.15;
 
 /// Character standing height in metres (gameplay collision dimension).
-/// Used to compute jump height: H_jump = 20 × H_character.
 pub const CHARACTER_HEIGHT_M: f32 = 1.8;
 
-/// Target jump apex as a multiple of character height (20× per design directive).
-pub const JUMP_HEIGHT_MULTIPLIER: f32 = 20.0;
+/// Target jump apex in metres (capped for responsive movement).
+pub const JUMP_APEX_M: f32 = 2.8;
 
-/// Target jump apex in metres: 20 × 1.8 = 36 m.
-pub const JUMP_APEX_M: f32 = CHARACTER_HEIGHT_M * JUMP_HEIGHT_MULTIPLIER;
+/// Ratio of jump apex to character height.
+pub const JUMP_HEIGHT_MULTIPLIER: f32 = JUMP_APEX_M / CHARACTER_HEIGHT_M;
 
 /// Arena half-extent in metres (square arena, -halfExtent..+halfExtent).
 pub const ARENA_HALF_EXTENT_M: f32 = 24.0;
 
-/// Arena height in metres. Must exceed JUMP_APEX_M + CHARACTER_HEIGHT_M + safety margin.
-/// 45 m = 36 m jump + 1.8 m character + ~7.2 m clearance margin.
+/// Arena height in metres. Provides ample clearance above the 2.8 m jump.
 pub const ARENA_HEIGHT_M: f32 = 45.0;
 
 /// Player collision radius in metres (sphere/hitbox radius).
@@ -72,12 +70,13 @@ pub const PLAYER_EYE_HEIGHT_M: f32 = 1.6;
 /// hitbox when the shooter is face-to-face with them.
 pub const NAILGUN_MUZZLE_OFFSET_M: f32 = 0.5;
 
-/// Gravity in metres per second squared.
-pub const GRAVITY_M_S2: f32 = 18.0;
+/// Gravity in metres per second squared. Increased so the 2.8 m jump
+/// rises and lands quickly rather than floating.
+pub const GRAVITY_M_S2: f32 = 55.0;
 
 /// Jump initial vertical velocity in metres per second.
-/// Derived: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 18 × 36) = 36 m/s.
-pub const JUMP_VELOCITY_M_S: f32 = 36.0;
+/// Derived: v0 = sqrt(2 × g × H_jump) = sqrt(2 × 55 × 2.8) ≈ 17.55 m/s.
+pub const JUMP_VELOCITY_M_S: f32 = 17.549_929;
 
 /// Horizontal walking acceleration in metres per second squared.
 ///
@@ -122,27 +121,27 @@ mod tests {
     }
 
     #[test]
-    fn jump_apex_is_twenty_times_character_height() {
+    fn jump_apex_is_capped_at_2_8_meters() {
+        assert!((JUMP_APEX_M - 2.8).abs() < f32::EPSILON);
         let expected = CHARACTER_HEIGHT_M * JUMP_HEIGHT_MULTIPLIER;
-        assert!((JUMP_APEX_M - expected).abs() < f32::EPSILON);
-        assert!((JUMP_APEX_M - 36.0).abs() < f32::EPSILON);
+        assert!((JUMP_APEX_M - expected).abs() < 1.0e-5);
     }
 
     #[test]
     fn jump_velocity_matches_ballistic_formula() {
         // v0 = sqrt(2 * g * H_jump)
         let expected = (2.0 * GRAVITY_M_S2 * JUMP_APEX_M).sqrt();
-        assert!((JUMP_VELOCITY_M_S - expected).abs() < f32::EPSILON);
-        assert!((JUMP_VELOCITY_M_S - 36.0).abs() < f32::EPSILON);
+        assert!((JUMP_VELOCITY_M_S - expected).abs() < 1.0e-4);
     }
 
     #[test]
     fn time_to_apex_is_consistent_with_120hz() {
-        // t = v0 / g = 36 / 18 = 2 seconds = 240 ticks at 120 Hz
+        // t = v0 / g ≈ 0.319 s ≈ 38 ticks at 120 Hz
         let time_to_apex = JUMP_VELOCITY_M_S / GRAVITY_M_S2;
-        assert!((time_to_apex - 2.0).abs() < f32::EPSILON);
+        let expected = (2.0 * JUMP_APEX_M / GRAVITY_M_S2).sqrt();
+        assert!((time_to_apex - expected).abs() < 1.0e-4);
         let ticks_to_apex = (time_to_apex * 120.0) as u32;
-        assert_eq!(ticks_to_apex, 240);
+        assert_eq!(ticks_to_apex, 38);
     }
 
     #[test]

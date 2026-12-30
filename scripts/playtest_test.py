@@ -86,6 +86,10 @@ class TestWalkingSpeed(unittest.TestCase):
 
 
 class TestJumpMetrics(unittest.TestCase):
+    def test_expected_apex_matches_current_tuning(self):
+        self.assertAlmostEqual(playtest.JUMP_APEX_M, 2.8)
+        self.assertAlmostEqual(playtest.EXPECTED_JUMP_APEX_M, 3.55)
+
     def test_jump_apex(self):
         samples = [
             {"position": {"x": 0, "y": 0, "z": 0}},

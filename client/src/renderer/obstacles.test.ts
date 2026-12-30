@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ARENA_OBSTACLES, OBSTACLE_HEIGHT_M } from '../game/contract';
-import { createObstacleGeometry, OBSTACLE_VERTEX_FLOATS } from './obstacles';
+import {
+  createObstacleEdges,
+  createObstacleGeometry,
+  OBSTACLE_VERTEX_FLOATS,
+} from './obstacles';
 
 describe('arena cover obstacles', () => {
-  it('defines three 2.7 m tall rectangular boxes', () => {
-    expect(OBSTACLE_HEIGHT_M).toBeCloseTo(2.7, 6);
+  it('defines three 3.9 m tall rectangular boxes', () => {
+    expect(OBSTACLE_HEIGHT_M).toBeCloseTo(3.9, 6);
     expect(ARENA_OBSTACLES).toHaveLength(3);
     for (const obstacle of ARENA_OBSTACLES) {
       expect(obstacle.min.y).toBe(0);
@@ -18,15 +22,15 @@ describe('arena cover obstacles', () => {
     expect(ARENA_OBSTACLES).toEqual([
       {
         min: { x: -11, y: 0, z: -2 },
-        max: { x: -8, y: 2.7, z: 2 },
+        max: { x: -8, y: 3.9, z: 2 },
       },
       {
         min: { x: 8, y: 0, z: -2 },
-        max: { x: 11, y: 2.7, z: 2 },
+        max: { x: 11, y: 3.9, z: 2 },
       },
       {
         min: { x: -2, y: 0, z: 9 },
-        max: { x: 2, y: 2.7, z: 12 },
+        max: { x: 2, y: 3.9, z: 12 },
       },
     ]);
   });
@@ -47,6 +51,16 @@ describe('arena cover obstacles', () => {
       expect(vertices[offset + 1]).toBeLessThanOrEqual(
         OBSTACLE_HEIGHT_M + 1.0e-5,
       );
+    }
+  });
+
+  it('builds 12 outline edges per box', () => {
+    const edges = createObstacleEdges();
+    expect(edges.length).toBe(3 * 12 * 2 * 3);
+    for (let index = 0; index < edges.length; index += 3) {
+      expect(Number.isFinite(edges[index])).toBe(true);
+      expect(Number.isFinite(edges[index + 1])).toBe(true);
+      expect(Number.isFinite(edges[index + 2])).toBe(true);
     }
   });
 });

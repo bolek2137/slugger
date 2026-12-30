@@ -31,8 +31,8 @@ export interface ObstacleBox {
   max: Vec3;
 }
 
-/** Cover height = 1.5 × the 1.8 m character height. */
-export const OBSTACLE_HEIGHT_M = 2.7;
+/** Cover height = 1.5 × the rendered player height (about 2.6 m). */
+export const OBSTACLE_HEIGHT_M = 3.9;
 
 export const ARENA_OBSTACLES: readonly ObstacleBox[] = [
   {
