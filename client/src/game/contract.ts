@@ -1,5 +1,7 @@
 /** Shared browser-side contracts for SLUGGER Phase 1. Lead-owned. */
 
+import { CLIENT_CONFIG } from '../config';
+
 export const PROTOCOL_VERSION = 4;
 export const PRODUCT_VERSION = '0.14.0';
 export const DEFAULT_SIMULATION_TICK_RATE_HZ = 120;
@@ -470,8 +472,9 @@ export const NAILGUN_DAMAGE = 5;
 /** Nailgun headshot damage in HP (a body hit is `NAILGUN_DAMAGE` = 5 HP). */
 export const NAILGUN_HEADSHOT_DAMAGE = 30;
 
-/** Nailgun projectile speed in metres per second. */
-export const NAILGUN_PROJECTILE_SPEED = 30;
+/** Nailgun projectile speed in metres per second (mirrors server config). */
+export const NAILGUN_PROJECTILE_SPEED =
+  CLIENT_CONFIG.weapons.nailgun.projectileSpeedMps;
 
 /** Maximum sleeping duration in milliseconds (5 seconds). */
 export const SLEEPING_MAX_MS = 5000;

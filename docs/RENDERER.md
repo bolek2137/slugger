@@ -45,6 +45,7 @@
 - The boxes block movement, railgun beams and nailgun projectiles; they are not cosmetic.
 - Cosmetic nailgun projectiles are clipped at cover using the same padded box-segment intersection as the server, so visuals do not pass through visible boxes.
 - Cosmetic projectiles follow the same world-space fire-time ray as the server; shooter velocity is not added, so they do not track a moving player model.
+- Client weapon feedback is built from an immutable firing-time snapshot (`client/src/game/firing.ts`) captured once at click/fire time. The predicted railgun beam and cosmetic nailgun projectile copy that state; subsequent camera translation/rotation does not move or re-aim them.
 - `client/src/renderer/materials.ts` generates the dark-green metal texture deterministically.
 
 ## Arena materials and lighting

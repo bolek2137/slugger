@@ -281,6 +281,19 @@ Unit coverage lives in `client/src/framePacing.test.ts`, `client/src/renderer/pr
 - Fire both weapons along the same eye/aim line at cover edges; neither weapon may use a different muzzle-offset path or clip through/over cover. Railgun feedback must appear immediately for the local shooter while hits remain server-confirmed.
 - Strafe while firing the nailgun: authoritative and cosmetic projectile velocity must remain world-space along the fire-time eye/aim ray. A moving shooter must not impart lateral velocity that makes the projectile follow the player model. Cosmetic projectiles must stop at cover rather than pass through it.
 
+### Firing-time snapshot verification (FIX-022)
+
+- Server unit/simulation tests: `cargo test --manifest-path server/Cargo.toml --lib`.
+  - `projectile_trajectory_ignores_all_shooter_motion_axes` compares moving and stationary-shooter projectiles over right, left, forward, backward, forward+right, forward+left, and jump cases.
+  - `fired_nailgun_trajectory_is_independent_of_later_input_and_rotation` exercises the actual `Simulation::fire_nailgun` path and changes movement/aim input after firing.
+  - `firing_snapshot_fixes_railgun_origin_and_direction` resolves a real hitscan hit before moving/rotating the shooter and confirms the original result is unchanged.
+- Client tests: `npm --prefix client run test -- --run src/game/firing.test.ts src/config.test.ts src/renderer/projectileMotion.test.ts src/renderer/camera.test.ts`.
+  - Capture a camera snapshot, then mutate camera position/yaw/pitch; origin, direction, velocity, and hitscan point stay fixed.
+  - Verify config-backed mouse sensitivity, projectile collision radius, and beam duration.
+- Integration suites: `cargo test --manifest-path server/Cargo.toml --test projectile_sim --test projectile_swept_collision --test railgun --test railgun_network_integration --test nailgun_network_integration`.
+- Browser: start the local server and built client, then verify (a) fire nailgun and strafe/move/rotate camera, (b) fire railgun and move/turn camera. The shot must keep its fire-time world trajectory, server projectile spawn velocity must not contain shooter movement, and no console/page errors may appear.
+- Inspect the railgun path separately from the nailgun: `network/world.rs` must capture the firing snapshot before `fire_with_snapshot`; `railgun.rs` must trace using only that snapshot's origin/direction.
+
 ### Audio verification (AUDIO-002)
 
 - Unit tests: `npx vitest run client/src/combat/audio.test.ts`.

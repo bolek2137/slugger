@@ -1,13 +1,15 @@
 import { DEFAULT_ARENA } from '../game/contract';
 import type { CameraController, CameraState, Vec3 } from '../game/contract';
-import { cameraForward } from './math';
+import { CLIENT_CONFIG } from '../config';
+import { cameraForward } from '../game/firing';
 
-export const DEFAULT_FOV_Y_RADIANS = (70 * Math.PI) / 180;
-export const LOOK_SENSITIVITY = 0.0015;
+export const DEFAULT_FOV_Y_RADIANS =
+  (CLIENT_CONFIG.camera.fovYDegrees * Math.PI) / 180;
+export const LOOK_SENSITIVITY = CLIENT_CONFIG.camera.lookSensitivity;
 // Eye level height above the player's feet (first-person eye level).
-export const EYE_HEIGHT = 1.6;
-const MIN_PITCH = -1.35;
-const MAX_PITCH = 1.35;
+export const EYE_HEIGHT = CLIENT_CONFIG.camera.eyeHeightM;
+const MIN_PITCH = CLIENT_CONFIG.camera.minPitchRadians;
+const MAX_PITCH = CLIENT_CONFIG.camera.maxPitchRadians;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
@@ -61,7 +63,8 @@ export function createCameraController(
       }
       // First-person camera: position at eye level, look in aim direction.
       // X/Z clamped to arena bounds so the camera never leaves the arena.
-      const maxExtent = DEFAULT_ARENA.halfExtent - 0.5;
+      const maxExtent =
+        DEFAULT_ARENA.halfExtent - CLIENT_CONFIG.camera.arenaEdgeMarginM;
       state.position.x = clamp(target.x, -maxExtent, maxExtent);
       state.position.y = target.y + EYE_HEIGHT;
       state.position.z = clamp(target.z, -maxExtent, maxExtent);

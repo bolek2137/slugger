@@ -1,8 +1,8 @@
 //! Fixed-tick world owner. No transport types live here.
 
 use crate::game_contract::{
-    FireCommand, FixedStepAccumulator, InputCommand, PlayerId, SimulationApi, SimulationConfig,
-    SimulationError, Vec3, WeaponId, WeaponState, DEFAULT_WEAPON_STATE,
+    FixedStepAccumulator, InputCommand, PlayerId, SimulationApi, SimulationConfig, SimulationError,
+    Vec3, WeaponId, WeaponState, DEFAULT_WEAPON_STATE,
 };
 use crate::network::combat::FireCommandDedup;
 use crate::protocol::{
@@ -12,7 +12,7 @@ use crate::protocol::{
 };
 use crate::sim::hitbox::compute_player_hitboxes;
 use crate::sim::railgun::{Railgun, RailgunError};
-use crate::sim::weapon_path::eye_origin;
+use crate::sim::weapon_path::FiringSnapshot;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -384,7 +384,8 @@ impl<S: SimulationApi> World<S> {
                             let _ = response.send(Err(SimulationError::PlayerNotFound(player_id)));
                             return;
                         };
-                        let shooter_position = eye_origin(shooter.position);
+                        let firing = FiringSnapshot::capture(shooter.position, aim_direction)
+                            .ok_or(RailgunError::InvalidAimDirection);
 
                         // Build targets from active players.
                         let snapshot = self.simulation.snapshot();
@@ -400,22 +401,20 @@ impl<S: SimulationApi> World<S> {
                             }
                         }
 
-                        let command = FireCommand {
-                            sequence,
-                            weapon_id,
-                            aim_direction,
-                            view_tick,
+                        let fire_result = match firing {
+                            Ok(firing) => self.railgun.fire_with_snapshot(
+                                weapon_state,
+                                &firing,
+                                player_id,
+                                &other_players,
+                                &self.simulation.config().arena,
+                                sequence,
+                                tick,
+                                &self.simulation.config().obstacles,
+                            ),
+                            Err(err) => Err(err),
                         };
-                        match self.railgun.fire_with_obstacles(
-                            weapon_state,
-                            shooter_position,
-                            player_id,
-                            &other_players,
-                            &self.simulation.config().arena,
-                            &command,
-                            tick,
-                            &self.simulation.config().obstacles,
-                        ) {
+                        match fire_result {
                             Ok(fire) => {
                                 let shot_msg = ServerMessage::ShotResult(ShotResultMessage {
                                     sequence: fire.shot_result.sequence,

@@ -6,9 +6,11 @@
  */
 
 import type { ShotResult } from '../game/contract';
+import { CLIENT_CONFIG } from '../config';
 
 /** Railgun trace lifetime in milliseconds. */
-export const RAILGUN_TRACE_DURATION_MS = 1000;
+export const RAILGUN_TRACE_DURATION_MS =
+  CLIENT_CONFIG.weapons.railgun.traceDurationMs;
 
 export interface ShotFeedbackRenderer {
   spawnBeam(

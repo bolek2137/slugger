@@ -12,6 +12,7 @@ use crate::game_contract::{
 };
 use crate::sim::hitbox::PlayerHitboxes;
 use crate::sim::hitscan::{trace_beam_with_obstacles, PlayerHitboxTarget};
+use crate::sim::weapon_path::FiringSnapshot;
 
 /// Default knockback impulse magnitude applied to a hit target (m/s).
 const DEFAULT_KNOCKBACK_MAGNITUDE: f32 = 8.0;
@@ -220,6 +221,37 @@ impl Railgun {
         server_tick: u64,
         obstacles: &[Obstacle],
     ) -> Result<RailgunFireResult, RailgunError> {
+        let firing = FiringSnapshot::from_world_ray(shooter_position, command.aim_direction)
+            .ok_or(RailgunError::InvalidAimDirection)?;
+        self.fire_with_snapshot(
+            weapon_state,
+            &firing,
+            shooter_id,
+            other_players,
+            arena,
+            command.sequence,
+            server_tick,
+            obstacles,
+        )
+    }
+
+    /// Resolves a hitscan shot from an immutable firing-time snapshot.
+    ///
+    /// The ray origin and direction come exclusively from `firing`; the
+    /// shooter's position, orientation, and velocity are not consulted after
+    /// this snapshot is captured.
+    #[allow(clippy::too_many_arguments)]
+    pub fn fire_with_snapshot(
+        &mut self,
+        weapon_state: &mut WeaponState,
+        firing: &FiringSnapshot,
+        shooter_id: PlayerId,
+        other_players: &[(PlayerId, PlayerHitboxes, i32)],
+        arena: &ArenaConfig,
+        sequence: u64,
+        server_tick: u64,
+        obstacles: &[Obstacle],
+    ) -> Result<RailgunFireResult, RailgunError> {
         if weapon_state.selected != WeaponId::Railgun {
             return Err(RailgunError::WeaponNotRailgun);
         }
@@ -230,10 +262,10 @@ impl Railgun {
         // accepted the first time.
         let last = self.last_fire_sequence.get(&shooter_id).copied().flatten();
         if let Some(last_sequence) = last {
-            if command.sequence <= last_sequence {
+            if sequence <= last_sequence {
                 return Err(RailgunError::DuplicateFireCommand {
                     last: last_sequence,
-                    received: command.sequence,
+                    received: sequence,
                 });
             }
         }
@@ -242,7 +274,8 @@ impl Railgun {
             return Err(RailgunError::RecoveryNotComplete);
         }
 
-        let aim_direction = normalize_direction(command.aim_direction)?;
+        let aim_direction = normalize_direction(firing.direction)?;
+        let origin = firing.origin;
 
         // Build head/body hitbox targets for the hitscan trace.
         let targets: Vec<PlayerHitboxTarget> = other_players
@@ -255,7 +288,7 @@ impl Railgun {
             .collect();
 
         let scan = trace_beam_with_obstacles(
-            shooter_position,
+            origin,
             aim_direction,
             &targets,
             arena,
@@ -268,14 +301,13 @@ impl Railgun {
         weapon_state.railgun_recovery_end_tick = Some(self.recovery_end_tick(server_tick));
 
         // Record the accepted sequence so duplicates are rejected.
-        self.last_fire_sequence
-            .insert(shooter_id, Some(command.sequence));
+        self.last_fire_sequence.insert(shooter_id, Some(sequence));
 
         let shot_result = ShotResult {
-            sequence: command.sequence,
+            sequence,
             shooter_id,
             weapon_id: WeaponId::Railgun,
-            origin: shooter_position,
+            origin,
             end: scan.hit_point,
             hit: scan.hit,
             target_id: scan.target_id,
@@ -290,7 +322,7 @@ impl Railgun {
                 .ok_or(RailgunError::PlayerNotFound(target_id))?;
 
             let knockback = compute_knockback(
-                shooter_position,
+                origin,
                 target_hitboxes.body.position,
                 aim_direction,
                 self.knockback_magnitude,
@@ -816,6 +848,47 @@ mod tests {
         assert!((damage_event.knockback.z - DEFAULT_KNOCKBACK_MAGNITUDE).abs() < 1e-3);
         assert!(damage_event.knockback.x.abs() < 1e-3);
         assert!(damage_event.knockback.y.abs() < 1e-3);
+    }
+
+    #[test]
+    fn firing_snapshot_fixes_railgun_origin_and_direction() {
+        let mut railgun = Railgun::with_defaults();
+        let mut weapon_state = WeaponState {
+            selected: WeaponId::Railgun,
+            railgun_charge_start_tick: None,
+            railgun_recovery_end_tick: None,
+        };
+        let mut shooter_position = Vec3::new(0.0, 0.90, 0.0);
+        let mut aim = Vec3::new(1.0, 0.0, 0.0);
+        let firing = FiringSnapshot::from_world_ray(shooter_position, aim).unwrap();
+        let captured_origin = firing.origin;
+        let other_players = vec![player(2, 10.0, 0.0, 0.0, 100)];
+
+        let result = railgun
+            .fire_with_snapshot(
+                &mut weapon_state,
+                &firing,
+                PlayerId(1),
+                &other_players,
+                &default_arena(),
+                1,
+                300,
+                &[],
+            )
+            .unwrap();
+        let resolved_end = result.shot_result.end;
+
+        // Shooter translation and camera/aim rotation after firing cannot
+        // alter the already-resolved hitscan or its captured ray.
+        shooter_position = Vec3::new(-12.0, 8.0, 6.0);
+        aim = Vec3::new(-1.0, 0.0, 1.0);
+        assert_ne!(shooter_position, captured_origin);
+        assert_ne!(normalize_direction(aim).unwrap(), firing.direction);
+        assert_eq!(firing.origin, captured_origin);
+        assert_eq!(result.shot_result.origin, captured_origin);
+        assert_eq!(result.shot_result.end, resolved_end);
+        assert!(result.shot_result.hit);
+        assert_eq!(result.shot_result.target_id, Some(PlayerId(2)));
     }
 
     #[test]

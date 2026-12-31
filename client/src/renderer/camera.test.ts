@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCameraController, LOOK_SENSITIVITY } from './camera';
 import { DEFAULT_ARENA } from '../game/contract';
+import { CLIENT_CONFIG } from '../config';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -118,7 +119,7 @@ describe('camera controller', () => {
     controller.destroy();
   });
 
-  it('uses the reduced look sensitivity for mouse movement', () => {
+  it('uses the configured look sensitivity for mouse movement', () => {
     const document = {
       pointerLockElement: null as unknown,
       addEventListener: vi.fn(),
@@ -139,6 +140,7 @@ describe('camera controller', () => {
     mouseMove({ movementX: 100, movementY: 0 });
 
     expect(controller.state().yaw).toBeCloseTo(100 * LOOK_SENSITIVITY, 6);
+    expect(LOOK_SENSITIVITY).toBe(CLIENT_CONFIG.camera.lookSensitivity);
     controller.destroy();
   });
 });

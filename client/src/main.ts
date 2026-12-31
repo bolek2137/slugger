@@ -15,11 +15,9 @@ import type {
   WeaponId,
 } from './game/contract';
 import { createMultiplayerClient } from './network';
-import {
-  createCameraController,
-  createGameRenderer,
-  cameraForward,
-} from './renderer';
+import { captureFiringSnapshot } from './game/firing';
+import { CLIENT_CONFIG } from './config';
+import { createCameraController, createGameRenderer } from './renderer';
 import { formatInitError } from './renderer/scene';
 import { createCombatHUD } from './combat/hud';
 import { createCombatAudio } from './combat/audio';
@@ -28,7 +26,6 @@ import {
   applyPredictedRailgunFeedback,
   RAILGUN_TRACE_DURATION_MS,
 } from './combat/feedback';
-import { projectileVelocity } from './renderer/projectileMotion';
 import { productVersion } from './version';
 import { createFpsMeter, measuredDeltaSeconds } from './framePacing';
 import { attemptVersionReload, isVersionMismatch } from './versionReload';
@@ -267,7 +264,7 @@ function start(): void {
   let predictedRailgunBeam: number | null = null;
   let railgunRecoveryEndMs = 0;
   let localLifecycle: LifecycleState | null = null;
-  const FIRE_COOLDOWN_MS = 100; // client-side spam guard; server validates cadence.
+  const FIRE_COOLDOWN_MS = CLIENT_CONFIG.weapons.fireInputCooldownMs;
 
   // Jump / wake input state.
   // jumpQueued latches a Mouse 2 press until the next animation frame, so a
@@ -345,20 +342,20 @@ function start(): void {
     }
     lastFireTime = now;
 
-    const cameraState = camera.state();
-    const aim = cameraForward(cameraState.yaw, cameraState.pitch);
+    const firing = captureFiringSnapshot(camera.state());
     const aimDirection: { x: number; y: number; z: number } = {
-      x: aim[0],
-      y: aim[1],
-      z: aim[2],
+      x: firing.direction.x,
+      y: firing.direction.y,
+      z: firing.direction.z,
     };
     const viewTick = client.diagnostics.serverTick;
 
     // Send intention to the authoritative server (never decides the outcome).
     void client.sendFireCommand(selectedWeapon, aimDirection, viewTick);
 
-    // Cosmetic feedback predicted locally.
-    const forwardArray: [number, number, number] = [aim[0], aim[1], aim[2]];
+    // Cosmetic feedback predicted locally from the same immutable snapshot.
+    const originArray = firing.originTuple();
+    const forwardArray = firing.directionTuple();
 
     if (selectedWeapon === 'railgun') {
       // Unlock audio on the user gesture and show immediate cosmetic
@@ -370,29 +367,20 @@ function start(): void {
         predictedRailgunBeam = applyPredictedRailgunFeedback(
           renderer,
           audio,
-          [
-            cameraState.position.x,
-            cameraState.position.y,
-            cameraState.position.z,
-          ],
+          originArray,
           forwardArray,
         );
       }
     } else {
-      // Nailgun projectile: cosmetic linear movement along the same
-      // fire-time eye/aim world ray used by the authoritative server. Do not
-      // add shooter velocity: a strafing player's shot must keep a fixed world
-      // trajectory instead of tracking the player model.
-      const originArray: [number, number, number] = [
-        cameraState.position.x,
-        cameraState.position.y,
-        cameraState.position.z,
-      ];
-      const velocity = projectileVelocity(
-        forwardArray,
-        NAILGUN_PROJECTILE_SPEED,
+      // The projectile copies the captured world-space state. Later camera or
+      // shooter movement cannot change its trajectory.
+      const velocity = firing.velocity(NAILGUN_PROJECTILE_SPEED);
+      renderer.spawnProjectile(
+        originArray,
+        velocity,
+        selectedWeapon,
+        CLIENT_CONFIG.weapons.nailgun.cosmeticLifetimeMs,
       );
-      renderer.spawnProjectile(originArray, velocity, selectedWeapon, 2000);
       audio.playNailgunFire();
     }
   }

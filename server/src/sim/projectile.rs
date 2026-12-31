@@ -22,7 +22,7 @@ use crate::game_contract::{
 use crate::sim::constants;
 use crate::sim::hitbox::{compute_player_hitboxes, PlayerHitboxes};
 use crate::sim::hitscan::ray_box_interval;
-use crate::sim::weapon_path::first_obstacle_hit;
+use crate::sim::weapon_path::{first_obstacle_hit, FiringSnapshot};
 use crate::sim::PlayerRecord;
 
 /// The outcome of a projectile colliding with a player during one tick.
@@ -110,17 +110,45 @@ impl ProjectileSystem {
         owner_id: PlayerId,
         spawn_tick: u64,
     ) -> u64 {
+        self.insert(
+            origin,
+            Vec3::new(
+                direction.x * self.config.speed,
+                direction.y * self.config.speed,
+                direction.z * self.config.speed,
+            ),
+            owner_id,
+            spawn_tick,
+        )
+    }
+
+    /// Spawns from the immutable firing-time snapshot.
+    ///
+    /// This is the generic projectile-weapon path: position and velocity are
+    /// copied from the snapshot at spawn and are never re-derived from the
+    /// shooter afterwards.
+    pub fn spawn_from_snapshot(
+        &mut self,
+        firing: &FiringSnapshot,
+        owner_id: PlayerId,
+        spawn_tick: u64,
+    ) -> u64 {
+        self.insert(
+            firing.origin,
+            firing.velocity(self.config.speed),
+            owner_id,
+            spawn_tick,
+        )
+    }
+
+    fn insert(&mut self, origin: Vec3, velocity: Vec3, owner_id: PlayerId, spawn_tick: u64) -> u64 {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1);
         self.projectiles.push(Projectile {
             id,
             owner_id,
             position: origin,
-            velocity: Vec3::new(
-                direction.x * self.config.speed,
-                direction.y * self.config.speed,
-                direction.z * self.config.speed,
-            ),
+            velocity,
             spawn_tick,
             alive: true,
         });
@@ -528,6 +556,93 @@ mod tests {
         assert!(velocity.x.abs() < 1e-4);
         assert!(velocity.y.abs() < 1e-4);
         assert!((velocity.z + 30.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn spawn_from_snapshot_copies_world_state_once() {
+        let mut system = ProjectileSystem::new(default_config());
+        let mut firing =
+            FiringSnapshot::from_world_ray(Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, -1.0))
+                .unwrap();
+        let expected_origin = firing.origin;
+        let expected_velocity = firing.velocity(default_config().speed);
+
+        system.spawn_from_snapshot(&firing, PlayerId(1), 0);
+
+        // Mutating the source snapshot or shooter state cannot alter the copy.
+        firing.origin = Vec3::new(100.0, 50.0, 100.0);
+        firing.direction = Vec3::new(1.0, 0.0, 0.0);
+        assert_ne!(firing.origin, expected_origin);
+        assert_eq!(firing.direction, Vec3::new(1.0, 0.0, 0.0));
+        assert_eq!(system.projectiles()[0].position, expected_origin);
+        assert_eq!(system.projectiles()[0].velocity, expected_velocity);
+    }
+
+    #[test]
+    fn projectile_trajectory_ignores_all_shooter_motion_axes() {
+        let firing =
+            FiringSnapshot::from_world_ray(Vec3::new(0.0, 5.0, 0.0), Vec3::new(0.0, 0.0, -1.0))
+                .unwrap();
+        let cases = [
+            ("right", Vec3::new(1.0, 0.0, 0.0), 0.0),
+            ("left", Vec3::new(-1.0, 0.0, 0.0), 0.0),
+            ("forward", Vec3::new(0.0, 0.0, -1.0), 0.0),
+            ("backward", Vec3::new(0.0, 0.0, 1.0), 0.0),
+            ("forward-right", Vec3::new(1.0, 0.0, -1.0), 0.0),
+            ("forward-left", Vec3::new(-1.0, 0.0, -1.0), 0.0),
+            ("jump", Vec3::ZERO, 4.0),
+        ];
+
+        for (name, horizontal_drift, vertical_drift) in cases {
+            let mut moving = ProjectileSystem::new(default_config());
+            let mut control = ProjectileSystem::new(default_config());
+            moving.spawn_from_snapshot(&firing, PlayerId(1), 0);
+            control.spawn_from_snapshot(&firing, PlayerId(1), 0);
+
+            let mut moving_players = BTreeMap::new();
+            moving_players.insert(PlayerId(1), record_at(Vec3::new(10.0, 0.75, 10.0)));
+            let mut control_players = BTreeMap::new();
+            control_players.insert(PlayerId(1), record_at(Vec3::new(10.0, 0.75, 10.0)));
+
+            for tick in 1..=60 {
+                let record = moving_players.get_mut(&PlayerId(1)).unwrap();
+                record.state.position.x += horizontal_drift.x / 120.0;
+                record.state.position.y += vertical_drift / 120.0;
+                record.state.position.z += horizontal_drift.z / 120.0;
+                record.state.velocity =
+                    Vec3::new(horizontal_drift.x, vertical_drift, horizontal_drift.z);
+                record.held_input = record
+                    .held_input
+                    .with_aim_yaw(record.held_input.aim_yaw() + 0.01);
+
+                let dt = 1.0 / 120.0;
+                moving.step(
+                    &moving_players,
+                    &hitbox_config(),
+                    &default_arena(),
+                    tick,
+                    dt,
+                );
+                control.step(
+                    &control_players,
+                    &hitbox_config(),
+                    &default_arena(),
+                    tick,
+                    dt,
+                );
+
+                let moving_projectile = moving.projectiles()[0];
+                let control_projectile = control.projectiles()[0];
+                assert_eq!(
+                    moving_projectile.position, control_projectile.position,
+                    "{name}: position diverged at tick {tick}"
+                );
+                assert_eq!(
+                    moving_projectile.velocity, control_projectile.velocity,
+                    "{name}: velocity diverged at tick {tick}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -85,7 +85,10 @@ Use a circular history buffer of collision-relevant state. An initial rewind-win
 
 - Server validates firing cadence (4 shots/second); cadence rejection is a gameplay outcome and must not close the WebSocket.
 - Server creates and simulates authoritative projectiles from the same eye-origin/aim ray used by the railgun, with no muzzle offset. The shared weapon ray keeps both guns on the same path, including against cover.
-- Projectiles use world-space velocity along the fire-time eye/aim ray; shooter velocity is not added. Moving while firing therefore does not make a projectile follow the player model.
+- Both weapon types use the generic firing-time snapshot (world-space origin and normalized direction). Projectile velocity and hitscan rays are derived only from that captured state.
+- Shooter movement after firing is not part of the snapshot and cannot change an existing projectile or an already-resolved hitscan shot.
+- Server projectile simulation reads only the projectile's own position/velocity after spawn; player state is used only for collision tests.
+- Client cosmetics use the same firing-time snapshot principle and never re-read the live camera/shooter transform after firing.
 - Client cosmetic projectiles stop at cover using the same padded box semantics as the server.
 - Server detects projectile collisions and applies configured damage.
 - Client may render predicted cosmetic projectiles, but server projectile state determines hits.
