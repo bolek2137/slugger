@@ -57,6 +57,13 @@
 - Nailgun projectiles use world-space velocity along the fire-time eye/aim ray.
   Shooter velocity is not added, so moving while firing cannot make a
   projectile follow the player model.
+- Every weapon captures an immutable firing-time snapshot (world-space origin
+  and normalized direction). Projectile and hitscan weapons both consume this
+  generic snapshot; after capture, shooter translation, velocity, rotation,
+  and camera movement cannot modify the shot.
+- Server projectile integration reads only the projectile's own copied state.
+  Player state is consulted for collision/hit tests, never to advance the
+  projectile.
 
 ## Boundaries
 

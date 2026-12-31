@@ -40,6 +40,7 @@
 | FIX-019 | ✅ Integrated | b08a9d7 | work/fix-019-gameplay-bugs |
 | FIX-020 | ✅ Integrated | d453849 | work/fix-020-gravity-projectile-path |
 | FIX-021 | ✅ Integrated | 97e2810 | work/fix-021-nailgun-world-trajectory |
+| FIX-022 | 🚧 In progress | a9f195e (base) | work/fix-022-firing-snapshot |
 
 ## Release
 
@@ -378,3 +379,12 @@
 - **Goal:** Launch nailgun projectiles on the fire-time world-space eye/aim ray without adding shooter velocity, so they do not track a moving player.
 - **Key changes:** Removed server and client projectile shooter-velocity inheritance. Gravity 44 m/s², 3.2 m apex, and cosmetic cover collision are unchanged.
 - **Checks:** `./scripts/check.sh` 11/11 PASS on the task branch, `main`, and the final 0.37.3 release tree; client 132/132, server 164 unit plus all integration suites, playtest helpers 20/20. Local Chromium verified a 7.2 m/s strafing player produces authoritative projectile velocity `(0, 0, -30)` with no lateral tracking and no console errors. Production smoke on 0.37.3 confirms secure WebSocket connectivity, protocol 4, two players, a 6.4 m/s strafing shooter producing the same world-space velocity, and no console errors.
+
+### FIX-022 — Generic Firing-Time Snapshot and Trajectory Independence
+
+- **Status:** 🚧 Implementation and targeted validation complete on the task branch; awaiting integration.
+- **Task spec:** `docs/tasks/FIX-022.md`
+- **Worktree:** `/home/aiagent/slugger-weapons` (branch `work/fix-022-firing-snapshot`, base `a9f195e`)
+- **Goal:** Establish a weapon-independent firing-time snapshot and prove nailgun/railgun trajectories cannot be altered by shooter movement after firing; centralize client tuning config.
+- **Key changes:** Added server `FiringSnapshot` and client `captureFiringSnapshot`; projectile spawn and railgun hitscan now consume captured world-space origin/direction. Added `client/src/config.ts` for mouse/camera/weapon presentation tuning.
+- **Checks:** `./scripts/check.sh` 11/11 PASS; client 138/138, server 169 unit plus all integration suites, playtest helpers 20/20. Chromium verified nailgun world-space speed 30 m/s while moving, railgun trace matching the original fire command after post-shot camera/movement, and no console errors.

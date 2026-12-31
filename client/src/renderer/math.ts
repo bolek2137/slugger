@@ -98,10 +98,4 @@ export function mat4Multiply(
   return out;
 }
 
-export function cameraForward(
-  yaw: number,
-  pitch: number,
-): readonly [number, number, number] {
-  const cosPitch = Math.cos(pitch);
-  return [Math.sin(yaw) * cosPitch, Math.sin(pitch), -Math.cos(yaw) * cosPitch];
-}
+export { cameraForward } from '../game/firing';

@@ -1,6 +1,7 @@
 /** Cosmetic projectile integration. Server projectiles remain authoritative. */
 
 import type { ObstacleBox } from '../game/contract';
+import { CLIENT_CONFIG } from '../config';
 
 export interface ProjectileMotion {
   position: [number, number, number];
@@ -8,15 +9,8 @@ export interface ProjectileMotion {
 }
 
 /** Radius used by the authoritative projectile collision, in metres. */
-export const PROJECTILE_COLLISION_RADIUS = 0.15;
-
-/** Builds world-space projectile velocity along the fire-time aim ray. */
-export function projectileVelocity(
-  direction: readonly [number, number, number],
-  speed: number,
-): [number, number, number] {
-  return [direction[0] * speed, direction[1] * speed, direction[2] * speed];
-}
+export const PROJECTILE_COLLISION_RADIUS =
+  CLIENT_CONFIG.weapons.nailgun.collisionRadiusM;
 
 /**
  * Returns the first padded box-segment intersection fraction in [0, 1].

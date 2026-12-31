@@ -63,6 +63,19 @@ There must be exactly one authoritative game server. A Node.js/TypeScript game s
 - Use deterministic/reproducible tests for simulation rules wherever practical.
 - Keep simulation independent of rendering and transport. See `docs/SIMULATION.md`.
 
+## Weapon firing-time snapshot
+
+Every weapon uses one generic firing-time contract, regardless of whether it is hitscan, a simulated projectile, or a future weapon type:
+
+- A firing event captures an immutable world-space origin and normalized direction once.
+- Projectile spawn state is copied from that snapshot. Simulation then integrates only the projectile's own position and velocity; player state is used for collision tests, never trajectory updates.
+- Hitscan resolution uses the same snapshot type at the firing event. The railgun remains hitscan and is not converted into a projectile.
+- Shooter translation, jumping, acceleration, rotation, and camera movement after capture cannot alter the shot.
+- Shooter velocity is not part of the current contract. A future weapon that genuinely needs velocity-based mechanics must define an explicit, documented extension rather than silently inheriting it.
+- Client cosmetic projectiles and beams copy the same snapshot semantics and never re-read the live camera or shooter transform after firing.
+
+Implementation: server `sim/weapon_path.rs` (`FiringSnapshot`), `sim/projectile.rs` (`spawn_from_snapshot`), and `sim/railgun.rs` (`fire_with_snapshot`); client `game/firing.ts` (`captureFiringSnapshot`). Client tuning values live in `client/src/config.ts`; authoritative gameplay tuning remains in Rust simulation config/constants.
+
 ## Renderer policy
 
 - WebGL 2 API.

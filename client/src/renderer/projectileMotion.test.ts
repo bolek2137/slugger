@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  advanceProjectile,
-  firstObstacleHit,
-  projectileVelocity,
-} from './projectileMotion';
+import { advanceProjectile, firstObstacleHit } from './projectileMotion';
 import type { ProjectileMotion } from './projectileMotion';
 
 function projectile(): ProjectileMotion {
@@ -44,14 +40,6 @@ describe('cosmetic projectile motion', () => {
     advanceProjectile(shot, -1);
     advanceProjectile(shot, Number.NaN);
     expect(shot.position).toEqual(before);
-  });
-
-  it('builds world-space velocity from the fire-time aim ray', () => {
-    expect(projectileVelocity([0, 0, -1], 30)).toEqual([0, 0, -30]);
-  });
-
-  it('preserves diagonal aim without adding lateral shooter motion', () => {
-    expect(projectileVelocity([0.6, 0, -0.8], 30)).toEqual([18, 0, -24]);
   });
 
   it('stops at cover using the server-matching padded box', () => {

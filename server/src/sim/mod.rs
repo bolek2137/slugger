@@ -56,7 +56,7 @@ pub use crate::game_contract::{FixedStepAccumulator, SimulationApi, StepAdvance}
 pub use crate::sim::nailgun::{fire_interval_ticks, validate_aim, Nailgun, NailgunError};
 use crate::sim::pickup::HealthPickup;
 use crate::sim::projectile::{ProjectileConfig, ProjectileSystem};
-use crate::sim::weapon_path::weapon_ray;
+use crate::sim::weapon_path::FiringSnapshot;
 
 /// Authoritative fixed-timestep simulation for any number of sphere players.
 ///
@@ -461,18 +461,14 @@ impl Simulation {
         if player.state.lifecycle != LifecycleState::Active {
             return Err(SimulationError::PlayerNotActive(player_id));
         }
-        let ray = weapon_ray(player.state.position, aim_direction)
+        let firing = FiringSnapshot::capture(player.state.position, aim_direction)
             .ok_or(crate::sim::nailgun::NailgunError::InvalidAim)?;
         Ok(ShotResult {
             sequence,
             shooter_id: player_id,
             weapon_id: crate::game_contract::WeaponId::Railgun,
-            origin: ray.origin,
-            end: Vec3 {
-                x: ray.origin.x + ray.direction.x * 100.0,
-                y: ray.origin.y + ray.direction.y * 100.0,
-                z: ray.origin.z + ray.direction.z * 100.0,
-            },
+            origin: firing.origin,
+            end: firing.point_at(100.0),
             hit: false,
             target_id: None,
             server_tick: current_tick,
@@ -504,12 +500,14 @@ impl Simulation {
             .ok_or(SimulationError::PlayerNotFound(player_id))?;
         nailgun.can_fire(current_tick)?;
 
-        let ray = weapon_ray(player.state.position, aim_direction)
+        let firing = FiringSnapshot::capture(player.state.position, aim_direction)
             .ok_or(crate::sim::nailgun::NailgunError::InvalidAim)?;
         nailgun.record_fire(current_tick);
-        let origin = ray.origin;
-        let aim = ray.direction;
-        let projectile_id = self.projectiles.spawn(origin, aim, player_id, current_tick);
+        let origin = firing.origin;
+        let aim = firing.direction;
+        let projectile_id = self
+            .projectiles
+            .spawn_from_snapshot(&firing, player_id, current_tick);
         let velocity = self
             .projectiles
             .projectiles()
@@ -802,6 +800,73 @@ mod tests {
         let mut sim = Simulation::new(SimulationConfig::default());
         sim.add_player(PlayerId(1)).unwrap();
         (sim, PlayerId(1))
+    }
+
+    #[test]
+    fn fired_nailgun_trajectory_is_independent_of_later_input_and_rotation() {
+        let cases = [
+            ("right", 1.0, 0.0),
+            ("left", -1.0, 0.0),
+            ("forward", 0.0, -1.0),
+            ("backward", 0.0, 1.0),
+            ("forward-right", 0.7, -0.7),
+            ("forward-left", -0.7, -0.7),
+        ];
+
+        for (name, move_x, move_z) in cases {
+            let (mut moving, id) = simulation_with_player();
+            let (mut control, control_id) = simulation_with_player();
+            for sim in [&mut moving, &mut control] {
+                let player = sim.players.get_mut(&id).unwrap();
+                player.state.position = Vec3::new(0.0, 0.75, 0.0);
+                player.state.velocity = Vec3::ZERO;
+            }
+
+            moving
+                .fire_nailgun(id, Vec3::new(0.0, 0.0, -1.0), 1, 1)
+                .unwrap();
+            control
+                .fire_nailgun(control_id, Vec3::new(0.0, 0.0, -1.0), 1, 1)
+                .unwrap();
+
+            for tick in 2..=46 {
+                let moving_input = InputState::try_new(move_x, move_z)
+                    .unwrap()
+                    .with_aim_yaw(tick as f32 * 0.1);
+                moving
+                    .set_input(InputCommand {
+                        player_id: id,
+                        sequence: tick,
+                        state: moving_input,
+                        jump: false,
+                    })
+                    .unwrap();
+                if tick == 2 {
+                    control
+                        .set_input(InputCommand {
+                            player_id: control_id,
+                            sequence: tick,
+                            state: InputState::NEUTRAL,
+                            jump: false,
+                        })
+                        .unwrap();
+                }
+
+                moving.step();
+                control.step();
+
+                let moving_projectile = moving.projectiles.projectiles()[0];
+                let control_projectile = control.projectiles.projectiles()[0];
+                assert_eq!(
+                    moving_projectile.position, control_projectile.position,
+                    "{name}: world position changed at tick {tick}"
+                );
+                assert_eq!(
+                    moving_projectile.velocity, control_projectile.velocity,
+                    "{name}: world velocity changed at tick {tick}"
+                );
+            }
+        }
     }
 
     #[test]
