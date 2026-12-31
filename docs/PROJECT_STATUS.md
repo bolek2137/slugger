@@ -40,7 +40,7 @@
 | FIX-019 | ✅ Integrated | b08a9d7 | work/fix-019-gameplay-bugs |
 | FIX-020 | ✅ Integrated | d453849 | work/fix-020-gravity-projectile-path |
 | FIX-021 | ✅ Integrated | 97e2810 | work/fix-021-nailgun-world-trajectory |
-| FIX-022 | 🚧 In progress | a9f195e (base) | work/fix-022-firing-snapshot |
+| FIX-022 | ✅ Integrated | ae5efc0 | work/fix-022-firing-snapshot |
 
 ## Release
 
@@ -382,7 +382,7 @@
 
 ### FIX-022 — Generic Firing-Time Snapshot and Trajectory Independence
 
-- **Status:** 🚧 Implementation and targeted validation complete on the task branch; awaiting integration.
+- **Status:** ✅ Integrated into `main` at merge commit `87d0235` (branch commit `ae5efc0`). Not deployed; production remains **0.37.3**.
 - **Task spec:** `docs/tasks/FIX-022.md`
 - **Worktree:** `/home/aiagent/slugger-weapons` (branch `work/fix-022-firing-snapshot`, base `a9f195e`)
 - **Goal:** Establish a weapon-independent firing-time snapshot and prove nailgun/railgun trajectories cannot be altered by shooter movement after firing; centralize client tuning config.
